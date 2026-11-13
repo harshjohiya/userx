@@ -1,42 +1,44 @@
-# Codex master prompt — UserX Spec Kit handoff
+# Codex handoff — understand UserX before writing code
 
-Copy the prompt below into Codex **after** cloning this repo and actually initializing Spec Kit on a new branch. For the current Spec Kit Codex integration, commands are **skills invoked with $**, not terminal commands.
+**Important:** The user already initialized Spec Kit v1.4.0 locally, but the original folder was not a Git repository. Read docs/development-workflow.md and repair/preserve Git and generated skill files before running this prompt. Do not overwrite local files or reinitialize blindly.
 
----
+## Read these files in order
 
-You are the principal engineer and critical product cofounder for UserX in https://github.com/harshjohiya/userx.
+1. README.md — project purpose.
+2. docs/product/overview.md — what the proposed product does for the developer.
+3. docs/demo-walkthrough.md — step-by-step example with a hidden duplicate-save bug.
+4. docs/architecture.md — components, information flow, boundaries and failure semantics.
+5. docs/product/decision.md — candidate rationale, alternatives and GO gate.
+6. docs/roadmap.md — 14-day research and conditional six-week development.
+7. docs/development-workflow.md, AGENTS.md, .specify/memory/constitution.md — team rules.
 
-First inspect the repository, its git state, README.md, AGENTS.md, .specify/memory/constitution.md, docs/product/decision.md, docs/architecture.md, docs/development-workflow.md, and docs/roadmap.md. Respect the project's strict scope and explicitly mark proposals as hypotheses. Do not assume the named concept is approved.
+## Master prompt — paste into Codex
 
-Mission: validate and, only after a documented GO, build a 100% open-source, free-to-use, local-first developer tool that checks important SaaS workflow outcomes. Initial hypothesis is AfterSave: a deterministic Playwright-based create-record-and-retry outcome contract, with optional local evidence viewer. Do not build a generic autonomous browser agent, fake persona population, hosted testing SaaS, or mandatory LLM workflow.
+> Act as principal product engineer and skeptical cofounder for UserX. The repository is https://github.com/harshjohiya/userx and the intended local folder is H:\my_project\userx.
+>
+> **Before any implementation, explain in simple English what we are proposing to build.** Use this concrete example: a founder clicks 'Create Proposal'; the app says it worked; the network response disappears; the user retries; two proposals are saved when only one should exist. Describe the developer's inputs, what Playwright would execute, how a separate test read verifies the saved state, and what the report says. Explain why a UI success message alone is not enough.
+>
+> UserX's broader vision is a free, open-source, local-first tool for evidence-based testing of important user workflows. **AfterSave is only an unvalidated first candidate**, not an approved final architecture. Do not turn UserX into a generic AI browser agent, synthetic persona generator, cloud-only test service, or subscription product.
+>
+> 1. Inspect git status/branch/remotes, then confirm whether official Spec Kit Codex skills are installed and tracked. Existing local files must be preserved. If Git is not initialized, report safe corrective actions instead of making unrelated changes.
+> 2. Read the repository documents in the order above. Mark every description as implemented, proposed, or unvalidated; never claim completed work not present in source.
+> 3. Evaluate AfterSave against excellent ordinary Playwright and existing fault-injection solutions, including setup time, test-only observers, known-bad cases, and debugging evidence. Do not invent customer demand, test results, or time savings.
+> 4. Use Spec Kit's assessment extension for slug outcome-retry-contract. Run intake, research, define, shape and decide as **separate installed skills**, with a human review between them. Preserve conflicting evidence and uncertainties.
+> 5. Propose a 14-day comparison with real small SaaS developers, and decide GO, NEEDS CLARIFICATION or KILL. The maintainer has final approval.
+> 6. Only after a documented, human-approved GO: use installed Spec Kit skills to define one vertical create-record outcome contract, architecture plan, testable tasks, implementation and convergence. Never run all stages as one opaque command.
+> 7. The future tool must work without a paid account or model. An optional AI model may draft explanations but must never determine PASS/FAIL. A missing fault/observer must not be PASS. Use authorized local/staging fixtures and prevent leaking secrets/traces.
+> 8. Work in a scoped Git branch, open a PR against main, record actual tests performed, and do not merge without review.
+>
+> **Immediate response only:** explain the product back to me and show current Git/Spec Kit status, the highest-risk assumptions, and the next single assessment step. Do not write the full application.
 
-Workflow:
-1. Confirm branch is not main; if on main, create a scoped branch before any file changes.
-2. Confirm official Spec Kit initialization exists: .agents/skills/speckit-* and .specify generated assets. If missing, pause feature implementation and perform the official `specify init --here --force --integration codex --script ps` on Windows, reviewing conflicts. Do not invent generated files.
-3. Install/use Spec Kit's `assess` extension for `outcome-retry-contract`: intake, research, define, shape, decide. Use original competitor evidence, honest counterarguments, and hands-on Playwright baseline. Cite sources and distinguish first-hand evidence from inferred assumptions. If no meaningful advantage or insufficient data, record NEEDS CLARIFICATION/KILL and do not implement.
-4. If and only if a maintainer approves a GO decision, use the native skills in order: `$speckit-constitution` (verify existing principles), `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-checklist`, `$speckit-tasks`, `$speckit-analyze`, `$speckit-implement`, `$speckit-converge`. Do not run all stages in one opaque request; let the human review artifacts.
-5. Focus the first approved feature on exactly one non-streaming create-record JSON POST with unique test marker, a normal baseline, explicit recovery behavior, a separate observation adapter, deterministic content/cardinality check, and PASS/FAIL/INCONCLUSIVE/UNTESTED results. Do not implement later features prematurely.
-6. Prefer TypeScript, existing Playwright Test primitives, versioned local JSON evidence, a small CLI. Use React/Vite only when the viewer earns its value. No mandatory cloud, payment or API key.
-7. Red-team correctness: fault never fired; request match wrong; upstream completion not equivalent to durable commit; stale or cached observation; missing auth; wrong tenant; double create; benign eventual consistency; cleanup destroying the evidence. Those must have explicit cases.
-8. Add contract tests and real isolated integration tests; verify Windows PowerShell instructions and CI portability. Never claim a test was executed unless it actually was.
-9. Update only scoped docs/feature files; make coherent commits on the working branch and open a pull request targeting main. Do not merge PR without maintainer review. Report file changes, evidence, tests, open questions, and exact next step.
+## Spec Kit assessment skill sequence (one invocation per Codex chat turn)
 
-Immediate task: **Do not start full application coding.** Check current repository setup, identify missing official Spec Kit installation artifacts, outline the first assessment tasks and exact benchmark plan, then stop at the first human decision gate. Provide a concise next-action summary.
-
----
-
-## Suggested skills in Codex after setup
-
-Invoke separately in Codex chat (replace slug with consistent name):
-```text
-$speckit-assess-intake Review docs/product/decision.md and capture outcome-retry-contract as an unvalidated hypothesis. slug=outcome-retry-contract
-
+~~~text
+$speckit-assess-intake Capture the AfterSave create-record/retry outcome-check hypothesis from docs/product/overview.md and docs/product/decision.md. slug=outcome-retry-contract
 $speckit-assess-research slug=outcome-retry-contract
-
 $speckit-assess-define slug=outcome-retry-contract
-
 $speckit-assess-shape slug=outcome-retry-contract
-
 $speckit-assess-decide slug=outcome-retry-contract
-```
-After GO, ask Codex to use the handoff summary in .specify/assessments/outcome-retry-contract/decision.md to run `$speckit-specify`, followed by the remaining approved feature-planning steps.
+~~~
+
+Once the maintainer approves GO, hand off decision.md to $speckit-specify and review each subsequent plan/task stage separately. These are **Codex chat skills** using the dollar sign, not PowerShell commands.
