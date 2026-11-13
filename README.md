@@ -1,56 +1,63 @@
 # UserX
 
-**Status: product research and Spec Kit planning. No application has been built yet.**
+**A proposed open-source tool for finding important failures in real SaaS workflows.**  
+**Current status: research and planning — no working UserX application has been released.**
 
-UserX is a proposed **100% open-source, free-to-use, local-first developer tool** to help small SaaS teams verify important user-workflow outcomes.
+## What is UserX?
 
-The initial product hypothesis is **AfterSave**: use deterministic Playwright-based contracts to confirm a create-record flow produced the intended saved result, including under selected request interruption/retry conditions. This is a **hypothesis, not a validated product decision**. If ordinary Playwright or an existing fault-testing tool works just as well, we should contribute an upstream recipe rather than ship another framework.
+When a SaaS application says **"Your proposal was created"**, did the correct proposal actually get saved? If the user retries after a network error, does the app create a duplicate?
 
-## Start here
+UserX aims to help small engineering teams run important user tasks and **verify the outcome with inspectable evidence**. We intend to start with a free, local-first CLI and no mandatory cloud account or AI API.
 
-1. [Product hypothesis and decision gate](docs/product/decision.md)
-2. [Proposed system architecture](docs/architecture.md)
-3. [Official Spec Kit adoption and GitHub workflow](docs/development-workflow.md)
-4. [Validation and conditional six-week roadmap](docs/roadmap.md)
-5. [Codex master prompt](docs/codex-master-prompt.md)
-6. [Research/evidence source index](docs/research/evidence-index.md)
-7. [UserX draft constitution](.specify/memory/constitution.md)
-8. [Agent working rules](AGENTS.md)
+### A concrete example
 
-## Branch strategy
+A developer tests a **Create Proposal** form. UserX (proposed) runs the flow, withholds a selected network response, lets the **application's own Retry** run, and checks a test-only read API.
 
-`main` is the integration target. New documentation, research, code, and test work belongs in scoped branches (`docs/*`, `research/*`, `feat/*`, `fix/*`, `test/*`, `chore/*`) and enters through pull requests after review and checks. Do not merge an unvalidated feature specification as an approved product decision.
+**Expected: 1 proposal. Observed: 2. Result: FAIL.**
 
-## Set up GitHub Spec Kit + Codex locally
+This is an **illustrative design**, not a result produced by an existing UserX implementation.
 
-This repository contains **authored planning documents only**. It has **not yet been initialized using the Specify CLI**. After merging this foundation PR, on a fresh scoped branch, run:
+**Start here: [What are we building?](docs/product/overview.md)** (plain language, beginner-friendly)  
+**Next: [Illustrated walkthrough](docs/demo-walkthrough.md)** → [Architecture explained](docs/architecture.md)
 
-```powershell
-git clone https://github.com/harshjohiya/userx.git
-cd userx
-git switch -c chore/install-spec-kit-codex
-uv tool install specify-cli
-specify version
-specify init --here --force --integration codex --script ps
-git status
-```
+## What is approved versus proposed?
 
-Review the generated diff, especially any changes to the existing constitution, before committing or opening a PR. Spec Kit's current Codex integration installs `.agents/skills/speckit-*/SKILL.md` and invokes skills from Codex with a **`$` prefix**, such as `$speckit-assess-intake` or `$speckit-specify`.
+- **Vision:** free, open-source, useful testing with honest evidence, not synthetic conversion predictions.
+- **First candidate:** **AfterSave**, an outcome-and-retry test for a single create-record workflow.
+- **Decision:** **not validated**. We must show a meaningful improvement over existing Playwright recipes before building a standalone product.
+- **Reality:** only docs and GitHub workflow guidance exist in this branch. No app, CLI or dashboard has been implemented.
 
-For assessment before development, install the optional extension:
+## Documentation map
 
-```powershell
-specify extension add assess
-```
+| Start in this order | What you'll learn |
+| --- | --- |
+| [1. Product overview](docs/product/overview.md) | What problem, who uses it, and what happens |
+| [2. Worked demo](docs/demo-walkthrough.md) | The exact duplicate-proposal scenario |
+| [3. Architecture](docs/architecture.md) | Diagram, components, test data and correctness rules |
+| [4. Decision record](docs/product/decision.md) | Why this candidate, alternatives, and what could disprove it |
+| [5. Roadmap](docs/roadmap.md) | 14-day validation then conditional six-week implementation |
+| [6. Research index](docs/research/evidence-index.md) | Original incidents and existing tools |
+| [7. Spec Kit / Git workflow](docs/development-workflow.md) | Branches, PRs, and agent steps |
+| [8. Codex handoff](docs/codex-master-prompt.md) | What Codex should do first |
+| [9. Constitution](.specify/memory/constitution.md) | Proposed quality, security, openness and governance rules |
 
-Then run one assessment skill at a time in Codex with a consistent slug of `outcome-retry-contract` and review the final GO / NEEDS CLARIFICATION / KILL verdict. Only start the feature spec and implementation after a human-approved GO.
+## Repository development
 
-**Official references:** [Spec Kit quickstart](https://github.github.io/spec-kit/quickstart.html), [existing project adoption](https://github.github.io/spec-kit/how-to/existing-projects.html), [Codex integration](https://github.github.io/spec-kit/integrations/codex.html), [idea assessment](https://github.github.io/spec-kit/guides/assessment.html).
+GitHub: https://github.com/harshjohiya/userx  
+Local development path on the owner's Windows machine: `H:\my_project\userx`.
 
-## Open source and privacy
+`main` is the review/merge target. Use small scoped branches (`research/*`, `docs/*`, `feat/*`, `fix/*`, `chore/*`), then PRs into `main`. Do not treat a draft planning decision as permission to implement an entire platform.
 
-Apache-2.0 is proposed, pending dependency/licensing review. No license is declared yet. Product requirements: local and deterministic core, no mandatory cloud account or paid API, optional AI only, authorized tests against safe environments, and evidence kept private unless explicitly exported.
+### Spec Kit + Codex
 
-## Project documentation policy
+The repository documentation is committed separately from the official Spec Kit-generated integration. The user has **already successfully run Spec Kit v1.4.0 locally**, but the local folder at that time **was not a Git repository**. Its generated files are therefore not yet tracked in this GitHub repository. **Do not run `specify init` again inside the same folder before resolving Git and checking for overwrites.**
 
-Engineering sources of truth live in this repository. Notion content, once reachable, should be linked only within the specific **UserX Wiki** page subtree provided by the project owner; do not create another Notion workspace or use an unrelated wiki.
+See [safe existing-folder setup](docs/development-workflow.md) before copying or committing generated files. After official scaffold is integrated, use the `$speckit-*` skills inside Codex. Begin with the assessment extension and review its GO / NEEDS CLARIFICATION / KILL verdict.
+
+Official guidance: [Spec Kit existing projects](https://github.github.io/spec-kit/how-to/existing-projects.html) · [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
+
+## Open-source and safety principles
+
+Provisional license target: **Apache-2.0**, pending pinned dependency review. No license is finalized. The intended core is local, deterministic, free to run without paid APIs, and authorized-test-only. Never commit credentials, real customer records, session tokens, or raw traces.
+
+**Notion:** engineering specifications live in GitHub; any Notion copies must stay within the explicitly named UserX Wiki, once access is available. No alternate Notion workspace should be used.
