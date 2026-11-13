@@ -1,51 +1,99 @@
-# UserX product direction — working decision record
+# Why this product candidate? — UserX decision record
 
-**Status:** Proposed / needs validation  
-**Updated:** 2026-11-13
+**Status:** proposal / **NEEDS VALIDATION**.  
+**Last updated:** 2026-11-14.  
+**Important:** A repository plan is not an approved product specification.
 
-## Mission
-Help small software teams find significant product failures before they waste user time, data, or trust. Launch a 100% open-source, free-to-use core with a CLI and optional local web view.
+## 1. Our actual goal
 
-## Initial hypothesis: AfterSave (working name)
-A narrow Playwright-based outcome check for one important create-record flow: verify that the expected persisted record exists exactly once, including after the application experiences an interrupted request and a user-initiated retry.
+Build a 100% open-source, free-to-use product that helps solo founders and small engineering teams find costly failures in their applications before users encounter them. It should give developers a concrete reason to **rerun it** after changes, with reproducible evidence and straightforward local setup.
 
-**This is a candidate, not a final product approval.** Validation must establish value relative to ordinary Playwright and fault-injection tooling.
+We originally considered broad human-like browser agents, synthetic users, user testing, general engineering testing, and hybrid approaches. Research suggested that generic agent navigation and browser QA are already crowded. Synthetic behavior is not a reliable substitute for real human demand. A **narrow engineering problem with user-visible consequences** is a more defensible first experiment.
 
-### First audience
-Solo developers and teams of 1-5 engineers running an early-stage browser-accessible SaaS with test accounts and a controllable staging/local environment.
+## 2. Candidate: AfterSave (working name)
 
-### Intended user value
-One explicit intent → request/failure condition → owner-defined observation → inspectable verdict. Avoid relying on a success toast or model-generated judgment.
+> **Promise to test:** "When an important create action says it worked, check whether exactly one correct record exists—even when the request fails or is retried."
 
-### What is included in the smallest proposed proof
-- One non-streaming JSON POST create action, with stable test correlation.
-- Passing normal baseline.
-- Request blocked before dispatch and explicit recovery.
-- Request completed upstream but browser response withheld, followed by application recovery.
-- Independent observation of actual record count and content within a bounded window.
-- Run manifest, clear PASS/FAIL/INCONCLUSIVE/UNTESTED semantics, and local evidence.
-- Run without model, paid API or hosted account.
+**User:** developer at a small browser-based SaaS with an important create-record workflow and a safe test environment.
 
-### Excluded
-General synthetic user populations; predictive conversion; automatic UX verdicts; autonomous test authoring; multi-tenant scanning; arbitrary third-party production sites; native mobile; payment settlement; universal workflows; custom browser engine; cloud test farm.
+**Scenario:** A proposal submission shows an error when its response is lost. The user retries, and the backend creates a second proposal. The test reads actual saved records, identifies two where one was expected, and produces evidence.
 
-## Alternatives to benchmark
-1. A clear manual reproduction guide and API query.
-2. Ordinary Playwright fixture + assertions + network routing.
-3. Existing failure injection (notably chaosbringer) and off-the-shelf reporting.
-4. Other user-testing frameworks where applicable.
-If a 20-40 line recipe already solves the problem equally well, do not create a new wrapper. Consider a reusable open-source example or upstream contribution.
+See [plain-language overview](overview.md) and [worked demonstration](../demo-walkthrough.md).
 
-## Validation gate (proposed thresholds, not market evidence)
-- Around eight discovery conversations, six hands-on evaluations.
-- >=4/6 users configure a valid contract for their own app without project maintainers doing it for them.
-- Approx. 50% improvement in setup + diagnosis time relative to a competent existing recipe.
-- >=3/6 reuse after a subsequent real change.
-- Benchmarks never label unfired faults, missing/invalid probes, or unsupported cases as PASS.
-If the advantage does not appear: narrow scope, switch to a stronger problem, or contribute upstream.
+This is **not** a general "simulate 100 people visiting your website" product. It does **not** claim to measure human conversion, predict churn, or infer undocumented business rules.
 
-## Competing concepts
-TenantTwin (explicit tenant/role access matrix), FixtureForge (reduce failing real input to small regression fixture), TestCred (evaluate test sensitivity), ImportReceipt (import reconciliation). None are rejected permanently.
+## 3. Why this might deserve a new tool
 
-## Non-claims
-This is not a scientific estimate of bug prevalence, real human UX outcomes, user demand, or developer willingness to install. Research stories provide qualitative motivation, not generalizable market statistics.
+- Some important failures occur *after* a user clicks a button: lost saves, duplicates, stale or misleading success messages.
+- Playwright can exercise the UI, but a developer must still define the correct saved outcome, failure mode, and observation.
+- Our proposed value is **less work to configure and diagnose** a trustworthy outcome check.
+- A successful test can be rerun in development or CI with known expected behavior.
+
+**Critical counterargument:** Playwright already supports much of this. Chaos/fault-injection tools already exist. We must compare against **well-written existing recipes**, not straw-man basic tests.
+
+## 4. What we propose testing first
+
+One non-streaming create-record JSON POST, with:
+- Fresh synthetic fixture and unique correlation marker.
+- Normal baseline.
+- A request blocked before it reaches the server, followed by an app-owned recovery.
+- A request allowed upstream with its browser-visible response withheld, followed by an app-owned recovery.
+- Independent read of resulting test-state records.
+- Expected count, owner and content.
+- Evidence of which faults happened.
+- Bounded PASS / FAIL / INCONCLUSIVE / UNTESTED results.
+
+**Outside the candidate MVP:** arbitrary sites, real payments, live data, general agent orchestration, autonomous test generation, synthetic persona populations, universal workflows, dashboards requiring server accounts, and commercial conversion predictions.
+
+## 5. Alternative starting concepts
+
+| Candidate | Strength | Why not first (yet)? |
+| --- | --- | --- |
+| **AfterSave** | Clear saved outcome; deterministic, narrow and local | Observer setup may be as much work as plain Playwright |
+| **TenantTwin** | Detect missed cross-tenant permission rules | Requires explicit policy coverage and carefully isolated identities |
+| **FixtureForge** | Shrinks real failing CSV/JSON data into regression fixtures | Might be highly valuable, but repeat demand needs discovery |
+| **TestCred** | Checks whether generated tests really detect changes | Mutation and assertion-testing tools already exist |
+| **ImportReceipt** | Explain which imported records were created, skipped or rejected | Domain-specific policies; many existing import tools |
+| **HumanLoop** | Connect real user-observed friction with engineering checks | Recruitment and real human evidence cannot be automated away |
+
+None of these is approved. We should choose the one that real developers have urgent repeated work for, not one that looks most exciting in an architecture drawing.
+
+## 6. The decisive comparison
+
+Have developers perform the **same exact outcome test** with:
+1. A competent manual reproduction and test query.
+2. Plain Playwright fixtures, routing, assertions, and traces.
+3. Existing fault-injection tooling, where relevant.
+4. A thin experimental UserX outcome-check interface.
+
+Measure **total** setup + fixture creation + observer configuration + debugging + report understanding. A nice UI alone is not differentiation.
+
+## 7. Proposed go/no-go thresholds
+
+These are intentionally chosen evaluation thresholds, **not measured findings**:
+- Interview approximately 8 relevant developers and run 6 comparative sessions.
+- At least **4/6** can configure a valid contract on their own application without the research team implementing it.
+- Roughly **50%** median reduction in setup and diagnosis time versus a well-documented existing recipe.
+- At least **3/6** reuse the test after a meaningful subsequent code change.
+- All benchmark conditions with missing faults, invalid observers, or unsupported execution avoid a false PASS.
+- Developers say, and behavior supports, that the tool is worth installing rather than copying a recipe.
+
+**GO:** proceed with an explicit Spec Kit feature spec, architecture review, and implementation PR.  
+**NEEDS CLARIFICATION:** refine one narrow blocker and rerun targeted validation.  
+**KILL / PIVOT:** if a generic wrapper adds no value, publish an open-source example or upstream contribution; consider FixtureForge or another stronger pain.
+
+## 8. What we know and what we do not
+
+**Evidence:** the [original-source index](../research/evidence-index.md) contains qualitative reports of duplicates, unsaved edits, and misleading success states, and links to competitors.
+
+**Inference:** observable, repeated tests might be a better open-source adoption path than synthetic personas.
+
+**Unvalidated assumptions:** founders face the particular problem frequently enough; will configure observers; will return weekly; UserX would beat Playwright; the proposed CLI deserves its own GitHub repository.
+
+## 9. Decision log
+
+- **2026-11-13:** AfterSave documented as a **candidate** based on research. No validation completed.
+- **2026-11-14:** Reframed docs to distinguish the broad UserX vision from this candidate and to explain its user experience first.
+- **Pending:** Formal Spec Kit assessment; benchmark evidence; maintainer GO / PIVOT / KILL decision.
+
+**Related:** [Product overview](overview.md) · [Architecture](../architecture.md) · [Roadmap](../roadmap.md).
