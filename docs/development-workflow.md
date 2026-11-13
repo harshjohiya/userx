@@ -1,70 +1,84 @@
-# Development workflow — GitHub + Spec Kit + Codex
+# UserX development workflow: Git + Spec Kit + Codex
 
-## Repository policy
-- **Repository:** https://github.com/harshjohiya/userx
-- **Default branch:** main; all changes into main through pull requests.
-- **Branches:** docs/<topic>, research/<topic>, feat/<feature>, fix/<issue>, test/<topic>, chore/<topic>.
-- Avoid direct pushes to main after the one-time bootstrap; request reviews and pass checks.
-- Suggested PR gates: formatting, typecheck, unit/contract tests, integration/e2e tests where applicable, secret scanning, license audit, docs/spec consistency, and at least one reviewed approval. Configure branch protection/ruleset in GitHub settings when code/CI exists.
-- Commit one cohesive concern at a time; never merge a proposed research decision as established fact.
+**Read first:** [Product overview](product/overview.md), [demo](demo-walkthrough.md), [architecture](architecture.md).
 
-## Spec Kit initialization (LOCAL — REQUIRED)
-This repository contains authored planning documents but **is not yet initialized by the Specify CLI**. Run the official Specify CLI locally on a scoped branch so its generated .specify scripts, agent skills and config are real, not hand-copied placeholders.
+## The simple workflow
 
-Windows PowerShell:
-```powershell
+Research a real user problem → Spec Kit assessment → maintainer decision (GO / NEEDS CLARIFICATION / KILL) → feature specification → architecture plan → small engineering tasks → code and tests on a separate branch → PR targeting main → review and merge.
+
+**GitHub** controls changes and reviews. **Spec Kit** keeps decisions, specifications, plans, and tasks structured. **Codex** assists with each individual stage. Neither tool decides which product to build.
+
+## Branches
+
+- Repository: https://github.com/harshjohiya/userx. Default integration target: main.
+- Use research/*, docs/*, chore/*, feat/* and fix/* branches for independent scopes.
+- Do not directly push implementation to main. Each PR identifies the approved requirement, actual tests run, documentation changes, and limitations.
+- Human review before merge; branch protection and required CI are intended future controls, not currently verified settings.
+
+## Current local installation: preserve it
+
+The owner already ran Spec Kit 1.4.0 successfully at H:\my_project\userx on Windows, installing Codex skills and PowerShell scripts. Git then returned 'not a git repository'. The generated Spec Kit files exist locally but are **not tracked in this GitHub repository**.
+
+**Do not rerun the initializer on top of those files or delete the directory without a backup.** After this planning PR is reviewed and merged, preserve the existing directory and create a clean Git checkout:
+
+~~~powershell
+cd 'H:\my_project'
+Get-ChildItem -Force '.\userx' | Select-Object Name
+Test-Path '.\userx\.git'
+# Only if .git is absent and the current folder is the existing Spec Kit installation:
+Rename-Item 'userx' 'userx-speckit-backup'
 git clone https://github.com/harshjohiya/userx.git
-cd userx
-git switch main
-git pull
+cd 'H:\my_project\userx'
 git switch -c chore/install-spec-kit-codex
-uv tool install specify-cli
+git status
+~~~
+
+On the new branch either (A) transfer only reviewed generated scaffold from the preserved backup, or (B) after backup run the official installer in the fresh Git checkout:
+
+~~~powershell
 specify version
 specify init --here --force --integration codex --script ps
 git status
-```
-Review the diff before committing. The `--force` option can replace conflicting managed files, so inspect .specify/memory/constitution.md and restore intended project guardrails if needed. The current Spec Kit Codex integration installs skills under .agents/skills/speckit-*/SKILL.md. Invoke in Codex as `$speckit-constitution`, not as a shell command.
+~~~
 
-Optional idea assessment in terminal:
-```powershell
+The --force option may overwrite managed files, especially the custom constitution. Compare and restore the project-specific principles before staging. Never copy credentials, local sessions, tokens, traces or other agent-private data. Review the contents of .agents before committing selected installed skill files. The first installation PR should add **official generated files**, not fabricated substitutes.
+
+## First task: product assessment (not application coding)
+
+Once Git and Spec Kit are connected, install the optional extension in the terminal:
+
+~~~powershell
 specify extension add assess
-```
-Then in Codex (one skill per turn):
-```text
-$speckit-assess-intake
-$speckit-assess-research
-$speckit-assess-define
-$speckit-assess-shape
-$speckit-assess-decide
-```
-Use slug `outcome-retry-contract` throughout. If decision is needs-clarification, update research and plan instead of pretending it is GO.
+codex
+~~~
 
-## After explicit GO: one feature at a time
-In Codex chat:
-```text
-$speckit-constitution
-$speckit-specify
-$speckit-clarify
-$speckit-plan
-$speckit-checklist
-$speckit-tasks
-$speckit-analyze
-$speckit-implement
-$speckit-converge
-```
-Review each output before proceeding. Generated specs/plan/tasks live under `specs/<feature>/`. Spec Kit's active feature is tracked in `.specify/feature.json`, not inferred from the git branch. Make sure it points to the intended feature before running commands.
+In Codex chat, invoke one installed skill per turn using the consistent slug outcome-retry-contract:
 
-## PR conventions
-PR title: `docs:`, `research:`, `feat:`, `fix:` or `chore:` followed by scope.
-PR description records hypothesis/requirement, files, tests, risks, evidence, screenshots when useful, and explicit remaining uncertainties.
-Start with draft PR for exploration, mark ready when reviewed internally, merge only after checks and maintainer review. Prefer squash merges.
-Use a new branch for each approved feature; never reuse an old feature branch for unrelated work.
+1. $speckit-assess-intake — capture the AfterSave hypothesis.
+2. $speckit-assess-research — evidence for and against it, competitors and actual tests.
+3. $speckit-assess-define — exact pain, target developer, success measures and boundaries.
+4. $speckit-assess-shape — compare a plain Playwright recipe, existing fault tools, and the candidate.
+5. $speckit-assess-decide — documented GO / NEEDS CLARIFICATION / KILL.
 
-## Notion
-Only write within the specific UserX Wiki page subtree previously supplied by the user, after access is confirmed. Do not search other Notion destinations to choose a substitute. Git is the canonical source for versioned engineering specs; link them into that wiki once access is available.
+Review each generated artifact before proceeding. Do not treat an agent-generated GO as maintainer approval.
 
-## References
-- https://github.github.io/spec-kit/quickstart.html
-- https://github.github.io/spec-kit/how-to/existing-projects.html
-- https://github.github.io/spec-kit/guides/assessment.html
-- https://github.github.io/spec-kit/integrations/codex.html
+## After a human-approved GO
+
+In Codex: $speckit-constitution (confirm principles), $speckit-specify, $speckit-clarify, $speckit-plan, $speckit-checklist, $speckit-tasks, $speckit-analyze, $speckit-implement, $speckit-converge. Use each step separately, reviewing its artifacts; clarify/checklist/analyze are optional quality gates.
+
+Spec Kit tracks the selected feature in .specify/feature.json, **not merely the current Git branch**. Confirm both align before running a feature skill.
+
+## Definition of done
+
+A reviewed feature PR: addresses a bounded approved specification; exercises known-correct and known-bad behaviors; states what tests were actually run; handles inconclusive cases honestly; keeps customer data and secrets out; updates CLI/docs; and targets main without unrelated changes.
+
+## Notion boundary
+
+Only create/edit Notion pages inside the exact user-specified UserX Wiki if accessible. Do not select another Notion workspace as a substitute.
+
+## Official references
+
+- [Spec Kit quickstart](https://github.github.io/spec-kit/quickstart.html)
+- [Existing projects](https://github.github.io/spec-kit/how-to/existing-projects.html)
+- [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
+- [Idea assessment](https://github.github.io/spec-kit/guides/assessment.html)
