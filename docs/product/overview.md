@@ -20,12 +20,12 @@ We are exploring a free/open-source, local-first CLI and simple local report. AI
 |---|---|---|
 | **UserX vision** | Evidence-based testing of product workflows, potentially blending user-task and engineering views | Broad direction |
 | **Candidate product** | CLI, scenarios, trustworthy outcomes, local evidence; optional AI and report viewer | Proposed |
-| **AfterSave** | Test one create-record flow under normal, failed-request, and retry conditions | **Unvalidated first experiment** |
+| **First-value journey** | Sign in, create first project, add task, refresh, verify outcome | **Proposed initial MVP** |
 | **Current repository** | Planning docs and Spec Kit integration guidance | **No product code** |
 
-The first experiment is intentionally narrow, **not an agreement that all future UserX features must be about saving records**. If a direct Playwright recipe solves it just as well, change the approach.
+The first working product slice is a meaningful first-value journey. AfterSave remains an optional later fault/retry scenario rather than the foundation of all future UserX features. If a direct Playwright recipe solves it just as well, change the approach.
 
-## 2. One concrete example
+## 2. One concrete example (later fault-injection scenario)
 
 Imagine Maya built a SaaS app where customers create sales proposals.
 
@@ -114,3 +114,7 @@ With suitable Node/browser prerequisites, developers should be able to **run our
 We will decide with user interviews and hands-on comparison. **No GO decision yet.**
 
 **Next:** [Demo walkthrough](../demo-walkthrough.md) · [Architecture](../architecture.md) · [Decision record](decision.md) · [Validation roadmap](../roadmap.md).
+
+## Current architecture and MVP decision (2026-11-14)
+
+The preferred architectural direction is a **single local TypeScript testing engine** shared by a CLI and a small local React dashboard. The first proposed MVP journey is **sign in → create first project → add task → refresh → verify UI and optional API outcome → report**. The create-proposal retry scenario above illustrates a *possible later fault-injection pack*, not the mandatory first use case. See [PRD](prd.md), [architecture](../architecture.md), and [tech stack](../tech-stack.md). Both differentiation and product-market fit remain unvalidated.
