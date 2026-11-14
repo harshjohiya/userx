@@ -42,3 +42,6 @@ $speckit-assess-decide slug=outcome-retry-contract
 ~~~
 
 Once the maintainer approves GO, hand off decision.md to $speckit-specify and review each subsequent plan/task stage separately. These are **Codex chat skills** using the dollar sign, not PowerShell commands.
+## Updated first-slice direction (2026-11-14)
+
+Before planning implementation, read [PRD](product/prd.md), [updated architecture](architecture.md), and [technology decisions](tech-stack.md). These supersede the earlier assumption that AfterSave is the mandatory first MVP. The proposed initial journey is **sign in → create project → add task → refresh → verify outcome → report**. The longer-term core is reusable journey/outcome/evidence tooling. AfterSave can be assessed later as a specialized fault/retry scenario pack. Do not invent a validated product GO from this architecture selection.
