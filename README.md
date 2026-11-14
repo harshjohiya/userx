@@ -23,8 +23,8 @@ This is an **illustrative design**, not a result produced by an existing UserX i
 ## What is approved versus proposed?
 
 - **Vision:** free, open-source, useful testing with honest evidence, not synthetic conversion predictions.
-- **First candidate:** **AfterSave**, an outcome-and-retry test for a single create-record workflow.
-- **Decision:** **not validated**. We must show a meaningful improvement over existing Playwright recipes before building a standalone product.
+- **Initial MVP scenario:** a synthetic user signs in, creates a project, adds a task, refreshes and verifies the outcome. AfterSave is a possible later specialized scenario.
+- **Product differentiation:** **not validated**. We must show a meaningful improvement over existing Playwright recipes before building a standalone product.
 - **Reality:** only docs and GitHub workflow guidance exist in this branch. No app, CLI or dashboard has been implemented.
 
 ## Documentation map
@@ -33,7 +33,9 @@ This is an **illustrative design**, not a result produced by an existing UserX i
 | --- | --- |
 | [1. Product overview](docs/product/overview.md) | What problem, who uses it, and what happens |
 | [2. Worked demo](docs/demo-walkthrough.md) | The exact duplicate-proposal scenario |
-| [3. Architecture](docs/architecture.md) | Diagram, components, test data and correctness rules |
+| [3. Architecture](docs/architecture.md) | Shared engine, interfaces, components and trust boundaries |
+| [3a. Product Requirements Document](docs/product/prd.md) | MVP priorities, user stories, acceptance criteria, risks and metrics |
+| [3b. Technology stack](docs/tech-stack.md) | Tech choices and trade-offs |
 | [4. Decision record](docs/product/decision.md) | Why this candidate, alternatives, and what could disprove it |
 | [5. Roadmap](docs/roadmap.md) | 14-day validation then conditional six-week implementation |
 | [6. Research index](docs/research/evidence-index.md) | Original incidents and existing tools |
