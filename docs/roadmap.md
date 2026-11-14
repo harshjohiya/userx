@@ -6,7 +6,7 @@
 
 A developer can install a free tool, run one important user action against a safe local/staging SaaS app, see whether the **actual result** matches an explicit expectation, and reproduce the same failure after a fix.
 
-**Start here:** [What UserX does](product/overview.md) · [Demo example](demo-walkthrough.md) · [Architecture](architecture.md).
+**Start here:** [PRD](product/prd.md) · [What UserX does](product/overview.md) · [Architecture](architecture.md) · [Tech stack](tech-stack.md).
 
 ## Stage 0: 14-day validation and comparison (before major implementation)
 
@@ -71,3 +71,7 @@ No autonomous website-wide testing, no synthetic customer conversion metrics, no
 - **Product/research lead:** interviews, benchmark, decisions, limitations, launch story.
 
 **Decision gate:** If the same use case is just as simple with plain Playwright, the correct result may be a published recipe rather than a new product.
+
+## 2026-11-14 product architecture refinement
+
+The proposed **first engineering slice** is a first-value journey (sign in, create project, add task, refresh, verify outcome). The proposal-retry/AfterSave experiment becomes an optional future specialized scenario pack rather than the entire product. The [PRD](product/prd.md) supersedes any earlier feature-order assumptions in this roadmap; before implementation, reconcile the Spec Kit assessment with this updated scope and benchmark it against a strong existing Playwright test. The six-week schedule remains conditional rather than a committed delivery date.
