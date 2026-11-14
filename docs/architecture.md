@@ -1,205 +1,139 @@
-# UserX architecture — from the user journey to the system
+# UserX architecture v1 — Journey → Outcome → Evidence
 
-> **Status: proposed architecture for one unvalidated MVP experiment. No app is implemented.**  
-> Read [What are we building?](product/overview.md) and [the worked demo](demo-walkthrough.md) first.
+**Status:** Proposed, pending PRD and market validation. No product implemented.  
+**Architecture:** Local-first TypeScript modular monolith.  
+**Start:** [PRD](product/prd.md) · [Tech stack](tech-stack.md) · [Product overview](product/overview.md)
 
-## 1. The problem the architecture must solve
+## 1. What does UserX actually do?
 
-A SaaS developer clicks **Create Proposal**. The screen says **Created**, but the user's real goal is not to see a message: it is to have **exactly one correct proposal stored**.
+Suppose a founder has a small SaaS. A first-time customer should be able to sign in, create a project, add a task, refresh, and still find the task. UserX runs that **whole user journey**, checks developer-supplied expectations using the available evidence, and creates a report the engineer can use to fix and regress-test the problem.
 
-When a network response disappears, the user might retry. The server could create the proposal twice. A browser-only assertion against the message can miss this.
+It does not claim to simulate human intent, automatically know business rules, or predict conversion.
 
-**Our proposed solution:** automate the complete user action *and* independently inspect the actual saved result, with evidence of what happened when a controlled interruption was introduced.
+## 2. One shared testing engine, two interfaces
 
-## 2. What the developer gives us and what comes back
+~~~mermaid
+flowchart TB
+  DEV["Developer"] --> CLI["CLI"]
+  DEV --> UI["Local React/Vite dashboard"]
+  CLI --> CORE["Shared TypeScript Core Engine"]
+  UI --> API["Local Hono API"]
+  API --> CORE
+  CORE --> JOURNEY["Journey Manager + fixtures"]
+  JOURNEY --> ORCH["Test Orchestrator"]
+  ORCH --> PW["Playwright Browser Runner"]
+  ORCH --> EVT["Event Collector"]
+  ORCH --> OBS["Outcome Observers"]
+  PW --> APP["Authorized app under test"]
+  OBS --> APP
+  PW --> EVAL["Result Evaluator"]
+  OBS --> EVAL
+  EVT --> EVAL
+  EVAL --> REPORT["Evidence + Reporting"]
+  REPORT --> DISK[("Local JSON / HTML / screenshots / trace")]
+  DISK --> CLI
+  DISK --> UI
+~~~
 
-| Developer provides | Example | Why needed |
-| --- | --- | --- |
-| Authorized test application | `http://localhost:3000` | We do not test arbitrary live products |
-| Browser steps | Fill a proposal form; click Create | Defines the user's action |
-| Request matcher | `POST /api/proposals` | Targets one failure, not all network traffic |
-| Application-owned recovery | Click the app's Retry button | We must test the real app, not silently repair it |
-| Unique test marker | `UX-TEST-043` | Distinguishes this action from unrelated records |
-| Independent result reader | Read-only test API or database query | A toast or HTTP status does not prove persistence |
-| Expected outcome | One proposal, matching owner/title | The product cannot guess business correctness |
+**The important design rule:** CLI calls the core directly; dashboard calls a very small localhost API that invokes the **same core**. There are not two separate test-runner implementations.
 
-**Result:** A scoped PASS / FAIL / INCONCLUSIVE / UNTESTED, the actual observed values, and a local reproduction report.
+## 3. Component responsibilities
 
-## 3. The five components, in plain English
+| Component | What it owns | Why it exists |
+|---|---|---|
+| **CLI** | Commands, arguments, statuses, CI exit codes | Run automated tests without an interactive web interface |
+| **Dashboard** | View/configure journeys, start runs, inspect reports | Founder-friendly local interface |
+| **Journey Manager** | User goal, steps, fixtures, expected outcomes | Organizes tests around a meaningful user task |
+| **Orchestrator** | Isolated setup, execution, observation, cancellation, cleanup | Coordinates a repeatable test |
+| **Browser Runner** | Actual clicks, typing, navigation, refresh, browser assertions | Reuse Playwright instead of reinventing a browser |
+| **Event Collector** | Console/network errors, screenshots and trace references | Diagnostic evidence |
+| **Outcome Observers** | Refreshed UI; optional read-only test API | Compare actual result with expectations |
+| **Evaluator** | Deterministic PASS/FAIL/INCONCLUSIVE/UNTESTED | Avoid false confidence and subjective model verdicts |
+| **Evidence Engine** | JSON manifest, HTML summary, trace links | Make failures actionable and reproducible |
+| **Local storage** | Scenario metadata, run history, artifact files | No required hosted account, database or cloud |
 
-```mermaid
-flowchart TD
-  U["Developer chooses scenario"] --> C["1. UserX CLI / scenario"]
-  C --> R["2. Playwright browser runner"]
-  R --> A["SaaS app under test"]
-  A --> D[("App's test database")]
-  D --> O["3. Independent outcome reader"]
-  O --> E["4. Deterministic evaluator"]
-  R --> P["5. Local evidence report"]
-  E --> P
-  P --> U
-```
+## 4. One complete developer journey
 
-**1 — CLI + Scenario:** Which user task should run? Which failure condition? What is the expected saved result?
+1. **Define:** Developer sets test URL, allowed origin, synthetic account, steps, and expected outcome.
+2. **Prepare:** UserX validates configuration and creates isolated fixture data.
+3. **Run:** Playwright performs the signup/project/task steps and refreshes.
+4. **Observe:** UI observer checks visible state; optional read-only test API independently checks persisted state.
+5. **Evaluate:** Rule-based comparison records whether the declared outcome held. The report distinguishes UI-only evidence from API evidence.
+6. **Explain:** JSON/HTML report shows the failed step, expectations, observations, screenshots, network/console clues and trace.
+7. **Rerun:** After fixing the app, developer reruns the **same journey** using fresh fixtures and compares the result.
 
-**2 — Browser runner:** Use existing **Playwright** automation to fill and submit the form. Intercept only the selected request to emulate a blocked request or withheld response. Record whether the fault actually occurred. Do **not** write a new browser engine.
+### Example
 
-**3 — Outcome reader:** Query a *test-only* API or database after the action. The read must be independent of the browser's toast/cache and scoped to the unique marker.
+Expected: a new task named "Publish launch notes" still exists after refresh. Observed: the task disappeared. Outcome: **FAIL for a UI-visible task assertion**. Without a trustworthy backend observer, UserX does not claim definitive durable-database failure.
 
-**4 — Evaluator:** Compare count, required fields, tenant/owner, and observation deadline. Verdicts are rule-based, never guessed by an AI model.
+## 5. Honest results
 
-**5 — Local report:** Present the user's action, actual request/fault, application recovery, observed data, and verdict. Store JSON and Playwright traces locally. A polished dashboard is later; a usable HTML report is enough initially.
+| Condition | Meaning |
+|---|---|
+| PASS | All required, valid assertions passed in this execution |
+| FAIL | At least one valid, required assertion definitively mismatched |
+| INCONCLUSIVE | Environment, execution or required observation cannot establish outcome |
+| UNTESTED | Run was not attempted |
 
-**Important:** UserX runs on the developer's machine. The application and database belong to the developer. The CLI does not become a cloud backend for arbitrary customer products.
+Never report PASS when a required observer or fault did not execute. Keep reasons and evidence-level annotations in the run manifest.
 
-## 4. One test from start to finish
+## 6. Main technology choices
 
-```mermaid
-sequenceDiagram
-  actor Dev as Developer
-  participant X as UserX
-  participant B as Browser
-  participant App as Test application
-  participant DB as Test state reader
-  Dev->>X: Run create-proposal: lost-response case
-  X->>DB: Check that new marker has zero records
-  DB-->>X: 0 records
-  X->>B: Open isolated session; fill and submit form
-  B->>App: POST /api/proposals
-  App-->>B: Response produced upstream
-  Note over X,B: Controlled condition: browser never gets selected response
-  B->>B: App shows error; uses its own Retry
-  B->>App: POST /api/proposals again
-  X->>DB: Read saved records by unique marker
-  DB-->>X: 2 records (buggy app)
-  X-->>Dev: FAIL: expected 1, observed 2 + evidence
-```
+| Area | Recommendation |
+|---|---|
+| Runtime | Node.js 26 LTS; Node 24 compatibility target |
+| Language | Strict TypeScript |
+| Monorepo | pnpm workspaces |
+| CLI | Commander.js |
+| Dashboard | React + Vite; Tailwind + selected shadcn/ui |
+| Local API | Hono, loopback-only, guarded mutations |
+| Browser | Playwright Test, Chromium first |
+| Scenario validation | Zod |
+| Unit tests | Vitest |
+| Storage | Local JSON/HTML and Playwright traces; SQLite deferred |
+| CI | GitHub Actions |
 
-This is conceptual behavior. An upstream response is **not** proof that a database transaction committed. The independent read is what checks actual state. Network interception mechanics must be experimentally verified before claiming the scenario is supported.
+Details, trade-offs and alternatives are in [tech-stack.md](tech-stack.md).
 
-### Three proposed trial conditions
+## 7. Suggested code layout (not yet created)
 
-| Case | App action | Expected saved outcome |
-| --- | --- | --- |
-| **Baseline** | Normal create | Exactly 1 correct record |
-| **Blocked request** | First request does not reach server; app Retry invoked | Exactly 1 correct record |
-| **Lost response** | First request reaches server but browser does not receive response; app Retry invoked | Exactly 1 correct record |
+~~~text
+apps/
+  cli/
+  dashboard/
+  local-api/
+packages/
+  core/
+    journeys/
+    orchestration/
+    runner/
+    observers/
+    evaluation/
+    evidence/
+examples/
+  sample-saas/
+tests/
+docs/
+specs/
+.specify/
+~~~
 
-Each case uses its own isolated fixture and unique marker. **Do not clear records between the original attempt and the retry** because that would conceal the very duplicate we are testing.
+These are logical boundaries within a **single monolith**; not separate deployed services. Avoid additional packages until actual code warrants them.
 
-## 5. Proposed scenario structure (illustration, not runnable API)
+## 8. Security and privacy
 
-```ts
-// This is a concept sketch. Spec Kit will define the real interface after GO.
-const proposalScenario = {
-  id: "create-proposal",
-  appUrl: "http://localhost:3000",
-  testUser: "demo-user",
-  action: "Fill proposal form and submit",
-  request: { method: "POST", path: "/api/proposals" },
-  recovery: "Click the app-owned Retry control",
-  faultCases: ["none", "block-before-send", "withhold-response"],
-  observe: "Read proposals from authorized test API by unique marker",
-  expect: { count: 1, fields: ["title", "ownerId"] },
-  deadlineMs: 10000
-};
-```
+Allow localhost targets by default and specifically approved staging targets when needed. Deny arbitrary target URLs and unapproved observer access. Use synthetic credentials and fixtures. Avoid live payments and customer data. Keep traces local (they may contain secrets). Bind the dashboard API to 127.0.0.1 by default and protect mutating endpoints with a per-session capability plus origin/host validation; no wildcard CORS or Internet exposure.
 
-An actual scenario will use safe test fixture code, TypeScript functions for browser actions, and a defined observer interface. We must not imply arbitrary natural-language steps can be executed without a model or that setup requires no technical input.
+## 9. MVP scope and future options
 
-## 6. How the result is trustworthy
+**MVP:** CLI, journey definition, Playwright browser execution, UI checks, one optional API observer, transparent verdicts, screenshot/trace evidence, local HTML viewer, and a seeded correct/broken demonstration application.
 
-Before claiming PASS/FAIL, check:
+**After MVP:** dashboard authoring improvements; additional observer adapters; fault-injection scenario packs such as AfterSave; optional AI-suggested exploration. AI can propose tests but not certify outcomes.
 
-1. The app environment is authorized and isolated.
-2. The marker is absent before running.
-3. The baseline is valid, or baseline failure is reported separately.
-4. The correct request was matched.
-5. The chosen fault was truly applied.
-6. The application performed the intended recovery action.
-7. The independent reader returned suitable data within the defined consistency window.
-8. The rule compared expected and actual record **count and content**.
+**Not in MVP:** synthetic personas predicting customer decisions, complex agent orchestration, remote test farms, cloud accounts, microservices, persistent server database, and arbitrary website testing.
 
-| Observation | Verdict | Meaning |
-| --- | --- | --- |
-| Every required check occurred, one correct record exists | **PASS** | This contract passed in this run |
-| Two records exist where one is required | **FAIL** | A verified mismatch to declared expectations |
-| Required fault did not fire, or reader unavailable | **INCONCLUSIVE** | Cannot claim outcome |
-| Trial intentionally not executed | **UNTESTED** | No evidence gathered |
+## 10. The unresolved product risk
 
-Even PASS does **not** mean bug-free, secure, human-friendly, or commercially valuable.
+Playwright already supports tests, screenshots, traces and reporting. The justification for UserX must be **measurably easier, clearer, and more repeatable outcome-driven testing**. Validate against a competent Playwright baseline before investing in a full feature set.
 
-## 7. Technology choices and why
-
-| Technology | Used for | Why this instead of new infrastructure? |
-| --- | --- | --- |
-| **TypeScript / Node.js** | Contracts, CLI, evaluation, reporting | One development stack and npm distribution |
-| **Playwright Test** | Browser actions, routing, screenshots and traces | Mature existing testing engine |
-| **Schema validator (e.g. Zod)** | Reject bad scenario definitions | A bad test should not silently proceed |
-| **Local JSON + HTML** | Human/machine-readable evidence | No cloud account, database, or server |
-| **React/Vite (later, conditional)** | Rich local dashboard if users need it | Do not build dashboard before proving report usefulness |
-| **Local model / BYOK (later)** | Draft scenarios or explain redacted results | Optional convenience; never judge truth |
-
-Python Playwright is a legitimate alternative for Python-oriented teams, but introduces an extra runtime for the proposed TS-first package. Browser Use, Stagehand, and general multi-agent frameworks are unnecessary to the initial deterministic test.
-
-**Provisional license:** Apache-2.0, subject to checking dependencies and their notices. No license is finalized yet.
-
-## 8. Files and responsibilities after validation, not now
-
-```text
-userx/
-  README.md
-  AGENTS.md
-  docs/                       product, architecture, evidence, workflow
-  .specify/                   installed Spec Kit scripts and constitution
-  specs/                      approved feature specifications / plans / tasks
-  packages/
-    core/                     scenario model, runner, observer, evaluation
-    cli/                      user commands, help, exit codes
-    report/                   local JSON and HTML reports
-  examples/
-    proposalpad/              intentionally broken and fixed demonstration
-  tests/
-    unit/                     schema and verdict logic
-    integration/              request interruption + observer logic
-    e2e/                      demo install, run, and evidence
-```
-
-This is a **suggested future layout**, not directories already created. Avoid splitting packages until there is real code to justify boundaries.
-
-Proposed local run artifacts:
-
-```text
-.userx/runs/<run-id>/
-  manifest.json       case info, versions, verdicts and probe status
-  events.jsonl        ordered events and observations
-  summary.html        readable report
-  trace.zip           optional Playwright trace (may be sensitive)
-```
-
-## 9. Security model
-
-Run against localhost by default; staging only through explicit allowlisting. Use synthetic fixtures and accounts. Avoid live payments, actual customer data, destructive actions, and production integrations. Browser routing does not isolate downstream backend side effects: the test app must use test-safe infrastructure. Keep credentials out of reports and Git. Share sanitized artifacts only after review.
-
-## 10. What we build first and what waits
-
-**First:** a manually authored, known-good Playwright recipe against ProposalPad demonstrating one real duplicate-record fault. It is our baseline and learning tool.
-
-**After a positive validation decision:** a minimal CLI, scenario validation, one controlled fault, independent outcome read, rule-based verdict, and local evidence output.
-
-**Later only if requested:** local dashboard, more adapters, model assistance, additional kinds of workflows. **Explicitly excluded:** a general agent simulator, user-behavior prediction, cloud testing farm, and new browser engine.
-
-## 11. Architecture's unresolved questions
-
-- Is configuring an independent observer easier with UserX than using Playwright directly?
-- Can fault injection be accurate and repeatable without flakiness?
-- Is retry behavior consistent enough for a reusable narrow abstraction?
-- Would developers rerun this check after an ordinary code change?
-- Is a standalone tool justified, or should we ship a Playwright recipe/contribution?
-- Does a dashboard save diagnosis time compared with Playwright's built-in reporter?
-
-Resolve these in the [validation plan](roadmap.md), and only then approve a Spec Kit feature spec.
-
-## Further reading
-
-[Start with the product story](product/overview.md) · [Walk through the demo](demo-walkthrough.md) · [Read the product decision](product/decision.md) · [Review the roadmap](roadmap.md)
+See [PRD](product/prd.md) for requirements, acceptance scenarios and success metrics. See [roadmap](roadmap.md) for go/no-go decisions.
