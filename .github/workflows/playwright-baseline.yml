@@ -1,0 +1,34 @@
+name: Native Playwright baseline
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/playwright-baseline.yml'
+      - 'docs/validation/**'
+      - 'examples/baseline-saas/**'
+      - 'tests/baseline/**'
+      - 'scripts/check-playwright-baseline*'
+      - 'scripts/validate-playwright-baseline.mjs'
+      - 'playwright.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run validate:baseline
+      - run: npm run test:checker

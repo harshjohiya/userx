@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baseline Tasks</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; color: #17212b; }
+    form { display: grid; gap: .65rem; margin: 1rem 0 2rem; }
+    label { display: grid; gap: .25rem; }
+    input, button { font: inherit; padding: .5rem; }
+    button { width: fit-content; cursor: pointer; }
+    .card { border: 1px solid #ccd5dd; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Baseline Tasks</h1>
+    <p>Local synthetic SaaS for the Playwright validation experiment.</p>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section id="login-section" class="card">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>Email <input name="email" type="email" required></label>
+        <label>Password <input name="password" type="password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+    <section id="workspace-section" hidden>
+      <h2>Your projects</h2>
+      <form id="project-form" class="card">
+        <label>Project name <input name="name" required></label>
+        <button type="submit">Create project</button>
+      </form>
+      <div id="project-list"></div>
+      <section id="task-section" class="card" hidden>
+        <h2 id="active-project"></h2>
+        <form id="task-form">
+          <label>Task title <input name="title" required></label>
+          <label>Task marker <input name="marker" required></label>
+          <button type="submit">Add task</button>
+        </form>
+        <h3>Tasks</h3>
+        <ul id="task-list"></ul>
+      </section>
+    </section>
+  </main>
+  <script src="/client.js" defer></script>
+</body>
+</html>
