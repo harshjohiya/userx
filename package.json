@@ -1,0 +1,20 @@
+{
+  "name": "userx-playwright-research-baseline",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Controlled native Playwright research baseline; not the UserX product",
+  "scripts": {
+    "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test:baseline": "playwright test",
+    "check:baseline": "node scripts/check-playwright-baseline.mjs",
+    "test:checker": "node --test scripts/check-playwright-baseline.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@playwright/test": "1.65.1",
+    "typescript": "5.9.3"
+  },
+  "engines": { "node": ">=24" }
+}
