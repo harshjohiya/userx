@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
-    ['json', { outputFile: 'test-results/baseline.json' }],
+    ['json', { outputFile: process.env.BASELINE_REPORT_PATH ?? 'test-results/baseline.json' }],
   ],
   outputDir: 'test-results/artifacts',
   use: {

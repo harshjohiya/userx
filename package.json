@@ -8,6 +8,7 @@
     "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",
     "typecheck": "tsc --noEmit",
     "test:baseline": "playwright test",
+    "validate:baseline": "node scripts/validate-playwright-baseline.mjs",
     "check:baseline": "node scripts/check-playwright-baseline.mjs",
     "test:checker": "node --test scripts/check-playwright-baseline.test.mjs"
   },
