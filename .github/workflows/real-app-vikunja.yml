@@ -11,6 +11,10 @@ on:
       - 'scripts/run-real-app-vikunja.mjs'
       - 'tsconfig.vikunja.json'
       - 'docs/validation/real-app-vikunja-pilot.md'
+      - 'docs/validation/real-app-vikunja-results.md'
+      - 'docs/validation/vikunja-controlled-faults.md'
+      - 'scripts/check-vikunja-controlled-faults.mjs'
+      - 'scripts/run-vikunja-controlled-faults.mjs'
       - 'package.json'
       - 'package-lock.json'
 
@@ -64,6 +68,8 @@ jobs:
           fi
       - name: Verify actual browser + authorized API read in C and B
         run: npm run validate:vikunja
+      - name: Verify controlled real-app missing and duplicate saved-state defects
+        run: npm run validate:vikunja:faults
       - name: Remove synthetic database and container
         if: always()
         run: |
