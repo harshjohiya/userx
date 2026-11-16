@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": [
+    "experiments/real-app-vikunja/**/*.ts",
+    "experiments/outcome-helper/classify-outcome.ts",
+    "tests/real-app-vikunja/**/*.ts",
+    "playwright.vikunja.config.ts"
+  ]
+}
