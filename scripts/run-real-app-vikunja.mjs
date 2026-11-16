@@ -9,7 +9,7 @@ const reports = [
   ['B', resolve(out, 'vikunja-helper.json'), 'B:'],
 ];
 function run(label, args, env = process.env) {
-  const x = spawnSync(process.execPath, script, { env, stdio: 'inherit' });
+  const x = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
   if (x.error || x.status !== 0) throw new Error(`${label}: exit ${x.status ?? x.signal ?? x.error?.message}`);
 }
 try {
