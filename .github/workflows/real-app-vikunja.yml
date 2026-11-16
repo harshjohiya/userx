@@ -35,8 +35,12 @@ jobs:
         run: npm run typecheck:vikunja
       - name: Start isolated third-party app with local-only network binding
         run: |
+          mkdir -p "$RUNNER_TEMP/userx-vikunja-db" "$RUNNER_TEMP/userx-vikunja-files"
+          chmod 777 "$RUNNER_TEMP/userx-vikunja-db" "$RUNNER_TEMP/userx-vikunja-files"
           docker run -d --name userx-pilot-vikunja \
             -p 127.0.0.1:3456:3456 \
+            -v "$RUNNER_TEMP/userx-vikunja-db:/db" \
+            -v "$RUNNER_TEMP/userx-vikunja-files:/app/vikunja/files" \
             -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ \
             -e VIKUNJA_SERVICE_SECRET="$(openssl rand -hex 32)" \
             -e VIKUNJA_DATABASE_TYPE=sqlite \
@@ -63,3 +67,4 @@ jobs:
         if: always()
         run: |
           docker rm -f userx-pilot-vikunja >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/userx-vikunja-db" "$RUNNER_TEMP/userx-vikunja-files" || true
