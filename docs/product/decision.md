@@ -1,6 +1,6 @@
 # Why this product candidate? — UserX decision record
 
-**Status:** proposal / **NEEDS VALIDATION**.  
+**Status:** historical AfterSave candidate / **NEEDS VALIDATION**. The canonical current research benchmark is [first-project/task outcome verification](first-use-case-scope.md), pending maintainer review.  
 **Last updated:** 2026-11-14.  
 **Important:** A repository plan is not an approved product specification.
 
@@ -10,7 +10,7 @@ Build a 100% open-source, free-to-use product that helps solo founders and small
 
 We originally considered broad human-like browser agents, synthetic users, user testing, general engineering testing, and hybrid approaches. Research suggested that generic agent navigation and browser QA are already crowded. Synthetic behavior is not a reliable substitute for real human demand. A **narrow engineering problem with user-visible consequences** is a more defensible first experiment.
 
-## 2. Candidate: AfterSave (working name)
+## 2. Historical candidate: AfterSave (working name)
 
 > **Promise to test:** "When an important create action says it worked, check whether exactly one correct record exists—even when the request fails or is retried."
 
@@ -31,7 +31,7 @@ This is **not** a general "simulate 100 people visiting your website" product. I
 
 **Critical counterargument:** Playwright already supports much of this. Chaos/fault-injection tools already exist. We must compare against **well-written existing recipes**, not straw-man basic tests.
 
-## 4. What we propose testing first
+## 4. Proposed separate AfterSave research spike (not the canonical first benchmark)
 
 One non-streaming create-record JSON POST, with:
 - Fresh synthetic fixture and unique correlation marker.
@@ -95,5 +95,7 @@ These are intentionally chosen evaluation thresholds, **not measured findings**:
 - **2026-11-13:** AfterSave documented as a **candidate** based on research. No validation completed.
 - **2026-11-14:** Reframed docs to distinguish the broad UserX vision from this candidate and to explain its user experience first.
 - **Pending:** Formal Spec Kit assessment; benchmark evidence; maintainer GO / PIVOT / KILL decision.
+
+**Scope update (2026-11-16):** This older proposal remains useful as a distinct lost-response/retry negative-control hypothesis. The [current PRD](prd.md) and merged six-case B/C baseline use a first-project/task journey as the initial research benchmark. Neither is an approved product feature or GO. Do not run an AfterSave experiment as a replacement for same-app real-world adaptation or target-user evidence. The original 2026-11-13/14 decision chronology is retained above for provenance.
 
 **Related:** [Product overview](overview.md) · [Architecture](../architecture.md) · [Roadmap](../roadmap.md).
