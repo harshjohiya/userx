@@ -1,0 +1,35 @@
+name: Native versus helper outcome experiment
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/outcome-comparison.yml'
+      - 'experiments/outcome-helper/**'
+      - 'tests/helper-experiment/**'
+      - 'scripts/check-outcome-comparison.mjs'
+      - 'scripts/run-outcome-comparison.mjs'
+      - 'playwright.helper.config.ts'
+      - 'tsconfig.helper.json'
+      - 'docs/validation/outcome-helper-vs-native-protocol.md'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run typecheck:helper
+      - run: npm run test:helper-unit
+      - run: npm run compare:outcome
