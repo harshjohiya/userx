@@ -1,7 +1,7 @@
 # UserX Constitution
 
 **Status:** Proposed founding constitution; requires maintainer ratification through PR.  
-**Version:** 0.1.0 (draft)  
+**Version:** 0.1.1 (proposed draft amendment; not ratified)  
 **Proposed:** 2026-11-13
 
 ## Core principles
@@ -28,7 +28,7 @@ CLI commands, JSON schemas, and exit codes should be versioned and tested. Maint
 Main is the protected integration target. New work uses branches and PRs, with reviewed specs, tests, security notes and relevant docs. Do not merge automatically. Use a permissive license after dependency due diligence, provisionally Apache-2.0.
 
 ## Development gates
-1. **Discovery gate:** Record competitor alternatives and real user evidence. The initial AfterSave concept remains unapproved.
+1. **Discovery gate:** Record competitor alternatives and real user evidence. The historical AfterSave candidate remains unapproved; the [current first-project/task research benchmark](../../docs/product/first-use-case-scope.md) is also **not** an approved MVP. The selected research benchmark is distinct from the human GO decision.
 2. **Specification gate:** Feature spec captures stories, measurable acceptance criteria, failure states, and non-goals before implementation.
 3. **Architecture gate:** Plan explains interfaces, trust boundaries, dependency and license choices, local mode, and test strategy.
 4. **Implementation gate:** Tasks reference stories and evidence; changes include reproducible tests.
@@ -36,3 +36,7 @@ Main is the protected integration target. New work uses branches and PRs, with r
 
 ## Governance
 This constitution governs project documents and future changes. Any amendment must be reviewed via a PR with rationale, impact, and version change. A project maintainer ratifies it by approving the relevant PR; this draft is not yet ratified. Do not use a Spec Kit command to silently override its substance.
+
+## Draft amendment note — 2026-11-16 (proposed, not ratified)
+
+**Rationale:** the 2026-11-13 AfterSave-first draft and the newer first-project/task PRD could be misread as competing implementation mandates. This amendment **only clarifies the discovery-gate scope**: the first-project/task scenario is the initial research benchmark, AfterSave is a separate optional fault/retry study, and neither has a product GO. The seven core principles and remaining development gates are unchanged. **Impact:** no code/API/security policy is changed. **Governance:** version 0.1.1 is a *proposal*, not effective ratification; maintainer review and explicit approval are still required through this PR. See [scope proposal](../../docs/product/first-use-case-scope.md) and [Issue #12](https://github.com/harshjohiya/userx/issues/12).
