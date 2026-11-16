@@ -46,6 +46,7 @@ jobs:
             -e VIKUNJA_DATABASE_TYPE=sqlite \
             -e VIKUNJA_AUTH_LOCAL_ENABLED=true \
             -e VIKUNJA_SERVICE_ENABLEREGISTRATION=true \
+            -e VIKUNJA_RATELIMIT_NOAUTHLIMIT=1000 \
             vikunja/vikunja:2.8.0
       - name: Wait for real app API readiness
         run: |
