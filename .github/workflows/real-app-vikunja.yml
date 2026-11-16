@@ -1,0 +1,65 @@
+name: Real-app Vikunja outcome adaptation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/real-app-vikunja.yml'
+      - 'experiments/real-app-vikunja/**'
+      - 'tests/real-app-vikunja/**'
+      - 'playwright.vikunja.config.ts'
+      - 'scripts/check-real-app-vikunja.mjs'
+      - 'scripts/run-real-app-vikunja.mjs'
+      - 'tsconfig.vikunja.json'
+      - 'docs/validation/real-app-vikunja-pilot.md'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  real-app-vikunja:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - name: Install pinned testing dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium and system libraries
+        run: npx playwright install --with-deps chromium
+      - name: Typecheck real-app adapters
+        run: npm run typecheck:vikunja
+      - name: Start isolated third-party app with local-only network binding
+        run: |
+          docker run -d --name userx-pilot-vikunja \
+            -p 127.0.0.1:3456:3456 \
+            -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ \
+            -e VIKUNJA_SERVICE_SECRET="$(openssl rand -hex 32)" \
+            -e VIKUNJA_DATABASE_TYPE=sqlite \
+            -e VIKUNJA_AUTH_LOCAL_ENABLED=true \
+            -e VIKUNJA_SERVICE_ENABLEREGISTRATION=true \
+            vikunja/vikunja:2.8.0
+      - name: Wait for real app API readiness
+        run: |
+          ready=0
+          for i in $(seq 1 90); do
+            if curl -fsS --max-time 2 http://127.0.0.1:3456/api/v1/info > /dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs userx-pilot-vikunja | tail -n 100
+            exit 1
+          fi
+      - name: Verify actual browser + authorized API read in C and B
+        run: npm run validate:vikunja
+      - name: Remove synthetic database and container
+        if: always()
+        run: |
+          docker rm -f userx-pilot-vikunja >/dev/null 2>&1 || true
