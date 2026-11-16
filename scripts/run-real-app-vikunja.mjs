@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 const out = resolve('test-results');
 mkdirSync(out, { recursive: true });
 const reports = [
-  ['C', resolve(out, 'vikunja-native.json'), 'C:'],
-  ['B', resolve(out, 'vikunja-helper.json'), 'B:'],
+  ['C', resolve(out, 'vikunja-native.json'), 'C: correct task outcome|C: required observer unavailable'],
+  ['B', resolve(out, 'vikunja-helper.json'), 'B: correct task outcome|B: required observer unavailable'],
 ];
 function run(label, args, env = process.env) {
   const x = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
