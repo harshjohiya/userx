@@ -14,7 +14,9 @@
     "typecheck:helper": "tsc -p tsconfig.helper.json",
     "test:helper-unit": "node --experimental-strip-types --test experiments/outcome-helper/classify-outcome.test.mjs",
     "test:helper": "playwright test --config=playwright.helper.config.ts",
-    "compare:outcome": "node scripts/run-outcome-comparison.mjs"
+    "compare:outcome": "node scripts/run-outcome-comparison.mjs",
+    "typecheck:vikunja": "tsc -p tsconfig.vikunja.json",
+    "validate:vikunja": "node scripts/run-real-app-vikunja.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
