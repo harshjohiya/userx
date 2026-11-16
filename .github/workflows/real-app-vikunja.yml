@@ -13,6 +13,7 @@ on:
       - 'docs/validation/real-app-vikunja-pilot.md'
       - 'docs/validation/real-app-vikunja-results.md'
       - 'docs/validation/vikunja-controlled-faults.md'
+      - 'docs/validation/vikunja-controlled-faults-results.md'
       - 'scripts/check-vikunja-controlled-faults.mjs'
       - 'scripts/run-vikunja-controlled-faults.mjs'
       - 'package.json'
