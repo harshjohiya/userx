@@ -17,7 +17,8 @@
     "compare:outcome": "node scripts/run-outcome-comparison.mjs",
     "typecheck:vikunja": "tsc -p tsconfig.vikunja.json",
     "validate:vikunja": "node scripts/run-real-app-vikunja.mjs",
-    "validate:vikunja:faults": "node scripts/run-vikunja-controlled-faults.mjs"
+    "validate:vikunja:faults": "node scripts/run-vikunja-controlled-faults.mjs",
+    "audit:vikunja:integration": "node scripts/audit-vikunja-integration.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
