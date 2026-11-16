@@ -12,18 +12,18 @@ This represents *one third-party real-application integration*, not customer sta
 
 CI runs only on a clean Ubuntu GitHub-hosted runner. Docker publishes the app **only on the loopback address 127.0.0.1:3456**, uses a fresh SQLite database and per-run random service secret, and destroys the container on exit. The pilot adapter refuses non-loopback origins, other ports, and URL credentials. Do not point this protocol at a production/customer instance.
 
-Use these commands locally with Docker, Node 24 and Chromium already available:
+CI uses the exact, reviewable launch procedure in [`real-app-vikunja.yml`](../../.github/workflows/real-app-vikunja.yml), including writable temporary mounts for `/db` and `/app/vikunja/files`. **Do not omit those mounts:** the vendor image runs as UID 1000 and cannot write to arbitrary root-owned paths. It also uses a fresh secret and local-only port 3456. For local Docker Desktop, consult the [official storage/permission instructions](https://vikunja.io/docs/installing/), allocate a separate disposable directory for the two mounts with write permission for UID 1000, and confirm the container is healthy.
+
+After starting a **disposable** container and confirming GET `http://127.0.0.1:3456/api/v1/info` is healthy, run:
 
 ```powershell
 npm ci --no-audit --no-fund
 npx playwright install chromium
-docker run -d --name userx-pilot-vikunja -p 127.0.0.1:3456:3456 -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ -e VIKUNJA_SERVICE_SECRET=replace-with-local-random-secret -e VIKUNJA_DATABASE_TYPE=sqlite vikunja/vikunja:2.8.0
 npm run typecheck:vikunja
 npm run validate:vikunja
-docker rm -f userx-pilot-vikunja
 ```
 
-**Local commands are illustrative and must be run on a disposable Docker environment.** Use a freshly generated local secret and ensure port 3456 is free. Wait until GET `/api/v1/info` returns a successful response before validation. For Windows PowerShell use `$secret = [guid]::NewGuid().ToString('N')` or equivalent cryptographic secret generation instead of the placeholder.
+Stop and remove the disposable container and its synthetic test storage afterward. Do not store JWTs, passwords, raw traces or test data in the repository. If Docker or write permissions are unavailable, record **environment failure** rather than claiming an application outcome.
 
 ## Fixed workflow, same in both arms
 
