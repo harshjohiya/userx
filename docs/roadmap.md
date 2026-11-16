@@ -1,6 +1,6 @@
 # UserX roadmap — learn first, then build only what earns its place
 
-**Status:** proposed plan. No validated GO decision and no implemented product.
+**Status:** historical proposed plan, retained for provenance. No validated GO decision or implemented UserX product. See [canonical research benchmark scope proposal](product/first-use-case-scope.md) before using old steps below.
 
 ## End goal, in human terms
 
@@ -8,7 +8,7 @@ A developer can install a free tool, run one important user action against a saf
 
 **Start here:** [PRD](product/prd.md) · [What UserX does](product/overview.md) · [Architecture](architecture.md) · [Tech stack](tech-stack.md).
 
-## Stage 0: 14-day validation and comparison (before major implementation)
+## Stage 0: Historical 14-day validation proposal (not a current schedule)
 
 | Days | Work | Evidence required |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The benchmark must include a fault that never fired, a bad observer, a missing r
 
 Go thresholds: see [product decision record](product/decision.md). These are evaluation goals—not results already achieved.
 
-## Stage 1: Six-week build — ONLY if assessment + maintainer GO
+## Stage 1: Historical six-week build proposal — ONLY if assessment + maintainer GO
 
 | Week | What the user will get | Engineering work | Acceptance checkpoint |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Go thresholds: see [product decision record](product/decision.md). These are eva
 
 **Rescope the six-week plan if real setup/observer work takes longer**. A tight promise is more important than a fixed release date.
 
-## The first actual engineering feature (if GO)
+## Historical AfterSave feature proposal (not an approved first implementation)
 
 **"Create one proposal safely under a lost response and retry."**
 
@@ -75,3 +75,9 @@ No autonomous website-wide testing, no synthetic customer conversion metrics, no
 ## 2026-11-14 product architecture refinement
 
 The proposed **first engineering slice** is a first-value journey (sign in, create project, add task, refresh, verify outcome). The proposal-retry/AfterSave experiment becomes an optional future specialized scenario pack rather than the entire product. The [PRD](product/prd.md) supersedes any earlier feature-order assumptions in this roadmap; before implementation, reconcile the Spec Kit assessment with this updated scope and benchmark it against a strong existing Playwright test. The six-week schedule remains conditional rather than a committed delivery date.
+
+## 2026-11-16 research-scope alignment proposal
+
+The canonical **next research** example is sign in → create project → add uniquely marked task → refresh → verify UI and authorized read, as specified in the [first-use-case scope proposal](product/first-use-case-scope.md). The merged [native C baseline](validation/playwright-baseline-protocol.md) and [B/C result](validation/outcome-helper-vs-native-results.md) cover this synthetic journey. The older proposal-retry/AfterSave plan above is retained as history, **not a requirement for the first research benchmark or a six-week delivery commitment**.
+
+Prioritize an authorized **real-app C/B adaptation** and observations of target-user work; a response-loss/retry spike is optional and separately scoped. Neither the PRD's broad CLI/dashboard scope nor any product form is authorized until an explicit evidence-based maintainer GO and feature/architecture review. **NEEDS CLARIFICATION** continues.
