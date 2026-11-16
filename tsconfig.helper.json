@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": [
+    "experiments/outcome-helper/**/*.ts",
+    "tests/helper-experiment/**/*.ts",
+    "playwright.helper.config.ts"
+  ]
+}

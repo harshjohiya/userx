@@ -10,12 +10,18 @@
     "test:baseline": "playwright test",
     "validate:baseline": "node scripts/validate-playwright-baseline.mjs",
     "check:baseline": "node scripts/check-playwright-baseline.mjs",
-    "test:checker": "node --test scripts/check-playwright-baseline.test.mjs"
+    "test:checker": "node --test scripts/check-playwright-baseline.test.mjs",
+    "typecheck:helper": "tsc -p tsconfig.helper.json",
+    "test:helper-unit": "node --experimental-strip-types --test experiments/outcome-helper/classify-outcome.test.mjs",
+    "test:helper": "playwright test --config=playwright.helper.config.ts",
+    "compare:outcome": "node scripts/run-outcome-comparison.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@playwright/test": "1.65.1",
     "typescript": "5.9.3"
   },
-  "engines": { "node": ">=24" }
+  "engines": {
+    "node": ">=24"
+  }
 }
