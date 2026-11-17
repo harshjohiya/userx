@@ -18,7 +18,7 @@ We have working source for both arms on the **same real-app UI journey, syntheti
 | `experiments/outcome-helper/classify-outcome.ts` | **B classifier** | 58 |
 | Existing config, runners and evidence gates (6 files, not a shipping product) | **Shared research harness** | 261 |
 
-**Derived counts:** the shared application/fixture adapter alone is **256 lines**. C-only test specs are **64 lines**; B-only specs plus the classifier are **117 lines** (59+58), **53 more source lines** than C specs. This is a **static line count**, not the amount of code a user must copy, a fair estimate of engineering effort, or evidence that B is slower to use. Both arms use the same 256-line real-app adapter/fixtures and the same research test infrastructure. The 58-line classifier was written before this integration and might be reusable across applications, but that reuse has **not yet been evaluated independently**.
+**Derived counts (static source inventory only; NOT the task being measured):** the shared application/fixture adapter alone is **256 lines**. C-only test specs are **64 lines**; B-only specs plus the classifier are **117 lines** (59+58), **53 more source lines** than C specs *in this existing repository snapshot*. That arithmetic is NOT the number of lines a participant must write: the 58-line helper is a pre-existing reusable implementation, the two specs are different in style, and both arms reuse researcher-written app adapters. Do not treat this difference as a productivity penalty or a fair build-cost measure. This is a **static line count**, not the amount of code a user must copy, a fair estimate of engineering effort, or evidence that B is slower to use. Both arms use the same 256-line real-app adapter/fixtures and the same research test infrastructure. The 58-line classifier was written before this integration and might be reusable across applications, but that reuse has **not yet been evaluated independently**.
 
 No measured difference in developer effort follows from these counts. TypeScript code size, Playwright runtime and engineering labor are not interchangeable metrics.
 
@@ -52,3 +52,16 @@ Possible stop criterion: if C is just as easy to integrate and diagnose, select 
 **Technical defect detection: parity, not helper superiority. Product assessment: NEEDS CLARIFICATION.**
 
 This audit is an evidence-integrity checkpoint: it makes the identical observer burden and the additional classifier surface explicit, while giving an automatable baseline for future commits. It **does not complete** Issue #12's developer-time or firsthand-user evidence blockers. Request an observed outside-developer adaptation study before making a product GO; if recruitment remains impossible, explicitly label a limited developer preview as **experimental**, not validated.
+
+
+## Reassessment: what was wrong with the previous task (2026-11-17)
+
+The first version of this task measured **code inventory** instead of actual **developer integration effort**, while its title and tracking language could be misread as measuring productivity. The static audit CI proves only that files are present and have been counted; the string checks in `audit-vikunja-integration.mjs` are **structural smoke checks**, not functional checks or evidence that a participant completed a task. CI passing cannot establish usability.
+
+A more serious comparison bias would arise if a participant simply runs the already completed native and helper specs or copies the pre-written `vikunja.ts` read adapter without disclosure. That measures their ability to run existing examples, **not** the engineering effort to implement an outcome check on a real app. We also have no participant sessions, setup times, or diagnosis minutes.
+
+**Correction:** this PR now includes the [asynchronous study kit](vikunja-asynchronous-study-kit.md) and [blank observation template](vikunja-developer-observation-template.md). Both specify the same predeclared contract, safe local environment, blank-start authoring, equal access to Playwright/observer documentation, counterbalanced arm order, separate shared/setup versus incremental costs, uncoached diagnosis and explicitly labeled outcome verdicts.
+
+**Remaining blocker:** no independent developer has performed either task. Without actual consented records, the valid research conclusion is still only **technical C/B parity** on the controlled scenarios, with no empirical evidence that B saves effort. `pilot-measurements.csv` must remain header-only until real sessions exist. Do not merge this PR claiming measured B/C productivity.
+
+**Actionable next step:** after maintainer review and merge, recruit a small permissioned group for the *asynchronous* study in [Issue #17](https://github.com/harshjohiya/userx/issues/17). Publishing the study kit is preparatory work only.
