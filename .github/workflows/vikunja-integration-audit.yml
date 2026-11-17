@@ -6,6 +6,8 @@ on:
       - '.github/workflows/vikunja-integration-audit.yml'
       - 'scripts/audit-vikunja-integration.mjs'
       - 'docs/validation/vikunja-integration-burden-audit.md'
+      - 'docs/validation/vikunja-asynchronous-study-kit.md'
+      - 'docs/validation/vikunja-developer-observation-template.md'
       - 'experiments/real-app-vikunja/**'
       - 'experiments/outcome-helper/classify-outcome.ts'
       - 'tests/real-app-vikunja/**'
