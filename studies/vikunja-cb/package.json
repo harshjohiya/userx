@@ -1,0 +1,20 @@
+{
+  "name": "userx-playwright-research-baseline",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Private, unfinished developer C/B study participant workspace (not UserX product)",
+  "scripts": {
+    "test:c": "playwright test --config=playwright.study.config.ts --grep=C:",
+    "test:b": "playwright test --config=playwright.study.config.ts --grep=B:",
+    "list:study": "playwright test --config=playwright.study.config.ts --list"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@playwright/test": "1.65.1",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

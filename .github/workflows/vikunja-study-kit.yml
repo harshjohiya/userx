@@ -1,0 +1,44 @@
+name: Research - validate private Vikunja participant kit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vikunja-study-kit.yml'
+      - 'studies/vikunja-cb/**'
+      - 'scripts/export-vikunja-study-kit.mjs'
+      - 'docs/validation/vikunja-recruitment-coordinator.md'
+      - 'experiments/outcome-helper/classify-outcome.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-study-kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - name: Validate exact file allowlist and export unimplemented study package
+        run: node scripts/export-vikunja-study-kit.mjs
+      - name: Install locked participant study dependencies
+        working-directory: .artifacts/userx-vikunja-cb-participant-kit
+        run: npm ci --no-audit --no-fund
+      - name: Ensure only two unfinished arm tests are discoverable (do not execute them)
+        working-directory: .artifacts/userx-vikunja-cb-participant-kit
+        run: |
+          npx playwright test --config=playwright.study.config.ts --list | tee study-tests-list.txt
+          grep -q "C: participant-implemented business outcome check" study-tests-list.txt
+          grep -q "B: participant-implemented business outcome check" study-tests-list.txt
+      - name: Remove transient runner list from exported package
+        working-directory: .artifacts/userx-vikunja-cb-participant-kit
+        run: rm -f study-tests-list.txt
+      - name: Upload reviewed private study kit snapshot for maintainer
+        uses: actions/upload-artifact@v4
+        with:
+          name: userx-vikunja-cb-participant-kit
+          path: .artifacts/userx-vikunja-cb-participant-kit/
+          if-no-files-found: error
+          retention-days: 7
