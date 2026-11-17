@@ -1,0 +1,21 @@
+name: userx-vikunja-study
+
+services:
+  vikunja:
+    image: vikunja/vikunja:2.8.0
+    ports:
+      - "127.0.0.1:3456:3456"
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: "http://127.0.0.1:3456/"
+      VIKUNJA_SERVICE_SECRET: "${VIKUNJA_STUDY_SECRET:?Set a temporary VIKUNJA_STUDY_SECRET}"
+      VIKUNJA_DATABASE_TYPE: sqlite
+      VIKUNJA_AUTH_LOCAL_ENABLED: "true"
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
+      VIKUNJA_RATELIMIT_NOAUTHLIMIT: "1000"
+    volumes:
+      - vikunja_db:/db
+      - vikunja_files:/app/vikunja/files
+
+volumes:
+  vikunja_db:
+  vikunja_files:
