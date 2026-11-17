@@ -1,0 +1,33 @@
+name: Research - Vikunja integration source audit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vikunja-integration-audit.yml'
+      - 'scripts/audit-vikunja-integration.mjs'
+      - 'docs/validation/vikunja-integration-burden-audit.md'
+      - 'docs/validation/vikunja-asynchronous-study-kit.md'
+      - 'docs/validation/vikunja-developer-observation-template.md'
+      - 'experiments/real-app-vikunja/**'
+      - 'experiments/outcome-helper/classify-outcome.ts'
+      - 'tests/real-app-vikunja/**'
+      - 'scripts/run-real-app-vikunja.mjs'
+      - 'scripts/run-vikunja-controlled-faults.mjs'
+      - 'scripts/check-real-app-vikunja.mjs'
+      - 'scripts/check-vikunja-controlled-faults.mjs'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - name: Verify researcher-authored C/B code inventory (not a developer-time study)
+        run: npm run audit:vikunja:integration
