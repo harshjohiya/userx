@@ -1,0 +1,81 @@
+# UserX outcome core — experimental private alpha
+
+**Status:** reusable research-to-alpha prototype only. No npm publish, product GO, external service, CLI, dashboard, real-user feedback or validated advantage over native Playwright. Tracks [Issue #19](https://github.com/harshjohiya/userx/issues/19).
+
+## What it does
+
+\`classifyOutcome(input)\` is a **pure synchronous TypeScript function**. A caller separately runs the user journey, observes refreshed browser UI, and performs a **required authorized read** from the application's saved-state endpoint. The core checks the declared number of records plus any declared scalar fields. It returns:
+
+- \`PASS\`: trusted saved and refreshed UI observations match the declared outcome.
+- \`FAIL\`: one or more trusted observations contradict the declared count or fields.
+- \`INCONCLUSIVE\`: missing/invalid/not-refreshed evidence, invalid contract, or unattempted journey.
+- \`journey: 'UNTESTED'\`: explicit separate status if the journey was not executed or if the input is invalid before execution.
+
+**The verdict is not the Playwright test-runner status.** A test asserting that a deliberately bad app outcome produced \`FAIL\` may itself pass. A failed browser test may be a fixture/environment problem instead of a valid business-outcome FAIL.
+
+## Minimal example
+
+\`\`\`ts
+import { classifyOutcome } from './src/index.ts';
+
+const decision = classifyOutcome({
+  journey: 'EXECUTED',
+  expected: {
+    count: 1,
+    savedFields: { idempotencyMarker: 'test-123', owner: 'u1', workspace: 'w1' },
+    uiFields: { idempotencyMarker: 'test-123' },
+  },
+  ui: {
+    refreshed: true,
+    records: [{ idempotencyMarker: 'test-123' }],
+  },
+  saved: {
+    status: 'ok',
+    authorized: true,
+    independentOfAction: true,
+    records: [{ idempotencyMarker: 'test-123', owner: 'u1', workspace: 'w1' }],
+  },
+});
+console.log(decision.verdict, decision.reason);
+\`\`\`
+
+Output is \`PASS ALL_REQUIRED_EVIDENCE_MATCHED\`.
+
+The caller **must**:
+- Choose a fresh marker and pre-scope UI and saved records to the *same* owner/tenant/project/action before calling the core.
+- Verify that the saved read really uses a separate authenticated/authorized API or trusted test query **after** the action; **do not** set \`independentOfAction\` when simply copying the action response or a UI toast.
+- Verify that the browser actually refreshed before setting \`refreshed: true\`.
+- Validate the read's response status, payload shape, tenancy/identity fields, consistency window and access permissions.
+- Handle API errors by marking the read \`unavailable\`, \`unauthorized\` or \`malformed\`, **not** by filling guessed records.
+- Redact or omit any full input observations when attaching external test artifacts. **This module intentionally returns no raw field names or values**, only predefined reason codes and MATCH/MISMATCH/UNKNOWN checks.
+
+Both \`authorized\` and \`independentOfAction\` are **caller attestations**, not properties this pure function can verify. An incorrectly scoped, stale, fabricated or insecurely observed record may still produce an incorrect verdict. No proof of database durability, cross-app applicability or security assurance is implied. Tests can establish behavior only for declared cases.
+
+## Types and behavior
+
+- \`expected.count\` is a safe nonnegative integer. A positive expected count requires at least one saved field; keys are arbitrary, so no task/project/owner is hardcoded.
+- \`expected.savedFields\`: required own-property scalar fields (\`string | number | boolean | null\`) checked on **every** saved record.
+- \`expected.uiFields\`: optional required refreshed-UI fields. When omitted, UI record count still must match.
+- \`saved.status\` is \`ok | unavailable | unauthorized | malformed\`. A positive full verdict requires \`ok\`, \`authorized: true\`, \`independentOfAction: true\`, an array of valid records, and matching required fields.
+- \`ui.refreshed\` must be explicitly \`true\`. Required fields missing or malformed lead to \`INCONCLUSIVE\`; valid mismatches lead to \`FAIL\`.
+- A valid contradictory saved read yields \`FAIL\` even if UI evidence is missing; an **unknown saved read always prevents PASS** and yields \`INCONCLUSIVE\`.
+- If \`journey: 'UNTESTED'\`, there was no meaningful business journey and the result is always \`INCONCLUSIVE\`.
+- For a known-zero expected count, both UI and saved observations must be empty arrays.
+
+The result does **not** contain source records, field names, account identifiers, passwords or tokens. Do not log unredacted inputs elsewhere. Classification is deterministic and has no side effects or network calls.
+
+## Reproduce
+
+Run in repository root with Node 24 and pinned npm dependencies:
+
+\`\`\`bash
+npm ci
+npm run typecheck:outcome-core
+npm run test:outcome-core
+npx playwright install chromium
+npm run example:outcome-core
+\`\`\`
+
+The browser example is in \`tests/outcome-core/compare.spec.ts\`. It uses the project's **existing synthetic SaaS reference** and compares a fully capable native Playwright check with the new generic classifier on the **same** journey, UI and authorized API evidence. The original six-case native baseline, 11-unit-test helper and third-party Vikunja experiment remain unchanged.
+
+**Limitations:** no real developer installation study or time improvement measured; no generic observer adapter, no production integration or independent durability proof. [Issue #17](https://github.com/harshjohiya/userx/issues/17) still tracks genuine participant comparison. Public release and product architecture are unapproved.
