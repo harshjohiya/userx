@@ -1,65 +1,38 @@
 # UserX
 
-**A proposed open-source tool for finding important failures in real SaaS workflows.**  
-**Current status: research and planning — no working UserX application has been released.**
+UserX investigates whether reusable outcome checks make important SaaS workflows easier to test and diagnose than native Playwright.
 
-## What is UserX?
+**Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** No released package, CLI, dashboard or hosted service. Open source is a goal; no license is finalized.
 
-When a SaaS application says **"Your proposal was created"**, did the correct proposal actually get saved? If the user retries after a network error, does the app create a duplicate?
+## What works today
 
-UserX aims to help small engineering teams run important user tasks and **verify the outcome with inspectable evidence**. We intend to start with a free, local-first CLI and no mandatory cloud account or AI API.
+TypeScript/Node research tests sign in, create a project and task, refresh, and compare UI with a separate authorized state read. Main includes a task-specific classifier, native Playwright comparison, Vikunja controls, and a prepared participant study kit. Controlled missing/duplicate records are injected research conditions, not discovered Vikunja bugs.
 
-### A concrete example
+The generic outcome core is in [draft PR #20](https://github.com/harshjohiya/userx/pull/20), **not main**. Technical parity is evidence of feasibility, not developer-time savings. Real developer studies remain incomplete.
 
-A developer tests a **Create Proposal** form. UserX (proposed) runs the flow, withholds a selected network response, lets the **application's own Retry** run, and checks a test-only read API.
+## Run the existing experiment
 
-**Expected: 1 proposal. Observed: 2. Result: FAIL.**
+With repository access, Node 24 or newer and npm:
 
-This is an **illustrative design**, not a result produced by an existing UserX implementation.
+```sh
+git clone https://github.com/harshjohiya/userx.git
+cd userx
+npm ci
+npx playwright install chromium
+npm run typecheck
+npm run test:helper-unit
+npm run compare:outcome
+npm run test:checker
+```
 
-**Start here: [What are we building?](docs/product/overview.md)** (plain language, beginner-friendly)  
-**Next: [Illustrated walkthrough](docs/demo-walkthrough.md)** → [Architecture explained](docs/architecture.md)
+Linux may need `npx playwright install --with-deps chromium`. The comparison starts the local fixture server on port 4178; leave that port free. Negative native tests intentionally fail; the comparison validates their evidence and expected verdicts. Green helper tests can mean a correctly detected FAIL, not a healthy application.
 
-## What is approved versus proposed?
+## Read next
 
-- **Vision:** free, open-source, useful testing with honest evidence, not synthetic conversion predictions.
-- **Initial MVP scenario:** a synthetic user signs in, creates a project, adds a task, refreshes and verifies the outcome. AfterSave is a possible later specialized scenario.
-- **Product differentiation:** **not validated**. We must show a meaningful improvement over existing Playwright recipes before building a standalone product.
-- **Reality:** only docs and GitHub workflow guidance exist in this branch. No app, CLI or dashboard has been implemented.
+- [Product and decision gates](docs/product.md)
+- [Current architecture and proposed core](docs/architecture.md)
+- [Developer/user workflow](docs/user-workflows.md)
+- [Next priorities](docs/roadmap.md)
+- [Development commands and contribution process](docs/development.md)
 
-## Documentation map
-
-| Start in this order | What you'll learn |
-| --- | --- |
-| [1. Product overview](docs/product/overview.md) | What problem, who uses it, and what happens |
-| [2. Worked demo](docs/demo-walkthrough.md) | The exact duplicate-proposal scenario |
-| [3. Architecture](docs/architecture.md) | Shared engine, interfaces, components and trust boundaries |
-| [3a. Product Requirements Document](docs/product/prd.md) | MVP priorities, user stories, acceptance criteria, risks and metrics |
-| [3b. Technology stack](docs/tech-stack.md) | Tech choices and trade-offs |
-| [4. Decision record](docs/product/decision.md) | Why this candidate, alternatives, and what could disprove it |
-| [5. Roadmap](docs/roadmap.md) | 14-day validation then conditional six-week implementation |
-| [6. Research index](docs/research/evidence-index.md) | Original incidents and existing tools |
-| [7. Spec Kit / Git workflow](docs/development-workflow.md) | Branches, PRs, and agent steps |
-| [8. Codex handoff](docs/codex-master-prompt.md) | What Codex should do first |
-| [9. Constitution](.specify/memory/constitution.md) | Proposed quality, security, openness and governance rules |
-
-## Repository development
-
-GitHub: https://github.com/harshjohiya/userx  
-Local development path on the owner's Windows machine: `H:\my_project\userx`.
-
-`main` is the review/merge target. Use small scoped branches (`research/*`, `docs/*`, `feat/*`, `fix/*`, `chore/*`), then PRs into `main`. Do not treat a draft planning decision as permission to implement an entire platform.
-
-### Spec Kit + Codex
-
-The repository documentation is committed separately from the official Spec Kit-generated integration. The user has **already successfully run Spec Kit v1.4.0 locally**, but the local folder at that time **was not a Git repository**. Its generated files are therefore not yet tracked in this GitHub repository. **Do not run `specify init` again inside the same folder before resolving Git and checking for overwrites.**
-
-See [safe existing-folder setup](docs/development-workflow.md) before copying or committing generated files. After official scaffold is integrated, use the `$speckit-*` skills inside Codex. Begin with the assessment extension and review its GO / NEEDS CLARIFICATION / KILL verdict.
-
-Official guidance: [Spec Kit existing projects](https://github.github.io/spec-kit/how-to/existing-projects.html) · [Codex integration](https://github.github.io/spec-kit/integrations/codex.html)
-
-## Open-source and safety principles
-
-Provisional license target: **Apache-2.0**, pending pinned dependency review. No license is finalized. The intended core is local, deterministic, free to run without paid APIs, and authorized-test-only. Never commit credentials, real customer records, session tokens, or raw traces.
-
-**Notion:** engineering specifications live in GitHub; any Notion copies must stay within the explicitly named UserX Wiki, once access is available. No alternate Notion workspace should be used.
+Evidence: [research index](docs/research/evidence-index.md), [native results](docs/validation/playwright-baseline-results.md), [B/C results](docs/validation/outcome-helper-vs-native-results.md), [Vikunja results](docs/validation/real-app-vikunja-results.md), [controlled faults](docs/validation/vikunja-controlled-faults-results.md), [developer study](docs/validation/vikunja-asynchronous-study-kit.md).

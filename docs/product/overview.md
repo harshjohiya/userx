@@ -1,3 +1,5 @@
+> **Historical document, retained in place for provenance and existing links.** Superseded for current direction by [product](../product.md) and the canonical documents linked from README. Commands, architecture commitments and mandatory Spec Kit phases below are historical proposals, not current instructions.
+
 # UserX — What are we building?
 
 > **Status: product vision and one unvalidated MVP candidate. There is no working UserX application yet.**

@@ -1,3 +1,5 @@
+> **Historical document, retained in place for provenance and existing links.** Superseded for current direction by [product](product.md) and the canonical documents linked from README. Commands, architecture commitments and mandatory Spec Kit phases below are historical proposals, not current instructions.
+
 # UserX technology stack & architecture decisions
 
 **Status:** Proposed / ADR draft, 2026-11-14  

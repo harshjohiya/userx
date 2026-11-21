@@ -1,139 +1,83 @@
-# UserX architecture v1 — Journey → Outcome → Evidence
+# Architecture
 
-**Status:** Proposed, pending PRD and market validation. No product implemented.  
-**Architecture:** Local-first TypeScript modular monolith.  
-**Start:** [PRD](product/prd.md) · [Tech stack](tech-stack.md) · [Product overview](product/overview.md)
+## Current system
 
-## 1. What does UserX actually do?
+Main is a research harness using Node >=24, npm, TypeScript 5.9.3 and Playwright 1.65.1 (versions pinned in package.json/lockfile). Playwright runs application-specific journeys and collects UI and authorized read evidence. A pure task-specific function classifies that supplied evidence. Research scripts independently check the expected scenario matrix. There is no UserX server, database, CLI or dashboard.
 
-Suppose a founder has a small SaaS. A first-time customer should be able to sign in, create a project, add a task, refresh, and still find the task. UserX runs that **whole user journey**, checks developer-supplied expectations using the available evidence, and creates a report the engineer can use to fix and regress-test the problem.
+```mermaid
+flowchart LR
+  D[Developer] --> P[Playwright tests and fixtures]
+  P --> A[Authorized local or staging application]
+  P --> O[Separately authenticated observer]
+  O --> A
+  P --> U[UserX research classifier]
+  O --> U
+  U --> R[Decision and evidence attachment]
+  R --> D
+```
 
-It does not claim to simulate human intent, automatically know business rules, or predict conversion.
+## Implemented components and dependencies
 
-## 2. One shared testing engine, two interfaces
+```mermaid
+flowchart TD
+  S[Comparison and validation scripts] --> C[Native baseline tests]
+  S --> B[Helper experiment tests]
+  C --> F[Baseline SaaS fixture server]
+  B --> F
+  B --> H[experiments/outcome-helper/classify-outcome.ts]
+  V[Real-app native and helper tests] --> W[experiments/real-app-vikunja/vikunja.ts]
+  V --> X[experiments/real-app-vikunja/fault-fixtures.ts]
+  V --> H
+  W --> A[Local Vikunja]
+  X --> A
+```
 
-~~~mermaid
-flowchart TB
-  DEV["Developer"] --> CLI["CLI"]
-  DEV --> UI["Local React/Vite dashboard"]
-  CLI --> CORE["Shared TypeScript Core Engine"]
-  UI --> API["Local Hono API"]
-  API --> CORE
-  CORE --> JOURNEY["Journey Manager + fixtures"]
-  JOURNEY --> ORCH["Test Orchestrator"]
-  ORCH --> PW["Playwright Browser Runner"]
-  ORCH --> EVT["Event Collector"]
-  ORCH --> OBS["Outcome Observers"]
-  PW --> APP["Authorized app under test"]
-  OBS --> APP
-  PW --> EVAL["Result Evaluator"]
-  OBS --> EVAL
-  EVT --> EVAL
-  EVAL --> REPORT["Evidence + Reporting"]
-  REPORT --> DISK[("Local JSON / HTML / screenshots / trace")]
-  DISK --> CLI
-  DISK --> UI
-~~~
+`examples/baseline-saas/` is the controlled in-memory application, not UserX product code. `tests/baseline/` holds native assertions; `tests/helper-experiment/` compares classifier decisions. `experiments/real-app-vikunja/` owns app-specific setup, reads and controlled mutations. `scripts/` checks fresh reports, expected defects and parity; `playwright*.config.ts` configures execution. `studies/vikunja-cb/` contains deliberately unfinished participant tests, not a finished integration SDK.
 
-**The important design rule:** CLI calls the core directly; dashboard calls a very small localhost API that invokes the **same core**. There are not two separate test-runner implementations.
+## Execution and rerun
 
-## 3. Component responsibilities
+```mermaid
+sequenceDiagram
+  participant D as Developer
+  participant P as Playwright test
+  participant A as Application
+  participant O as Authorized observer
+  participant U as Classifier
+  D->>P: Declare expectation and fresh synthetic fixture
+  P->>A: Sign in, create project, create task
+  P->>A: Refresh and collect UI
+  P->>O: Read scoped saved state with separate authentication
+  O->>A: Authorized read
+  O-->>P: Records or explicit unavailable result
+  P->>U: Expected fields, UI and read evidence
+  U-->>P: Verdict, reason, journey state
+  P-->>D: Evidence attachment and runner result
+  D->>D: Diagnose and fix app or test setup
+  D->>P: Rerun same expectation with fresh fixture
+```
 
-| Component | What it owns | Why it exists |
-|---|---|---|
-| **CLI** | Commands, arguments, statuses, CI exit codes | Run automated tests without an interactive web interface |
-| **Dashboard** | View/configure journeys, start runs, inspect reports | Founder-friendly local interface |
-| **Journey Manager** | User goal, steps, fixtures, expected outcomes | Organizes tests around a meaningful user task |
-| **Orchestrator** | Isolated setup, execution, observation, cancellation, cleanup | Coordinates a repeatable test |
-| **Browser Runner** | Actual clicks, typing, navigation, refresh, browser assertions | Reuse Playwright instead of reinventing a browser |
-| **Event Collector** | Console/network errors, screenshots and trace references | Diagnostic evidence |
-| **Outcome Observers** | Refreshed UI; optional read-only test API | Compare actual result with expectations |
-| **Evaluator** | Deterministic PASS/FAIL/INCONCLUSIVE/UNTESTED | Avoid false confidence and subjective model verdicts |
-| **Evidence Engine** | JSON manifest, HTML summary, trace links | Make failures actionable and reproducible |
-| **Local storage** | Scenario metadata, run history, artifact files | No required hosted account, database or cloud |
+## Current data contract and semantics
 
-## 4. One complete developer journey
+The task-specific `Evidence` contains `expected` strings (`marker`, `title`, `ownerId`, `projectId`), nullable UI (`count`, `matchingTitleCount`, `markers`), and `read` (`status`, nullable `tasks`, optional `error`). Each stored task has `id` plus the expected fields. `Decision` contains `verdict`, machine-readable `reason` and `journey`.
 
-1. **Define:** Developer sets test URL, allowed origin, synthetic account, steps, and expected outcome.
-2. **Prepare:** UserX validates configuration and creates isolated fixture data.
-3. **Run:** Playwright performs the signup/project/task steps and refreshes.
-4. **Observe:** UI observer checks visible state; optional read-only test API independently checks persisted state.
-5. **Evaluate:** Rule-based comparison records whether the declared outcome held. The report distinguishes UI-only evidence from API evidence.
-6. **Explain:** JSON/HTML report shows the failed step, expectations, observations, screenshots, network/console clues and trace.
-7. **Rerun:** After fixing the app, developer reruns the **same journey** using fresh fixtures and compares the result.
+PASS requires valid UI/read shapes, HTTP 200, exactly one task, matching UI counts/marker and matching stored fields. Valid count/field mismatches yield FAIL. Invalid contract, missing/malformed UI or unavailable read yield INCONCLUSIVE. Current validation checks UI before read; missing UI can mask a saved mismatch as INCONCLUSIVE. `classifyRejectedFixture` returns INCONCLUSIVE with separate UNTESTED journey state. These are not four interchangeable verdicts.
 
-### Example
+Playwright owns browser execution, fixtures, assertions and reports. App-specific tests own expectations, authorization, scoped reads, freshness and cleanup. The classifier neither performs network calls nor proves the caller's evidence authentic. Execution exceptions remain runner errors; report gates reject them as substitutes for expected business failures.
 
-Expected: a new task named "Publish launch notes" still exists after refresh. Observed: the task disappeared. Outcome: **FAIL for a UI-visible task assertion**. Without a trustworthy backend observer, UserX does not claim definitive durable-database failure.
+## Failure and trust boundaries
 
-## 5. Honest results
+Missing/duplicate saved tasks and wrong ownership/project fail when required evidence is valid. Unavailable observers and invalid fixtures must never pass. Fresh UUIDs and new fixtures reduce cross-run contamination; the classifier has no timestamp or freshness verification. Stale data requires caller detection and an inconclusive result, not blind classification. An unfired fault cannot establish the fault case passed.
 
-| Condition | Meaning |
-|---|---|
-| PASS | All required, valid assertions passed in this execution |
-| FAIL | At least one valid, required assertion definitively mismatched |
-| INCONCLUSIVE | Environment, execution or required observation cannot establish outcome |
-| UNTESTED | Run was not attempted |
+Use only authorized local/staging environments. Restrict reads by synthetic account, tenant/project and marker, with separate authenticated request contexts. Validate the observer's actual access and completeness; caller trust flags do not establish authorization, independence or database durability. The toy server uses memory; Vikunja reads establish bounded API-visible state, not all future durability properties. The illustrative proposal retry case would need evidence of both the fault firing and app-owned retry, followed by an independent read; HTTP success alone is insufficient.
 
-Never report PASS when a required observer or fault did not execute. Keep reasons and evidence-level annotations in the run manifest.
+Never commit credentials, customer data or raw traces. Baseline traces can include synthetic cookies and observer headers; inspect/redact before sharing. Vikunja capture is disabled in its config. Keep fixture cleanup scoped to the run and containers local; never mutate production to reproduce defects.
 
-## 6. Main technology choices
+## Proposed generic core (draft PR #20)
 
-| Area | Recommendation |
-|---|---|
-| Runtime | Node.js 26 LTS; Node 24 compatibility target |
-| Language | Strict TypeScript |
-| Monorepo | pnpm workspaces |
-| CLI | Commander.js |
-| Dashboard | React + Vite; Tailwind + selected shadcn/ui |
-| Local API | Hono, loopback-only, guarded mutations |
-| Browser | Playwright Test, Chromium first |
-| Scenario validation | Zod |
-| Unit tests | Vitest |
-| Storage | Local JSON/HTML and Playwright traces; SQLite deferred |
-| CI | GitHub Actions |
+[PR #20](https://github.com/harshjohiya/userx/pull/20) adds `packages/outcome-core/`, generic scalar-field/count expectations, supplied UI/saved evidence, safe reason/check summaries and isolated tests. It is not on main and its API remains under review. It aims to preserve credible saved contradictions even when UI is unavailable. Caller attestations remain trust inputs, not proof. Do not import its commands into main's quickstart until merged and verified.
 
-Details, trade-offs and alternatives are in [tech-stack.md](tech-stack.md).
+## Tests and evolution
 
-## 7. Suggested code layout (not yet created)
+Use classifier unit tests, baseline checker tests, synthetic C/B parity, real Vikunja positive/unavailable controls and controlled missing/duplicate state tests. Preserve strong native assertions and count all fixture/observer work in the human study. See [development](development.md) for commands and [validation results](validation/outcome-helper-vs-native-results.md) for runner-versus-verdict interpretation.
 
-~~~text
-apps/
-  cli/
-  dashboard/
-  local-api/
-packages/
-  core/
-    journeys/
-    orchestration/
-    runner/
-    observers/
-    evaluation/
-    evidence/
-examples/
-  sample-saas/
-tests/
-docs/
-specs/
-.specify/
-~~~
-
-These are logical boundaries within a **single monolith**; not separate deployed services. Avoid additional packages until actual code warrants them.
-
-## 8. Security and privacy
-
-Allow localhost targets by default and specifically approved staging targets when needed. Deny arbitrary target URLs and unapproved observer access. Use synthetic credentials and fixtures. Avoid live payments and customer data. Keep traces local (they may contain secrets). Bind the dashboard API to 127.0.0.1 by default and protect mutating endpoints with a per-session capability plus origin/host validation; no wildcard CORS or Internet exposure.
-
-## 9. MVP scope and future options
-
-**MVP:** CLI, journey definition, Playwright browser execution, UI checks, one optional API observer, transparent verdicts, screenshot/trace evidence, local HTML viewer, and a seeded correct/broken demonstration application.
-
-**After MVP:** dashboard authoring improvements; additional observer adapters; fault-injection scenario packs such as AfterSave; optional AI-suggested exploration. AI can propose tests but not certify outcomes.
-
-**Not in MVP:** synthetic personas predicting customer decisions, complex agent orchestration, remote test farms, cloud accounts, microservices, persistent server database, and arbitrary website testing.
-
-## 10. The unresolved product risk
-
-Playwright already supports tests, screenshots, traces and reporting. The justification for UserX must be **measurably easier, clearer, and more repeatable outcome-driven testing**. Validate against a competent Playwright baseline before investing in a full feature set.
-
-See [PRD](product/prd.md) for requirements, acceptance scenarios and success metrics. See [roadmap](roadmap.md) for go/no-go decisions.
+A helper remains the smallest candidate. A CLI requires observed repetitive invocation/setup pain; a local viewer requires evidence that Playwright reports impede diagnosis; a dashboard requires recurring reviewer/authoring needs; hosting requires validated collaboration demand and a separate security design. No React, Hono, queues, database, agents or AI API is needed now. Controlled parity cannot prove demand, arbitrary-app correctness, user usability or total integration savings.

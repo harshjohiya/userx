@@ -1,3 +1,5 @@
+> **Historical document, retained in place for provenance and existing links.** Superseded for current direction by [product](product.md) and the canonical documents linked from README. Commands, architecture commitments and mandatory Spec Kit phases below are historical proposals, not current instructions.
+
 # UserX development workflow: Git + Spec Kit + Codex
 
 **Read first:** [Product overview](product/overview.md), [demo](demo-walkthrough.md), [architecture](architecture.md).
