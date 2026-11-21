@@ -24,7 +24,7 @@
     "example:outcome-core": "playwright test --config=playwright.outcome-core.config.ts"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.6",
     "@playwright/test": "1.65.1",
     "typescript": "5.9.3"
   },
