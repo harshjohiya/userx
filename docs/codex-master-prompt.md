@@ -1,3 +1,5 @@
+> **Historical document, retained in place for provenance and existing links.** Superseded for current direction by [product](product.md) and the canonical documents linked from README. Commands, architecture commitments and mandatory Spec Kit phases below are historical proposals, not current instructions.
+
 # Codex handoff — understand UserX before writing code
 
 **Important:** The user already initialized Spec Kit v1.4.0 locally, but the original folder was not a Git repository. Read docs/development-workflow.md and repair/preserve Git and generated skill files before running this prompt. Do not overwrite local files or reinitialize blindly.

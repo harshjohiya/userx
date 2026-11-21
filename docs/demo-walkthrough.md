@@ -1,3 +1,5 @@
+> **Historical document, retained in place for provenance and existing links.** Superseded for current direction by [product](product.md) and the canonical documents linked from README. Commands, architecture commitments and mandatory Spec Kit phases below are historical proposals, not current instructions.
+
 # Demo walkthrough — detecting a bug the UI misses
 
 > **Illustrative design, not implemented.** ProposalPad is a proposed demo app; no claim is made that these commands or results have been executed.
