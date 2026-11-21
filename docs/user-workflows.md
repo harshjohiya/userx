@@ -5,7 +5,7 @@
 Discover the purpose and limits in the [README](../README.md), then run its quickstart. There is no published installable UserX package. The reference journey is implemented in `tests/helper-experiment/journey.spec.ts`; native assertions are in `tests/baseline/journey.spec.ts`.
 
 1. Use the safe local fixture server started by Playwright. Each case gets a fresh UUID and synthetic account.
-2. Declare the expected marker, task title, owner and project. For example, exactly one ?Publish launch notes? task under the newly created project.
+2. Declare the expected marker, task title, owner and project. For example, exactly one "Publish launch notes" task under the newly created project.
 3. Sign in, create the project/task and reload before inspecting UI.
 4. Supply the independent authenticated saved-state read. Do not substitute the create response or toast.
 5. Classify evidence and inspect the attached reason and observations.

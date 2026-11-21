@@ -6,7 +6,7 @@ A successful click or toast need not mean exactly one correctly owned record exi
 
 ## Initial investigation
 
-Sign in ? create project ? create uniquely marked task ? refresh ? observe UI ? perform a separate authorized state read ? compare ? explain ? fix and rerun. The [scope decision](product/first-use-case-scope.md) preserves why this became the first benchmark. Proposal creation duplicated after response loss and app-owned retry remains an illustrative, separately scoped future control.
+Sign in -> create project -> create uniquely marked task -> refresh -> observe UI -> perform a separate authorized state read -> compare -> explain -> fix and rerun. The [scope decision](product/first-use-case-scope.md) preserves why this became the first benchmark. Proposal creation duplicated after response loss and app-owned retry remains an illustrative, separately scoped future control.
 
 | Alternative | Decision condition |
 | --- | --- |

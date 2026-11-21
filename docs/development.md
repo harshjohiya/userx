@@ -19,7 +19,7 @@ Vikunja commands require the service described in the [pilot](validation/real-ap
 
 ## Small changes, human review
 
-User problem ? GitHub issue with acceptance criteria ? short implementation plan when necessary ? small branch ? tests and review ? PR to main ? human review/merge ? developer validation.
+User problem -> GitHub issue with acceptance criteria -> short implementation plan when necessary -> small branch -> tests and review -> PR to main -> human review/merge -> developer validation.
 
 Fetch latest main first. Preserve unrelated changes; use a separate checkout if needed. Do not push directly to main or auto-merge. State exact checks, failures, limits and evidence in the PR. Codex/ChatGPT assist implementation and review; they cannot fabricate research or approve product GO. Bounded experiments are allowed under reviewed scope; full product work requires the [product gate](product.md).
 
