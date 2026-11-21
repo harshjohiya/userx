@@ -1,0 +1,37 @@
+name: UserX experimental outcome core
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/outcome-core.yml'
+      - 'packages/outcome-core/**'
+      - 'tests/outcome-core/**'
+      - 'playwright.outcome-core.config.ts'
+      - 'tsconfig.outcome-core.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'examples/baseline-saas/**'
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck generic API and integration example
+        run: npm run typecheck:outcome-core
+      - name: Run fail-closed, privacy and verdict unit tests
+        run: npm run test:outcome-core
+      - name: Install Chromium for isolated reference-app example
+        run: npx playwright install --with-deps chromium
+      - name: Compare native Playwright with new generic core on same journey
+        run: npm run example:outcome-core

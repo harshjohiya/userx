@@ -18,7 +18,10 @@
     "typecheck:vikunja": "tsc -p tsconfig.vikunja.json",
     "validate:vikunja": "node scripts/run-real-app-vikunja.mjs",
     "validate:vikunja:faults": "node scripts/run-vikunja-controlled-faults.mjs",
-    "audit:vikunja:integration": "node scripts/audit-vikunja-integration.mjs"
+    "audit:vikunja:integration": "node scripts/audit-vikunja-integration.mjs",
+    "typecheck:outcome-core": "tsc -p tsconfig.outcome-core.json",
+    "test:outcome-core": "node --experimental-strip-types --test packages/outcome-core/src/index.test.mjs",
+    "example:outcome-core": "playwright test --config=playwright.outcome-core.config.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
