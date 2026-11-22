@@ -36,7 +36,7 @@ jobs:
         working-directory: .artifacts/userx-vikunja-cb-participant-kit
         run: rm -f study-tests-list.txt
       - name: Upload reviewed private study kit snapshot for maintainer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: userx-vikunja-cb-participant-kit
           path: .artifacts/userx-vikunja-cb-participant-kit/
