@@ -8,7 +8,7 @@ UserX investigates whether reusable outcome checks make important SaaS workflows
 
 TypeScript/Node research tests sign in, create a project and task, refresh, and compare UI with a separate authorized state read. Main includes a task-specific classifier, native Playwright comparison, Vikunja controls, and a prepared participant study kit. Controlled missing/duplicate records are injected research conditions, not discovered Vikunja bugs.
 
-The generic outcome core is in [draft PR #20](https://github.com/harshjohiya/userx/pull/20), **not main**. Technical parity is evidence of feasibility, not developer-time savings. Real developer studies remain incomplete.
+The generic outcome core under `packages/outcome-core/` was merged in [PR #20](https://github.com/harshjohiya/userx/pull/20) as a private experimental alpha. Technical parity is evidence of feasibility, not developer-time savings. Real developer studies remain incomplete.
 
 ## Run the existing experiment
 
@@ -32,7 +32,8 @@ Linux may need `npx playwright install --with-deps chromium`. The comparison sta
 - [Product and decision gates](docs/product.md)
 - [Current architecture and proposed core](docs/architecture.md)
 - [Developer/user workflow](docs/user-workflows.md)
-- [Next priorities](docs/roadmap.md)
+- [Development roadmap](docs/roadmap.md)
+- [Task tracker and current focus](docs/task.md)
 - [Development commands and contribution process](docs/development.md)
 
 Evidence: [research index](docs/research/evidence-index.md), [native results](docs/validation/playwright-baseline-results.md), [B/C results](docs/validation/outcome-helper-vs-native-results.md), [Vikunja results](docs/validation/real-app-vikunja-results.md), [controlled faults](docs/validation/vikunja-controlled-faults-results.md), [developer study](docs/validation/vikunja-asynchronous-study-kit.md).
