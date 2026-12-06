@@ -29,6 +29,7 @@ Linux may need `npx playwright install --with-deps chromium`. The comparison sta
 
 ## Read next
 
+- [Private Playwright developer preview](examples/developer-preview/README.md)
 - [Product and decision gates](docs/product.md)
 - [Architecture and classifier boundaries](docs/architecture.md)
 - [Developer/user workflow](docs/user-workflows.md)

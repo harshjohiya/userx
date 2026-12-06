@@ -113,12 +113,14 @@ test('invalid fields take precedence independently of field and row order', () =
   x.expected.count = 2;
   x.saved.records.push({ ...x.saved.records[0], title: NaN });
   x.saved.records[0].ownerId = 'wrong';
-  delete x.saved.records[0].projectId;
+  delete x.saved.records[0].workspaceId;
   const first = classifyOutcome(x);
   assert.equal(first.reason, 'READ_INVALID');
   x.saved.records.reverse();
   x.expected.savedFields = Object.fromEntries(Object.entries(x.expected.savedFields).reverse());
   assert.deepEqual(classifyOutcome(x), first);
+  x.saved.records[0].title = x.expected.savedFields.title;
+  assert.equal(classifyOutcome(x).reason, 'READ_FIELD_MISSING');
 });
 test('accessor fields are invalid and are not evaluated', () => {
   const x = fresh();

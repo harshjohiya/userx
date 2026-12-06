@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'examples/baseline-saas/**'
+      - 'examples/developer-preview/**'
 
 permissions:
   contents: read
@@ -35,3 +36,30 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Compare native Playwright with new generic core on same journey
         run: npm run example:outcome-core
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - name: Stage an independent consumer
+        run: cp -R examples/developer-preview "$RUNNER_TEMP/userx-consumer"
+      - name: Install, typecheck and run the developer preview
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/userx-preview-browsers
+        working-directory: ${{ runner.temp }}/userx-consumer
+        run: |
+          npm run import:core -- "$GITHUB_WORKSPACE"
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          if ! npm test > "$RUNNER_TEMP/userx-preview-test.log" 2>&1; then
+            echo "::error::Developer preview tests failed. Reproduce using examples/developer-preview/README.md."
+            exit 1
+          fi
+          grep -E '^[[:space:]]+[0-9]+ passed \([0-9.]+(ms|s|m)\)$' "$RUNNER_TEMP/userx-preview-test.log"
