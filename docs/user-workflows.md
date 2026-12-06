@@ -33,7 +33,7 @@ The seeded toy controls are intentionally broken modes, not a participant fix ex
 
 Follow the [Vikunja pilot](validation/real-app-vikunja-pilot.md) and [controlled-fault protocol](validation/vikunja-controlled-faults.md) for the authorized local service prerequisites, then use `npm run validate:vikunja` and `npm run validate:vikunja:faults`. Docker/service setup is separate from the synthetic quickstart.
 
-For your own app, reuse existing Playwright fixtures/steps, define business expectations and implement a scoped authenticated read. The current helper requires mapping to its task-shaped contract; generic reuse is under review in PR #20. Integrate checks into existing Playwright suites and CI only after verifying negative controls and missing-evidence behavior. Existing GitHub Actions show the research commands; no UserX hosted account is involved.
+For your own app, reuse existing Playwright fixtures and steps, define business expectations and implement a scoped authenticated read. The [private generic core](../packages/outcome-core/README.md) accepts counts and scalar fields. Run its comparison to see exact refreshed titles, saved-state contradictions and unavailable observer outcomes. The researcher-run comparisons and the participant kit still use their task-shaped contracts.
 
 The [participant kit](../studies/vikunja-cb/README.md) and [study protocol](validation/vikunja-asynchronous-study-kit.md) are prepared, not completed studies. Distribution of private code requires maintainer authorization.
 

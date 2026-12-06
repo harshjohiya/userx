@@ -29,7 +29,7 @@ Non-goals: synthetic users as market evidence, arbitrary production access, mand
 | Human measurement ledger | Header only | [CSV](validation/pilot-measurements.csv), Issue #17 | Two consented initial sessions, no fabricated rows |
 | Generic outcome core | Merged experimental implementation | [Source](../packages/outcome-core/src/index.ts), [PR #20](https://github.com/harshjohiya/userx/pull/20), merge c154730 | Exact UI adapter regression; contract/transport review |
 | Core tests and browser example | Implemented, incomplete coverage | [Unit tests](../packages/outcome-core/src/index.test.mjs), [comparison](../tests/outcome-core/compare.spec.ts), [core CI](../.github/workflows/outcome-core.yml) | Existing four browser modes omit exact-title mutation; fresh comprehensive checks |
-| Canonical docs | PR #21 merged | README and docs | Several documents still call PR #20 draft; UX-004 reconciles |
+| Canonical docs | PRs #21 and #24 merged | README and docs | UX-004 aligns active instructions with the merged alpha |
 | Release readiness | Not ready | No license or published package; private repository | API/support/security/license/distribution decisions |
 
 Prior reports link their actual CI runs. Their historical success is not a claim that checks ran during this planning audit. Issues #12/#17/#19 remain open and contain stale draft/Spec Kit wording; merged code takes precedence. No GitHub issue state was changed here.

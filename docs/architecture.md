@@ -72,9 +72,19 @@ Use only authorized local/staging environments. Restrict reads by synthetic acco
 
 Never commit credentials, customer data or raw traces. Baseline traces can include synthetic cookies and observer headers; inspect/redact before sharing. Vikunja capture is disabled in its config. Keep fixture cleanup scoped to the run and containers local; never mutate production to reproduce defects.
 
-## Proposed generic core (draft PR #20)
+## Experimental generic core
 
-[PR #20](https://github.com/harshjohiya/userx/pull/20) adds `packages/outcome-core/`, generic scalar-field/count expectations, supplied UI/saved evidence, safe reason/check summaries and isolated tests. It is not on main and its API remains under review. It aims to preserve credible saved contradictions even when UI is unavailable. Caller attestations remain trust inputs, not proof. Do not import its commands into main's quickstart until merged and verified.
+The private alpha merged in [PR #20](https://github.com/harshjohiya/userx/pull/20). Callers supply expected counts and scalar fields, actual refreshed UI records, and scoped saved records from a separate authorized read. A valid saved contradiction yields FAIL even with missing UI, and unknown saved evidence yields INCONCLUSIVE. Decisions expose predefined reasons and check statuses. The [core README](../packages/outcome-core/README.md) shows the source import and reproduction commands.
+
+## Classifier boundaries
+
+| Implementation | Consumers | Evidence scope |
+| --- | --- | --- |
+| [Task-specific research classifier](../experiments/outcome-helper/classify-outcome.ts) | Synthetic helper [journey](../tests/helper-experiment/journey.spec.ts) and [classifier unit tests](../experiments/outcome-helper/classify-outcome.test.mjs), plus the Vikunja [helper](../tests/real-app-vikunja/helper.spec.ts) and [controlled-fault helper](../tests/real-app-vikunja/fault-helper.spec.ts) specs. The shared [Vikunja adapter](../experiments/real-app-vikunja/vikunja.ts) imports its evidence types. | Historical researcher-run B arm. The [integration audit](../scripts/audit-vikunja-integration.mjs) inventories this source and its consumers. |
+| [Participant study copy](../studies/vikunja-cb/helper/classify-outcome.ts) | The deliberately unfinished [participant B starter](../studies/vikunja-cb/tests/participant-b.spec.ts) imports it. The [exporter](../scripts/export-vikunja-study-kit.mjs) checks byte equality with the reviewed research classifier. | The helper supplied by the prepared study protocol. Export verifies kit structure and does not execute a study. |
+| [Generic outcome core](../packages/outcome-core/src/index.ts) | The [core unit tests](../packages/outcome-core/src/index.test.mjs), the helper arm of the separate [browser comparison](../tests/outcome-core/compare.spec.ts) and its [observer failure tests](../tests/outcome-core/observer.spec.ts). | Experimental count and scalar-field API evaluated in its own comparison. |
+
+Native baseline, Vikunja native controls and the participant C starter use Playwright assertions independently of the classifiers. Keep the historical classifier, controls and study copy tied to their recorded results. Any migration to the generic core needs separate parity evidence. A study-arm change also requires an explicit protocol revision and a recorded implementation version.
 
 ## Tests and evolution
 

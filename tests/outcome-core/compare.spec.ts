@@ -1,21 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { classifyOutcome } from '../../packages/outcome-core/src/index.ts';
+import { observeTasks, type RecordRow } from './observer.ts';
 
 type Mode = 'correct' | 'duplicate' | 'wrong-owner-project' | 'observer-unavailable';
 type Fixture = {
   runId: string; mode: Mode; email: string; password: string;
   observerKey: string; userId: string;
 };
-type RecordRow = { id: string; marker: string; title: string; ownerId: string; projectId: string };
-const modes: ReadonlyArray<{ mode: Mode; verdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE' }> = [
+const modes: ReadonlyArray<{
+  mode: Mode; verdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE';
+  uiTitle?: 'unrelated' | 'suffix';
+}> = [
   { mode: 'correct', verdict: 'PASS' },
   { mode: 'duplicate', verdict: 'FAIL' },
   { mode: 'wrong-owner-project', verdict: 'FAIL' },
   { mode: 'observer-unavailable', verdict: 'INCONCLUSIVE' },
+  { mode: 'correct', verdict: 'FAIL', uiTitle: 'unrelated' },
+  { mode: 'correct', verdict: 'FAIL', uiTitle: 'suffix' },
 ];
 
-async function runUi(page: Page, fixture: Fixture): Promise<{ projectId: string; title: string }> {
+async function runUi(page: Page, fixture: Fixture, uiTitle?: 'unrelated' | 'suffix') {
   const name = 'Project ' + fixture.runId;
   const title = 'Task ' + fixture.runId;
   await page.goto('/');
@@ -34,55 +39,53 @@ async function runUi(page: Page, fixture: Fixture): Promise<{ projectId: string;
   await page.getByRole('textbox', { name: 'Task marker' }).fill(fixture.runId);
   await page.getByRole('button', { name: 'Add task' }).click();
   await expect(page.getByRole('status')).toHaveText('Task added');
+  if (uiTitle) {
+    await page.route('**/api/tasks?*', async route => {
+      const response = await route.fetch();
+      const tasks: RecordRow[] = await response.json();
+      expect(tasks).toHaveLength(1);
+      await route.fulfill({ response, json: tasks.map(task => ({
+        ...task, title: uiTitle === 'suffix' ? task.title + ' (incorrect)' : 'Unrelated title',
+      })) });
+    });
+  }
   await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/tasks?') && r.request().method() === 'GET'),
     page.reload(),
   ]);
-  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   return { projectId: project.id, title };
 }
 
-async function separateRead(request: APIRequestContext, fixture: Fixture): Promise<
-  { status: 'ok' | 'unavailable' | 'malformed'; authorized: boolean;
-    independentOfAction: true; records: RecordRow[] | null }
-> {
-  const response = await request.get('/__observer/tasks', {
-    params: { runId: fixture.runId, marker: fixture.runId },
-    headers: { 'x-observer-key': fixture.observerKey },
-  });
-  if (response.status() !== 200) return {
-    status: 'unavailable', authorized: true, independentOfAction: true, records: null,
-  };
-  const parsed: unknown = await response.json();
-  if (!parsed || typeof parsed !== 'object' || !('tasks' in parsed) ||
-      !Array.isArray(parsed.tasks)) return {
-    status: 'malformed', authorized: true, independentOfAction: true, records: null,
-  };
-  return { status: 'ok', authorized: true, independentOfAction: true,
-    records: parsed.tasks as RecordRow[] };
-}
-
 for (const scenario of modes) {
-  test('generic core vs strong native Playwright: ' + scenario.mode, async ({ page, request }) => {
+  test('generic core vs strong native Playwright: ' + (scenario.uiTitle ?? scenario.mode), async ({ page, request, baseURL }) => {
     const runId = randomUUID();
     const created = await request.post('/__fixture', { data: { runId, mode: scenario.mode } });
     expect(created.status()).toBe(201);
     const fixture: Fixture = await created.json();
-    const { projectId, title } = await runUi(page, fixture);
+    const { projectId, title } = await runUi(page, fixture, scenario.uiTitle);
     const rows = page.locator('#task-list').getByTestId('task-item');
-    const count = await rows.count();
-    const markers = await rows.evaluateAll(items => items.map(item => item.getAttribute('data-marker')));
-    const titleCount = await rows.filter({ hasText: title }).count();
-    const read = await separateRead(request, fixture);
+    const uiRecords = await rows.evaluateAll(items => items.map(item => ({
+      marker: item.getAttribute('data-marker'),
+      title: item.textContent,
+    })));
+    if (!baseURL) throw new Error('The comparison requires a fixture baseURL');
+    const read = await observeTasks(baseURL, fixture);
     const requiredFields = { marker: runId, title, ownerId: fixture.userId, projectId };
+    if (scenario.uiTitle) {
+      expect(read.status).toBe('ok');
+      expect(read.records).toEqual([expect.objectContaining(requiredFields)]);
+    }
 
-    // Fully capable native Playwright: valid UI + separately authorized API
-    // evidence, exact saved count and fields. No UI-success-toast shortcut.
-    const nativeVerdict = read.status !== 'ok' ? 'INCONCLUSIVE' :
-      count !== 1 || titleCount !== 1 || markers.length !== 1 ||
-      markers[0] !== runId || read.records?.length !== 1 ||
-      !read.records.every(item => Object.entries(requiredFields).every(
-        ([key, val]) => item[key as keyof RecordRow] === val)) ? 'FAIL' : 'PASS';
+    let nativeVerdict: 'PASS' | 'FAIL' | 'INCONCLUSIVE' = 'INCONCLUSIVE';
+    if (read.status === 'ok') {
+      const savedMatches = read.records.length === 1 &&
+        read.records.every(item => item.marker === runId && item.title === title &&
+          item.ownerId === fixture.userId && item.projectId === projectId);
+      const uiMatches = uiRecords.length === 1 &&
+        uiRecords.every(item => item.marker === runId && item.title === title);
+      nativeVerdict = savedMatches && uiMatches ? 'PASS' : 'FAIL';
+    }
 
     const helper = classifyOutcome({
       journey: 'EXECUTED',
@@ -90,19 +93,14 @@ for (const scenario of modes) {
         count: 1, savedFields: requiredFields,
         uiFields: { marker: runId, title },
       },
-      ui: {
-        refreshed: true,
-        records: Array.from({ length: count }, (_, i) => ({
-          marker: markers[i],
-          // The correct UI task title is asserted in native too; a mismatch
-          // maps to a field mismatch, never to a false PASS.
-          title: titleCount === count ? title : null,
-        })),
-      },
+      ui: { refreshed: true, records: uiRecords },
       saved: read,
     });
     expect(nativeVerdict).toBe(scenario.verdict);
     expect(helper.verdict).toBe(scenario.verdict);
+    if (scenario.uiTitle) {
+      expect(helper).toMatchObject({ reason: 'UI_FIELD_MISMATCH', checks: { saved: 'MATCH' } });
+    }
     // No raw attachment is published; this smoke example tests classification
     // semantics, not verified absence of false-positive real-world app tests.
   });

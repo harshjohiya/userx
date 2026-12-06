@@ -6,6 +6,7 @@ on:
       - '.github/workflows/outcome-comparison.yml'
       - 'experiments/outcome-helper/**'
       - 'tests/helper-experiment/**'
+      - 'tests/outcome-core/**'
       - 'scripts/check-outcome-comparison.mjs'
       - 'scripts/run-outcome-comparison.mjs'
       - 'playwright.helper.config.ts'
