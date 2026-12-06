@@ -5,7 +5,7 @@
 - Current phase: Phase 1 - private Playwright developer integration.
 - Overall state: NEEDS CLARIFICATION for product value. No released package.
 - M0 complete. [PR #26](https://github.com/harshjohiya/userx/pull/26) merged at `80541f4` with verified head `ac83e40` and UX-006 commit `a54c126`. Its four [GitHub checks](https://github.com/harshjohiya/userx/pull/26/checks) passed, including both Docker-based Vikunja gates.
-- Active milestone: M1. UX-007 through UX-012 are in progress on `feat/m1-developer-integration`. See the [independent consumer](../examples/developer-preview/README.md) for setup and verification. Final acceptance requires CI, maintainer review and merge.
+- Active milestone: M1. UX-007 through UX-012 are in progress in [PR #27](https://github.com/harshjohiya/userx/pull/27) on `feat/m1-developer-integration`. See the [independent consumer](../examples/developer-preview/README.md) for setup and verification. Final acceptance requires CI, maintainer review and merge.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 15 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 14 redacted decision attachments.
 - M2 preparation: UX-013 proposes a frozen generic core. Study export changes, private distribution and sessions depend on maintainer decisions and consenting developers.
 
