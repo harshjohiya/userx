@@ -17,14 +17,16 @@ Use Node >=24 and npm; CI pins Node 24.12.0 on Ubuntu 24.04. Install with `npm c
 
 Vikunja commands require the service described in the [pilot](validation/real-app-vikunja-pilot.md). `node scripts/export-vikunja-study-kit.mjs` validates/exports the private participant kit; it does not recruit or run a study. Reports, traces and exported artifacts stay ignored. Inspect secrets before sharing. Research gates interpret intentionally failed/skipped native tests; a plain runner exit is not the business verdict.
 
-## Small changes, human review
+## Execution workflow
 
-User problem -> GitHub issue with acceptance criteria -> short implementation plan when necessary -> small branch -> tests and review -> PR to main -> human review/merge -> developer validation.
+Problem -> Roadmap -> Task -> Small Code Change -> Tests -> Pull Request -> Review -> Merge -> Feedback.
 
-Fetch latest main first. Preserve unrelated changes; use a separate checkout if needed. Do not push directly to main or auto-merge. State exact checks, failures, limits and evidence in the PR. Codex/ChatGPT assist implementation and review; they cannot fabricate research or approve product GO. Bounded experiments are allowed under reviewed scope; full product work requires the [product gate](product.md).
+Read AGENTS.md, [roadmap](roadmap.md), [task tracker / CURRENT FOCUS](task.md) and relevant source. Select one ready P0/P1 task, link a focused GitHub issue with acceptance criteria, and plan briefly in the issue/PR when necessary. Implement only that task, add appropriate tests, run its verification, and review the diff for correctness and privacy. Keep status In Progress while awaiting human review; mark Done only with accepted evidence and merge/decision links. Update milestone progress when its exit criteria are met. Do not start unrelated tasks automatically.
 
-## Optional Spec Kit
+GitHub is the source of truth. Roadmap owns direction; task.md owns IDs/progress; Issues own significant task details. Fetch latest main, preserve unrelated changes, use small branches and PRs, and never auto-merge. Product GO and publication require human decisions; CI is not user validation. Codex assists engineering, never fabricates evidence.
 
-Retain `.agents/skills/` and `.specify/` intact for optional use. Scripts, templates, manifests and workflow scaffolding are reproducible tooling, not required steps for ordinary work. Assessments are historical research worth preserving. The draft constitution contains useful principles but its older mandatory phase sequence is superseded by this workflow; it is not silently rewritten or ratified here. Invoke only genuinely installed skills when explicitly useful. Do not reinitialize over local files.
+## Historical Spec Kit
 
-Historical overview/PRD/stack/handoff documents remain at their original paths with notices, preserving issue links and decision provenance. Current navigation is the five documents linked from README. GitHub is canonical; Notion edits belong only in the explicitly named UserX Wiki.
+Spec Kit is discontinued as the active methodology. Do not invoke its commands or create feature artifacts for normal execution. Retain `.specify/` and `.agents/skills/` unchanged as historical research/tooling context, including the draft constitution. Their old mandatory phases are superseded by the workflow above, without silently rewriting historical decisions. No new planning tool is required.
+
+Older active docs still referring to draft PR #20 are scheduled for reconciliation in UX-004; it is merged on main. Use source and the roadmap's audited state table for current status. GitHub remains canonical; Notion writes are limited to the explicitly named UserX Wiki.
