@@ -5,14 +5,14 @@
 - Current phase: Phase 0 - correctness of merged private experimental alpha.
 - Overall state: NEEDS CLARIFICATION for product value; no released package.
 - Active milestone: M0. UX-001 through UX-006 are in progress on `fix/m0-core-reliability`. Existing UX-006 commit `a54c126` is included.
-- PR #24 merged at `9a1fdfb`. Current verification and review are tracked with [Issue #19](https://github.com/harshjohiya/userx/issues/19).
-- Local evidence includes the reproduced suffix false pass, corrected exact-title controls, observer failure controls, 48 generic core unit tests, and the preserved native six-case matrix.
+- PR #24 merged at `9a1fdfb`. [M0 PR #26](https://github.com/harshjohiya/userx/pull/26) contains the implementation in `6240081` and links [Issue #19](https://github.com/harshjohiya/userx/issues/19).
+- Local verification passed all four typechecks, 48 core unit tests, 17 core example and observer controls, 11 historical helper tests, and 10 checker tests. The independent baseline and comparison gates reproduced all six outcomes, including three intentional native failures and two skips. The Vikunja source audit and allowlisted study-kit export passed.
 - Remaining before M0 acceptance: required GitHub checks including both Docker-based Vikunja gates, human review, and merge. Docker is unavailable locally.
 - Next gated task: UX-007 after M0 acceptance. The study requires maintainer selection of the study arm, approved private access and real consenting developers.
 
 ## Tracking rules
 
-[Roadmap](roadmap.md) owns direction and gates; this file owns stable task IDs and progress; GitHub Issues own significant task discussion and acceptance evidence. Existing umbrella issues: [#19 core](https://github.com/harshjohiya/userx/issues/19), [#17 study](https://github.com/harshjohiya/userx/issues/17), [#12 product/release gate](https://github.com/harshjohiya/userx/issues/12). Their old draft-PR/Spec Kit wording is historical, not current execution authority. No issues were created or edited by this planning task.
+[Roadmap](roadmap.md) owns direction and gates; this file owns stable task IDs and progress; GitHub Issues own significant task discussion and acceptance evidence. Existing umbrella issues: [#19 core](https://github.com/harshjohiya/userx/issues/19), [#17 study](https://github.com/harshjohiya/userx/issues/17), [#12 product/release gate](https://github.com/harshjohiya/userx/issues/12). Their old draft-PR/Spec Kit wording is historical, not current execution authority.
 
 Status: **Todo** = ready; **In Progress** = selected, including awaiting review; **Blocked** = named prerequisite outstanding; **Deferred** = conditional and not authorized; **Done** = accepted evidence plus human-reviewed merge/decision. P0 blocks correctness/safety/decision; P1 enables next milestone; P2 optional improvement. Priority never overrides dependencies. Small/Medium/Large are relative effort estimates, not dates (roughly focused change / several focused sessions / coordination-heavy work); participant waiting is not estimated engineering time.
 
