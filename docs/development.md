@@ -7,6 +7,9 @@ Use Node >=24 and npm; CI pins Node 24.12.0 on Ubuntu 24.04. Install with `npm c
 | `npm run typecheck` | Native baseline TypeScript |
 | `npm run typecheck:helper` | Helper TypeScript |
 | `npm run typecheck:vikunja` | Real-app adapter TypeScript |
+| `npm run typecheck:outcome-core` | Generic core and comparison TypeScript |
+| `npm run test:outcome-core` | Generic core verdict, input and privacy tests |
+| `npm run example:outcome-core` | Exact UI evidence comparison and local observer controls |
 | `npm run test:checker` | Research report checker unit tests; run validate:baseline first |
 | `npm run test:helper-unit` | Classifier unit tests |
 | `npm run validate:baseline` | Fresh native six-case report and evidence gate |
@@ -21,7 +24,7 @@ Vikunja commands require the service described in the [pilot](validation/real-ap
 
 Problem -> Roadmap -> Task -> Small Code Change -> Tests -> Pull Request -> Review -> Merge -> Feedback.
 
-Read AGENTS.md, [roadmap](roadmap.md), [task tracker / CURRENT FOCUS](task.md) and relevant source. Select one ready P0/P1 task, link a focused GitHub issue with acceptance criteria, and plan briefly in the issue/PR when necessary. Implement only that task, add appropriate tests, run its verification, and review the diff for correctness and privacy. Keep status In Progress while awaiting human review; mark Done only with accepted evidence and merge/decision links. Update milestone progress when its exit criteria are met. Do not start unrelated tasks automatically.
+Read AGENTS.md, [roadmap](roadmap.md), [task tracker / CURRENT FOCUS](task.md) and relevant source. Group related ready tasks in a focused PR linked to the relevant issue. Add appropriate tests, run verification, and review the diff for correctness and privacy. Keep status In Progress while awaiting human review. Mark Done only with accepted evidence and merge or decision links. Update milestone progress when its exit criteria are met.
 
 GitHub is the source of truth. Roadmap owns direction; task.md owns IDs/progress; Issues own significant task details. Fetch latest main, preserve unrelated changes, use small branches and PRs, and never auto-merge. Product GO and publication require human decisions; CI is not user validation. Codex assists engineering, never fabricates evidence.
 
@@ -29,4 +32,4 @@ GitHub is the source of truth. Roadmap owns direction; task.md owns IDs/progress
 
 Spec Kit is discontinued as the active methodology. Do not invoke its commands or create feature artifacts for normal execution. Retain `.specify/` and `.agents/skills/` unchanged as historical research/tooling context, including the draft constitution. Their old mandatory phases are superseded by the workflow above, without silently rewriting historical decisions. No new planning tool is required.
 
-Older active docs still referring to draft PR #20 are scheduled for reconciliation in UX-004; it is merged on main. Use source and the roadmap's audited state table for current status. GitHub remains canonical; Notion writes are limited to the explicitly named UserX Wiki.
+GitHub remains canonical. Notion writes are limited to the explicitly named UserX Wiki.

@@ -70,6 +70,10 @@ function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function ownValue(value: object, key: PropertyKey): unknown {
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
 function scalar(value: unknown): value is Scalar {
   return value === null || typeof value === 'string' ||
     typeof value === 'boolean' ||
@@ -77,66 +81,82 @@ function scalar(value: unknown): value is Scalar {
 }
 
 function fields(value: unknown): value is Fields {
-  return object(value) && Object.keys(value).every(key =>
-    key.length > 0 && scalar(value[key]));
+  if (!object(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return (prototype === null || prototype === Object.prototype) &&
+    Reflect.ownKeys(value).every(key => typeof key === 'string' &&
+      key.length > 0 && Object.prototype.propertyIsEnumerable.call(value, key) &&
+      scalar(ownValue(value, key)));
 }
 
-function validContract(value: unknown): value is ExpectedOutcome {
-  if (!object(value) || !Number.isSafeInteger(value.count) || (value.count as number) < 0 ||
-      !fields(value.savedFields) ||
-      (value.uiFields !== undefined && !fields(value.uiFields))) return false;
+function readContract(value: unknown): ExpectedOutcome | null {
+  if (!object(value)) return null;
+  const count = ownValue(value, 'count');
+  const savedFields = ownValue(value, 'savedFields');
+  const uiDescriptor = Object.getOwnPropertyDescriptor(value, 'uiFields');
+  if ('uiFields' in value && (!uiDescriptor || !Object.hasOwn(uiDescriptor, 'value'))) return null;
+  const uiFields: unknown = uiDescriptor?.value;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 ||
+      !fields(savedFields) || (uiFields !== undefined && !fields(uiFields))) {
+    return null;
+  }
   // A positive claim must bind at least one field; count alone is too weak.
-  return value.count === 0 || Object.keys(value.savedFields).length > 0;
+  if (count > 0 && Object.keys(savedFields).length === 0) return null;
+  return { count, savedFields, uiFields };
 }
 
 function inspectRows(
   raw: unknown, count: number, requiredFields: Fields,
   invalid: Reason, wrongCount: Reason, missing: Reason, wrongField: Reason,
 ): Assessment {
-  if (!Array.isArray(raw) || !raw.every(object)) {
-    return { check: 'UNKNOWN', reason: invalid };
-  }
-  if (raw.length !== count) {
-    return { check: 'MISMATCH', reason: wrongCount };
-  }
-  for (const record of raw) {
-    for (const key of Object.keys(requiredFields)) {
-      if (!Object.prototype.hasOwnProperty.call(record, key)) {
-        return { check: 'UNKNOWN', reason: missing };
+  if (!Array.isArray(raw)) return { check: 'UNKNOWN', reason: invalid };
+  const keys = Object.keys(requiredFields);
+  let fieldMissing = false;
+  let fieldMismatch = false;
+  for (let index = 0; index < raw.length; index++) {
+    const record = ownValue(raw, index);
+    if (!object(record)) return { check: 'UNKNOWN', reason: invalid };
+    for (const key of keys) {
+      if (!Object.hasOwn(record, key)) {
+        fieldMissing = true;
+        continue;
       }
-      if (!scalar(record[key])) {
+      const observed = ownValue(record, key);
+      if (!scalar(observed)) {
         return { check: 'UNKNOWN', reason: invalid };
       }
-      if (record[key] !== requiredFields[key]) {
-        return { check: 'MISMATCH', reason: wrongField };
-      }
+      if (observed !== requiredFields[key]) fieldMismatch = true;
     }
   }
+  if (fieldMissing) return { check: 'UNKNOWN', reason: missing };
+  if (raw.length !== count) return { check: 'MISMATCH', reason: wrongCount };
+  if (fieldMismatch) return { check: 'MISMATCH', reason: wrongField };
   return { check: 'MATCH', reason: null };
 }
 
 function inspectRead(raw: unknown, expected: ExpectedOutcome): Assessment {
   if (!object(raw)) return { check: 'UNKNOWN', reason: 'READ_UNAVAILABLE' };
-  if (raw.status === 'unauthorized') {
+  const status = ownValue(raw, 'status');
+  if (status === 'unauthorized') {
     return { check: 'UNKNOWN', reason: 'READ_UNAUTHORIZED' };
   }
-  if (raw.status === 'unavailable') {
+  if (status === 'unavailable') {
     return { check: 'UNKNOWN', reason: 'READ_UNAVAILABLE' };
   }
-  if (raw.status !== 'ok') return { check: 'UNKNOWN', reason: 'READ_INVALID' };
-  if (raw.authorized !== true || raw.independentOfAction !== true) {
+  if (status !== 'ok') return { check: 'UNKNOWN', reason: 'READ_INVALID' };
+  if (ownValue(raw, 'authorized') !== true || ownValue(raw, 'independentOfAction') !== true) {
     return { check: 'UNKNOWN', reason: 'READ_UNTRUSTED' };
   }
-  return inspectRows(raw.records, expected.count, expected.savedFields,
+  return inspectRows(ownValue(raw, 'records'), expected.count, expected.savedFields,
     'READ_INVALID', 'READ_COUNT_MISMATCH', 'READ_FIELD_MISSING',
     'READ_FIELD_MISMATCH');
 }
 
 function inspectUi(raw: unknown, expected: ExpectedOutcome): Assessment {
-  if (!object(raw) || raw.refreshed !== true) {
+  if (!object(raw) || ownValue(raw, 'refreshed') !== true) {
     return { check: 'UNKNOWN', reason: 'UI_INVALID' };
   }
-  return inspectRows(raw.records, expected.count, expected.uiFields ?? {},
+  return inspectRows(ownValue(raw, 'records'), expected.count, expected.uiFields ?? {},
     'UI_INVALID', 'UI_COUNT_MISMATCH', 'UI_FIELD_MISSING', 'UI_FIELD_MISMATCH');
 }
 
@@ -145,7 +165,7 @@ function result(
   checks: Readonly<{ ui: Check; saved: Check }>,
 ): OutcomeDecision {
   // Deliberately never retain or echo caller-supplied observations or fields.
-  return { verdict, journey, reason, source, checks };
+  return { verdict, journey, reason, source, checks: { ...checks } };
 }
 
 /**
@@ -156,19 +176,20 @@ function result(
  * authorized or independent; its flags are a caller-attested trust boundary.
  */
 export function classifyOutcome(input: unknown): OutcomeDecision {
-  if (!object(input) || (input.journey !== 'EXECUTED' && input.journey !== 'UNTESTED')) {
+  const journey = object(input) ? ownValue(input, 'journey') : undefined;
+  if (!object(input) || (journey !== 'EXECUTED' && journey !== 'UNTESTED')) {
     return result('INCONCLUSIVE', 'UNTESTED', 'INVALID_JOURNEY', 'journey', unknownChecks);
   }
-  if (input.journey === 'UNTESTED') {
+  if (journey === 'UNTESTED') {
     return result('INCONCLUSIVE', 'UNTESTED', 'JOURNEY_UNTESTED', 'journey', unknownChecks);
   }
-  if (!validContract(input.expected)) {
+  const expected = readContract(ownValue(input, 'expected'));
+  if (!expected) {
     return result('INCONCLUSIVE', 'EXECUTED', 'INVALID_CONTRACT', 'contract', unknownChecks);
   }
 
-  const expected = input.expected;
-  const ui = inspectUi(input.ui, expected);
-  const saved = inspectRead(input.saved, expected);
+  const ui = inspectUi(ownValue(input, 'ui'), expected);
+  const saved = inspectRead(ownValue(input, 'saved'), expected);
   const checks = { ui: ui.check, saved: saved.check } as const;
 
   // Required saved-state evidence is the basis of the full outcome claim.

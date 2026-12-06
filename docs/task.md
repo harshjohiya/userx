@@ -4,12 +4,11 @@
 
 - Current phase: Phase 0 - correctness of merged private experimental alpha.
 - Overall state: NEEDS CLARIFICATION for product value; no released package.
-- Active milestone: M0. Next task: **UX-001**.
-- Why: the generic comparison reconstructs UI titles from expectations after substring matching, so exact-title corruption can evade both arms.
-- Required files: `tests/outcome-core/compare.spec.ts`; inspect `examples/baseline-saas/client.js` and `packages/outcome-core/src/index.ts`.
-- Verification: `npm run typecheck:outcome-core`, `npm run test:outcome-core`, `npm run example:outcome-core`.
-- Definition of done: actual post-refresh row text shared by both arms; wrong-title/suffix regression fails before fix and passes afterward; reviewer accepts small PR and merge evidence is linked.
-- Blockers: Docker unavailable on the audited workstation; private participant distribution needs owner authorization; no real developer study; product/release approvals absent.
+- Active milestone: M0. UX-001 through UX-006 are in progress on `fix/m0-core-reliability`. Existing UX-006 commit `a54c126` is included.
+- PR #24 merged at `9a1fdfb`. Current verification and review are tracked with [Issue #19](https://github.com/harshjohiya/userx/issues/19).
+- Local evidence includes the reproduced suffix false pass, corrected exact-title controls, observer failure controls, 48 generic core unit tests, and the preserved native six-case matrix.
+- Remaining before M0 acceptance: required GitHub checks including both Docker-based Vikunja gates, human review, and merge. Docker is unavailable locally.
+- Next gated task: UX-007 after M0 acceptance. The study requires maintainer selection of the study arm, approved private access and real consenting developers.
 
 ## Tracking rules
 
@@ -17,9 +16,7 @@
 
 Status: **Todo** = ready; **In Progress** = selected, including awaiting review; **Blocked** = named prerequisite outstanding; **Deferred** = conditional and not authorized; **Done** = accepted evidence plus human-reviewed merge/decision. P0 blocks correctness/safety/decision; P1 enables next milestone; P2 optional improvement. Priority never overrides dependencies. Small/Medium/Large are relative effort estimates, not dates (roughly focused change / several focused sessions / coordination-heavy work); participant waiting is not estimated engineering time.
 
-Read AGENTS.md, roadmap, this tracker and relevant source. Select one ready P0/P1 task, create/link a bounded issue, plan briefly if needed, implement only that task, test, review diff/privacy, and open a PR only when authorized. Keep In Progress until human review and merge. Then link evidence, mark checkboxes, update milestone exits and choose the next ready task. Do not infer Done from CI or PR creation. Do not invoke Spec Kit: historical installation remains untouched. This planning snapshot supersedes stale process wording elsewhere. After this documentation PR is reviewed and merged, fetch latest main and create a fresh implementation branch for UX-001; do not implement it on the planning branch.
-
-Existing merged capabilities are recorded in the roadmap state table, not invented as completed tasks here. All 35 tasks below are prospective. Ready now: UX-001 and UX-006. Recommended sequence starts UX-001 through UX-005; UX-006 can proceed independently.
+Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work to a bounded issue and group related tasks in a focused PR. Verify acceptance and review the diff for correctness and privacy. Keep In Progress until human review and merge. Then link evidence, update milestone exits and choose the next ready task. Spec Kit files remain historical.
 
 ## Phase 0 / M0
 
@@ -27,14 +24,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-001 - Capture exact refreshed UI evidence
 
 - **Task ID:** UX-001
-- **Status:** Todo
+- **Status:** In Progress
 - **Priority:** P0
 - **Milestone:** M0
 - **Type:** Bug
 - **Goal:** Capture exact refreshed UI evidence so the next milestone has trustworthy evidence.
 - **Description:** Read actual row text and marker once for both arms; remove expected-title reconstruction and substring acceptance.
 - **Relevant files:** tests/outcome-core/compare.spec.ts
-- **Dependencies:** none. **Readiness:** Ready now.
+- **Dependencies:** none. **Readiness:** Implementation verified locally; review pending.
 - **Acceptance criteria:** A correct title passes; expected title plus suffix and a different title fail in both arms with unchanged valid saved state.
 - **Verification:** npm run typecheck:outcome-core; npm run test:outcome-core; npm run example:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -49,14 +46,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-002 - Normalize observer transport failures
 
 - **Task ID:** UX-002
-- **Status:** Blocked
+- **Status:** In Progress
 - **Priority:** P0
 - **Milestone:** M0
 - **Type:** Bug
 - **Goal:** Normalize observer transport failures so the next milestone has trustworthy evidence.
 - **Description:** Handle request rejection, non-JSON bodies, 401/403, 503 and malformed records without guessed observations.
 - **Relevant files:** tests/outcome-core/compare.spec.ts
-- **Dependencies:** UX-001. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-001. **Readiness:** In verification or review.
 - **Acceptance criteria:** 401/403 is unauthorized, 503/network failure unavailable, invalid payload malformed; none passes; unexpected execution errors remain distinct.
 - **Verification:** npm run typecheck:outcome-core; npm run example:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -71,14 +68,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-003 - Cover generic contract boundary cases
 
 - **Task ID:** UX-003
-- **Status:** Blocked
+- **Status:** In Progress
 - **Priority:** P0
 - **Milestone:** M0
 - **Type:** Testing
 - **Goal:** Cover generic contract boundary cases so the next milestone has trustworthy evidence.
 - **Description:** Add focused cases for exact UI title, nonfinite scalars, invalid counts, multiple rows and malformed shapes; fix only demonstrated defects.
 - **Relevant files:** packages/outcome-core/src/index.test.mjs; packages/outcome-core/src/index.ts
-- **Dependencies:** UX-002. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-002. **Readiness:** In verification or review.
 - **Acceptance criteria:** Known-invalid inputs never PASS; valid saved contradiction remains FAIL with unknown UI; identical inputs yield identical safe outputs.
 - **Verification:** npm run typecheck:outcome-core; npm run test:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -93,14 +90,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-004 - Reconcile merged-core documentation
 
 - **Task ID:** UX-004
-- **Status:** Blocked
+- **Status:** In Progress
 - **Priority:** P0
 - **Milestone:** M0
 - **Type:** Documentation
 - **Goal:** Reconcile merged-core documentation so the next milestone has trustworthy evidence.
 - **Description:** Replace stale draft/unmerged claims, repair escaped code fences in core README and distinguish generic versus research APIs; record discontinued Spec Kit execution.
 - **Relevant files:** AGENTS.md; docs/architecture.md; docs/user-workflows.md; packages/outcome-core/README.md
-- **Dependencies:** UX-003. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-003. **Readiness:** In verification or review.
 - **Acceptance criteria:** No active doc calls PR #20 unmerged; API sample imports existing source and Markdown fences render; historical artifacts unchanged.
 - **Verification:** Review against source and package.json; local Markdown link check.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -115,14 +112,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-005 - Verify complete preserved baseline on corrected head
 
 - **Task ID:** UX-005
-- **Status:** Blocked
+- **Status:** In Progress
 - **Priority:** P0
 - **Milestone:** M0
 - **Type:** Testing
 - **Goal:** Verify complete preserved baseline on corrected head so the next milestone has trustworthy evidence.
 - **Description:** Run core, old synthetic and Vikunja gates on same corrected commit; inspect path filters and record skipped checks explicitly.
 - **Relevant files:** .github/workflows/outcome-core.yml; .github/workflows/playwright-baseline.yml; .github/workflows/real-app-vikunja.yml
-- **Dependencies:** UX-004; Docker-capable runner. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-004; Docker-capable runner. **Readiness:** In verification or review.
 - **Acceptance criteria:** All expected matrices and privacy tests verified on one revision; seeded native failures remain failures; no unexecuted job reported green.
 - **Verification:** npm run typecheck; npm run typecheck:helper; npm run typecheck:vikunja; npm run typecheck:outcome-core; npm run test:outcome-core; npm run example:outcome-core; npm run test:helper-unit; npm run compare:outcome; npm run test:checker; npm run validate:vikunja; npm run validate:vikunja:faults.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -137,14 +134,14 @@ Existing merged capabilities are recorded in the roadmap state table, not invent
 ### UX-006 - Record research implementation boundaries
 
 - **Task ID:** UX-006
-- **Status:** Todo
+- **Status:** In Progress
 - **Priority:** P1
 - **Milestone:** M0
 - **Type:** Engineering
 - **Goal:** Record research implementation boundaries so the next milestone has trustworthy evidence.
 - **Description:** Document which consumers use each classifier and retain frozen research controls; do not deduplicate benchmark implementations.
 - **Relevant files:** experiments/outcome-helper/classify-outcome.ts; studies/vikunja-cb/helper/classify-outcome.ts; packages/outcome-core/src/index.ts
-- **Dependencies:** none. **Readiness:** Ready now.
+- **Dependencies:** none. **Readiness:** Implementation verified locally; review pending.
 - **Acceptance criteria:** Every consumer is mapped; any future migration requires separate parity evidence; source audit and export retain their meaning.
 - **Verification:** npm run audit:vikunja:integration; node scripts/export-vikunja-study-kit.mjs.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.

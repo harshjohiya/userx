@@ -30,7 +30,7 @@ Linux may need `npx playwright install --with-deps chromium`. The comparison sta
 ## Read next
 
 - [Product and decision gates](docs/product.md)
-- [Current architecture and proposed core](docs/architecture.md)
+- [Architecture and classifier boundaries](docs/architecture.md)
 - [Developer/user workflow](docs/user-workflows.md)
 - [Development roadmap](docs/roadmap.md)
 - [Task tracker and current focus](docs/task.md)
