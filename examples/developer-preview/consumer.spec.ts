@@ -9,6 +9,7 @@ const controls = [
   ['correct', 'PASS', 'ALL_REQUIRED_EVIDENCE_MATCHED'],
   ['wrong saved title', 'FAIL', 'READ_FIELD_MISMATCH'],
   ['wrong UI title', 'FAIL', 'UI_FIELD_MISMATCH'],
+  ['missing UI row', 'FAIL', 'UI_COUNT_MISMATCH'],
   ['missing observer', 'INCONCLUSIVE', 'READ_UNAVAILABLE'],
   ['unavailable observer', 'INCONCLUSIVE', 'READ_UNAVAILABLE'],
   ['malformed evidence', 'INCONCLUSIVE', 'READ_INVALID'],
@@ -88,9 +89,9 @@ for (const [control, verdict, reason] of controls) {
       ]);
       expect(action.status()).toBe(201);
       await page.reload();
-      const rows = page.getByRole('listitem');
-      await expect(rows).toHaveCount(1);
-      const records = await rows.evaluateAll(items =>
+      const list = page.getByRole('list');
+      await expect(list).toBeAttached();
+      const records = await list.getByRole('listitem').evaluateAll(items =>
         items.map(item => ({ marker: item.getAttribute('data-marker'), title: item.textContent })));
 
       let saved: SavedObservation | null = null;
