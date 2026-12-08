@@ -23,13 +23,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.12.0'
           cache: npm
       - name: Install pinned dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck generic API and integration example
         run: npm run typecheck:outcome-core
       - name: Run fail-closed, privacy and verdict unit tests
@@ -42,11 +45,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.12.0'
       - name: Stage an independent consumer
@@ -57,7 +61,7 @@ jobs:
         working-directory: ${{ runner.temp }}/userx-consumer
         run: |
           npm run import:core -- "$GITHUB_WORKSPACE"
-          npm ci --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run typecheck
           npx playwright install --with-deps chromium
           if ! npm test > "$RUNNER_TEMP/userx-preview-test.log" 2>&1; then
@@ -67,30 +71,54 @@ jobs:
           grep -E '^[[:space:]]+[0-9]+ passed \([0-9.]+(ms|s|m)\)$' "$RUNNER_TEMP/userx-preview-test.log"
 
   private-package:
-    runs-on: ubuntu-24.04
+    name: private-package (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, node: '24.0.0' }
+          - { os: ubuntu-24.04, node: '24.12.0' }
+          - { os: windows-2025, node: '24.12.0' }
+          - { os: macos-15, node: '24.12.0' }
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24.12.0'
-      - name: Build and verify the private tarball
+          node-version: ${{ matrix.node }}
+      - name: Build, inspect and reproduce the private tarball
         run: |
-          npm ci --no-audit --no-fund
+          node -p "[process.platform, process.arch, process.version].join(' ')"
+          npm --version
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run --silent pack:private-alpha > "$RUNNER_TEMP/userx-pack.json"
+          npm run --silent pack:private-alpha > "$RUNNER_TEMP/userx-pack-repeat.json"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const [first, second] = process.argv.slice(1).map(path => JSON.parse(readFileSync(path, "utf8")));
+            assert.deepEqual(first, second, "Repeat pack changed the archive metadata or integrity");
+          ' "$RUNNER_TEMP/userx-pack.json" "$RUNNER_TEMP/userx-pack-repeat.json"
           cat "$RUNNER_TEMP/userx-pack.json"
       - name: Verify ESM, declarations and Playwright in an isolated consumer
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/userx-package-browsers
         run: |
-          archive="$(jq -er .archive "$RUNNER_TEMP/userx-pack.json")"
+          archive="$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).archive' "$RUNNER_TEMP/userx-pack.json")"
           consumer="$(node scripts/stage-private-alpha-consumer.mjs)"
+          if [ "$RUNNER_OS" = Windows ]; then
+            consumer="$(cygpath -u "$consumer")"
+          fi
           cd "$consumer"
-          npm ci --no-audit --no-fund
-          npm install --offline --ignore-scripts --no-save --no-audit --no-fund "$archive"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --engine-strict --offline --ignore-scripts --no-save --no-audit --no-fund "$archive"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import * as api from '@userx/outcome-core';
@@ -102,7 +130,11 @@ jobs:
             { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
           JS
           npm run typecheck
-          npx playwright install --with-deps chromium
+          if [ "$RUNNER_OS" = Linux ]; then
+            npx --no-install playwright install --with-deps chromium
+          else
+            npx --no-install playwright install chromium
+          fi
           if ! npm test > "$RUNNER_TEMP/userx-package-test.log" 2>&1; then
             echo "::error::Packaged consumer failed. Reproduce using the outcome-core README."
             exit 1

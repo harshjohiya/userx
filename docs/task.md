@@ -8,7 +8,8 @@
 - M1 complete. [PR #27](https://github.com/harshjohiya/userx/pull/27) merged as `8a7d95e890616453c7cd9d129a65edcdfa4d9bdc`. Both [M1 checks](https://github.com/harshjohiya/userx/actions/runs/47668301004) passed on `f315507`. See the [independent consumer](../examples/developer-preview/README.md) for setup.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 16 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 15 redacted decision attachments.
 - Active milestone: M2. The maintainer selected `generic-core-cb-v1` in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240). [PR #28](https://github.com/harshjohiya/userx/pull/28) contains the kit and technical rehearsal. Private distribution and real sessions await approval and consent.
-- In parallel, the maintainer authorized a private packaging experiment for the engineering portion of UX-022. The formal M3 and M4 gates remain in effect.
+- In parallel, the private packaging experiment merged in [PR #29](https://github.com/harshjohiya/userx/pull/29) at `be3c287ce3949b76098027cc0a53d3029f10261c`. All seven jobs passed on `705e300`. Formal UX-022 and M3/M4 acceptance still depend on the product decision.
+- Preliminary UX-027 through UX-031 cover license and provenance, package security, compatibility, onboarding and a nonpublishing dry run. Release authorization remains separate.
 
 ## Tracking rules
 
@@ -347,7 +348,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Approve private participant access and consent so the next milestone has trustworthy evidence.
 - **Description:** Record approved sanitized delivery route, consent, pseudonyms and retention without sending invitations automatically.
 - **Relevant files:** docs/validation/vikunja-recruitment-coordinator.md
-- **Dependencies:** UX-013; maintainer distribution authorization. **Readiness:** Coordinator procedure drafted. Recipient scope, channels, consent and retention require explicit approval.
+- **Dependencies:** UX-013; maintainer distribution authorization. **Readiness:** [Restricted evaluation policy approved](https://github.com/harshjohiya/userx/issues/17#issuecomment-7510280194). Wait for the maintainer to confirm the individuals and exact delivery channel before closing this task.
 - **Acceptance criteria:** Maintainer approves recipients/access route and privacy handling before distribution; repository remains private.
 - **Verification:** Written maintainer approval in Issue #17.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -505,7 +506,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Prepare private installable helper artifact so the next milestone has trustworthy evidence.
 - **Description:** If helper justified, define minimal package exports/types and local tarball install; no registry publication.
 - **Relevant files:** packages/outcome-core/; package.json
-- **Dependencies:** UX-021; helper selected. **Readiness:** Formal acceptance waits for product approval. The authorized private prototype exercises ESM packaging, declaration resolution, archive integrity and a clean Playwright install in parallel with M2.
+- **Dependencies:** UX-021; helper selected. **Readiness:** The private prototype was accepted in [PR #29](https://github.com/harshjohiya/userx/pull/29). Formal UX-022 acceptance waits for product approval.
 - **Acceptance criteria:** Clean consumer installs artifact and runs selected checks; contents exclude research secrets and internal tests not intended for release.
 - **Verification:** Typecheck/unit/browser scripts plus recorded pack/install inspection.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -617,7 +618,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Select license and audit distributed dependencies so the next milestone has trustworthy evidence.
 - **Description:** Review distributed dependency licenses and provenance; propose LICENSE only after owner selection.
 - **Relevant files:** package.json; package-lock.json
-- **Dependencies:** UX-021; maintainer license decision. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-021; maintainer license decision. **Readiness:** [Preliminary inventory and MIT recommendation](development.md#preliminary-release-review) recorded. Ownership confirmation, license selection and distribution review are pending.
 - **Acceptance criteria:** Written permission/license decision and compatible distributed dependency inventory; no public release before approval.
 - **Verification:** Maintainer legal/license review and artifact inventory.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -639,7 +640,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Define API versioning and support policy so the next milestone has trustworthy evidence.
 - **Description:** Declare supported Node/platforms based on CI evidence, unstable API policy and versioning; avoid promising untested platforms.
 - **Relevant files:** packages/outcome-core/README.md; package.json; .github/workflows/
-- **Dependencies:** UX-025 or UX-026. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-025 or UX-026. **Readiness:** [Experimental API policy](../packages/outcome-core/README.md#compatibility-and-alpha-versions) drafted and the dry run exercises declared compatibility combinations. Formal support approval is pending.
 - **Acceptance criteria:** Selected support matrix passes; compatibility expectations and breaking-change handling documented.
 - **Verification:** Applicable existing typecheck/unit/browser commands on declared platforms.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -661,7 +662,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Review release artifact and history exposure so the next milestone has trustworthy evidence.
 - **Description:** Review selected distribution plus history for secrets, traces, participant data and vulnerabilities; document disclosure route.
 - **Relevant files:** scripts/export-vikunja-study-kit.mjs; .gitignore; package-lock.json
-- **Dependencies:** UX-027; UX-028. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-027; UX-028. **Readiness:** Preliminary history, dependency and private archive review. A public candidate requires a fresh review of approved contents and any history proposed for distribution.
 - **Acceptance criteria:** No unapproved private data in release; findings resolved or explicitly accepted; trace retention documented.
 - **Verification:** Artifact/history security review with findings, not credential dumps.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -683,7 +684,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Verify release onboarding and contribution path so the next milestone has trustworthy evidence.
 - **Description:** Provide tested install/example and concise contribution/reporting instructions in existing docs; no new large process manual.
 - **Relevant files:** README.md; docs/development.md; packages/outcome-core/README.md
-- **Dependencies:** UX-028. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-028. **Readiness:** [Private onboarding and bug reporting](../packages/outcome-core/README.md#install-the-private-tarball) use the independent Playwright example. Formal release onboarding acceptance is pending.
 - **Acceptance criteria:** Fresh user follows declared supported setup; bug report includes version, sanitized evidence and reproduction.
 - **Verification:** Clean install smoke and documentation/link review.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -705,7 +706,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Prepare approval-gated release automation so the next milestone has trustworthy evidence.
 - **Description:** Add minimal reproducible artifact/version workflow with human release approval; inspect permissions and contents.
 - **Relevant files:** .github/workflows/; package.json
-- **Dependencies:** UX-029; UX-030. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-029; UX-030. **Readiness:** [Nonpublishing verification](../.github/workflows/outcome-core.yml) checks repeat packs and installs across the test matrix. Approval of release automation is pending.
 - **Acceptance criteria:** Dry run builds intended artifact with least permissions; cannot publish accidentally on ordinary PRs.
 - **Verification:** Workflow review and nonpublishing release dry run.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.

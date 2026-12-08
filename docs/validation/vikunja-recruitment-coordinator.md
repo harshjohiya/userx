@@ -1,6 +1,6 @@
 # Async recruitment and screening — study coordinator only
 
-**Draft outreach only. No one has been contacted or enrolled.** This file is NOT included in the participant package; it is a coordinator document. Before invitations, approve study distribution and a consent procedure. The UserX repository is **private**; don't expose it, invite GitHub accounts or change visibility without explicit authorization.
+**Draft outreach only.** The [maintainer approved a restricted evaluation policy](https://github.com/harshjohiya/userx/issues/17#issuecomment-7510280194). Individual recipients and the exact delivery channel still need confirmation. Keep this coordinator file outside the participant package and the repository private.
 
 ## Short neutral invitation (copy/edit only after approval)
 
@@ -8,7 +8,7 @@ Subject: Request for feedback on a browser-testing workflow (unmoderated researc
 
 We're comparing two ways of testing whether a SaaS create/update action actually saved the intended state: a complete native Playwright test and a small evidence-classification helper. We're looking for developers who build or maintain web applications and have recent experience writing or debugging browser tests.
 
-The study uses a disposable, self-hosted example application, synthetic accounts and a pre-specified task. You can complete it asynchronously. We ask you to record active setup and diagnosis time and share only de-identified notes and redacted code/results. Both approaches are valid outcomes, including preferring standard Playwright. Participation is voluntary, and no production or customer systems are involved.
+You would complete two testing exercises asynchronously on a disposable application with synthetic data. With your explicit consent, we would collect your hands-on timings, de-identified feedback and redacted test evidence through a private channel. Participation is voluntary and you can withdraw without penalty. We retain private submissions and consent records for up to 30 days after review and remove identifiable submissions sooner on withdrawal where applicable.
 
 Would you be interested in reviewing the exact task, prerequisites and privacy terms before deciding whether to participate?
 
@@ -23,17 +23,13 @@ Would you be interested in reviewing the exact task, prerequisites and privacy t
 
 Do **not** screen for "likes UserX" or reported failures; retain strong native-Playwright users as counterexamples. Consider a first two-person feasibility round with one B→C and one C→B, then re-evaluate if up to six is worthwhile.
 
-## Coordinator procedure
+## Coordinator checklist
 
-1. The maintainer selected `generic-core-cb-v1` in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240). Record separate approval for permitted recipients, private delivery and submission channels, consent text and retention. Keep identities in the coordinator's private consent record. Obtain explicit authorization before outreach, distributing source or granting GitHub access.
-2. Export from the reviewed clean commit with `node scripts/export-vikunja-study-kit.mjs`, then rerun with `--verify`. Require `participantSourcesMatchCommit: true` and verify the source commit, classifier SHA-256 and per-file hashes. Freeze that export and manifest for both sessions. Deliver only the manifest, pinned source, unfinished starters, README, empty observation sheet, Compose and Playwright configs, package and lockfile, and gitignore.
-3. Verify Node 24+, npm, Docker Compose, Chromium capability and free local port 3456. Offer the same neutral app references, prerequisites, fixtures and observer contract in both arms.
-4. Ask for voluntary consent to de-identified effort timings, feedback and redacted test evidence before collecting anything. Explain who can see the submission, how to withdraw and when deletion occurs. Record consent and the assignment privately (P01 C then B, P02 B then C). Obtain separate consent for any recording.
-5. Run the two asynchronous sessions with separate fresh fixtures. Record hands-on time, machine wait, prior knowledge, assistance and unfinished work. Record actual correction and rerun evidence. Ask for a diagnosis before coaching.
-6. Receive the consented, redacted observation sheet and reviewed diff or evidence summary through the maintainer-approved direct private transfer to the coordinator and assigned reviewer. Exclude credentials, JWTs, auth headers, personal or customer data, raw logs, container dumps and all Playwright artifacts. `error-context.md` can contain page text even with trace, screenshots and video disabled.
-7. Have a reviewer who did not coach the participant score the 0–4 rubric and verify activation, business verdict and raw runner status. Enter only genuine consented measurements in the ledger and use blank values for missing timings.
-8. Proposed retention is up to 30 days after review for private submissions and the contact/consent mapping, with earlier deletion on withdrawal as specified during consent. Confirm the window before collecting data. Remove local synthetic containers and raw artifacts after the session. Retain only approved de-identified findings in GitHub.
-9. Post accepted evidence to [Issue #17](https://github.com/harshjohiya/userx/issues/17) and revisit the product decision in [Issue #12](https://github.com/harshjohiya/userx/issues/12) after review. Record blocked or incomplete recruitment and negative findings.
+- [ ] Confirm the maintainer's two individually selected, eligible recipients and exact delivery channel. Send only the frozen `generic-core-cb-v1` kit by direct private email or individually access-restricted link. Limit use to this evaluation, prohibit redistribution, and keep repository access private.
+- [ ] Use the [frozen snapshot](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240) at `04fb99f94d1c591f9a8366b34665c1f53017bc46`. Verify the manifest, committed-source flag and per-file checksums before delivery. Confirm Node 24+, npm, Docker Compose, Chromium and local port 3456. Review the completed technical rehearsal and any actual setup blockers.
+- [ ] Obtain explicit voluntary consent before collecting timing or feedback. Explain withdrawal, permitted access and retention. Keep identities and consent private. Use P01 C then B, and P02 B then C, with fresh fixtures. Any screen or audio recording requires separate permission.
+- [ ] Receive the completed sheets, de-identified feedback and reviewed, redacted evidence privately. Exclude credentials, personal information, raw diagnostics and sensitive data. Have an independent reviewer score the evidence and record genuine hands-on time separately from machine wait. Leave missing times blank.
+- [ ] Retain private submissions and consent records for at most 30 days after review, with earlier deletion of identifiable submissions upon withdrawal where applicable. Keep only approved de-identified findings in GitHub and remove local raw artifacts. Record accepted outcomes, incomplete attempts and negative findings in [Issue #17](https://github.com/harshjohiya/userx/issues/17) before considering the product decision in [Issue #12](https://github.com/harshjohiya/userx/issues/12).
 
 ## What is not validated by a prepared package
 

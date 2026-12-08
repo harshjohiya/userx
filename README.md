@@ -10,6 +10,10 @@ TypeScript/Node research tests sign in, create a project and task, refresh, and 
 
 The generic outcome core under `packages/outcome-core/` was merged in [PR #20](https://github.com/harshjohiya/userx/pull/20) as a private experimental alpha. Technical parity is evidence of feasibility, not developer-time savings. Real developer studies remain incomplete.
 
+## Try the private package
+
+With an authorized tarball in your Playwright project, run `npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.0.tgz` and import `classifyOutcome` from `@userx/outcome-core`. The [outcome core guide](packages/outcome-core/README.md#install-the-private-tarball) covers obtaining and checking the archive, using observations from your app, and reproducing a failure and fresh-fixture rerun.
+
 ## Run the existing experiment
 
 With repository access, Node 24 or newer and npm:
