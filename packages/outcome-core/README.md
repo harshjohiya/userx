@@ -89,9 +89,10 @@ npm ci
 npm run pack:private-alpha
 ```
 
-Copy the authorized tarball into your Playwright project and install it from the local file.
+Obtain the tarball and its SHA-512 integrity from the maintainer through an authorized channel. The local build prints the integrity alongside the archive path. Confirm the received file before installing it from your Playwright project.
 
 ```sh
+node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.0.tgz
 npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.0.tgz
 ```
 
@@ -114,6 +115,21 @@ await testInfo.attach('userx-decision', {
 });
 expect(decision.verdict).toBe('PASS');
 ```
+
+Read actual rendered rows after the refresh has settled. Use a new, separately authorized request or trusted read after the action and keep every returned row within the intended scope. Confirm that the read can establish scope, freshness and completeness before attesting to them. Keep malformed or unavailable observations unknown.
+
+| Result | What to do |
+| --- | --- |
+| PASS | Keep the regression for the declared count and fields. |
+| FAIL | Check `reason`, `source` and `checks`, then inspect the corresponding synthetic fixture locally. Fix the app or incorrect expectation and rerun with a fresh fixture. |
+| INCONCLUSIVE | Restore or repair required observation, authorization or contract before drawing a business conclusion. |
+| UNTESTED journey | Restore setup and execute the journey. The verdict for an unattempted journey is INCONCLUSIVE. |
+
+## Compatibility and alpha versions
+
+The package is ESM and exports only `classifyOutcome` at the root, with matching TypeScript declarations. The Node engine floor is 24. The [private package workflow](../../.github/workflows/outcome-core.yml) reports the exact Node and platform combinations exercised. TypeScript authoring is checked with 5.9.3 and Playwright integration with 1.65.1. CommonJS entry points and deep imports are outside the alpha contract.
+
+Treat the input types, verdicts, reasons and decision shape as experimental public API. Give every distinct archive a new alpha version and retain its commit and integrity. Document compatible alpha changes. Treat changes to required evidence, verdict meaning or existing declared types and codes as breaking, and use a new pre-1.0 minor with migration notes before distributing them.
 
 ### Reproduce the packaged Playwright consumer
 
@@ -141,6 +157,10 @@ npm.cmd run typecheck
 npm.cmd test
 ```
 
-Use the [preview's defect exercise](../../examples/developer-preview/README.md#reproduce-and-correct-a-save-defect) inside the packaged consumer to change the saved owner, detect it and verify the fix with a fresh fixture. The serialized decision is checked with synthetic privacy sentinels. Playwright's own logs and failure context can contain visible page text even with traces, screenshots and video disabled.
+Use the [preview's defect exercise](../../examples/developer-preview/README.md#reproduce-and-correct-a-save-defect) inside the packaged consumer to change the saved owner, detect it and verify the fix with a fresh fixture.
+
+If the import fails, check that the tarball was installed in this project and that the test uses ESM and imports the package root. If Chromium will not start on Linux, install its system libraries with `npx playwright install --with-deps chromium` in an authorized environment. For unexpected results, start with the exact verdict and reason, verify the fixture and observer, and rerun.
+
+For a reproducible bug, share the package version and integrity, Node and OS versions, minimal synthetic steps, expected and actual verdict, and a reviewed redacted decision. Use the maintainer's private channel for sensitive concerns. The decision omits raw values, while Playwright logs and `error-context.md` can contain page text even with traces, screenshots and video disabled. Keep raw captures, credentials and real data out of reports.
 
 **Limitations:** no real developer installation study or time improvement measured; no generic observer adapter, no production integration or independent durability proof. [Issue #17](https://github.com/harshjohiya/userx/issues/17) still tracks genuine participant comparison. Public release and product architecture are unapproved.

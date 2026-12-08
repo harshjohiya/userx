@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -14,12 +14,22 @@ const npm = process.env.npm_execpath;
 ok(npm, 'Run npm run pack:private-alpha');
 
 const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'));
+deepStrictEqual(Object.keys(manifest).sort(), [
+  'description', 'engines', 'exports', 'files', 'license', 'name', 'private', 'type', 'version',
+]);
+strictEqual(manifest.name, '@userx/outcome-core');
+ok(/^0\.\d+\.\d+-alpha\.\d+$/.test(manifest.version), 'Expected a pre-1.0 alpha version');
 strictEqual(manifest.private, true, 'The alpha package must be private');
-for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies', 'bundleDependencies',
-  'bundledDependencies', 'devDependencies', 'scripts', 'bin']) {
-  ok(!(field in manifest), 'Unexpected manifest field: ' + field);
-}
+strictEqual(manifest.license, 'UNLICENSED', 'A licensed release requires a reviewed distribution build');
+strictEqual(manifest.type, 'module');
+deepStrictEqual(manifest.engines, { node: '>=24' });
+deepStrictEqual([...manifest.files].sort(), allowed.filter(path => path.startsWith('dist/')));
 deepStrictEqual(manifest.exports, { '.': { types: './dist/index.d.ts', import: './dist/index.js' } });
+
+const compiler = join(root, 'node_modules', 'typescript');
+const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+const installedVersion = JSON.parse(readFileSync(join(compiler, 'package.json'), 'utf8')).version;
+strictEqual(installedVersion, lock.packages['node_modules/typescript'].version, 'Run npm ci for the pinned compiler');
 
 const temp = mkdtempSync(join(tmpdir(), 'userx-private-pack-'));
 try {
@@ -27,14 +37,16 @@ try {
   mkdirSync(staging);
   writeFileSync(join(staging, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
   execFileSync(process.execPath, [
-    join(root, 'node_modules', 'typescript', 'bin', 'tsc'),
+    join(compiler, 'bin', 'tsc'),
     '-p', join(source, 'tsconfig.package.json'), '--outDir', join(staging, 'dist'),
   ], { stdio: 'inherit' });
 
   const [pack] = JSON.parse(execFileSync(process.execPath, [
     npm, 'pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', temp,
   ], { cwd: staging, encoding: 'utf8' }));
-  strictEqual(pack.filename, basename(pack.filename));
+  strictEqual(pack.name, manifest.name);
+  strictEqual(pack.version, manifest.version);
+  strictEqual(pack.filename, `userx-outcome-core-${manifest.version}.tgz`);
   deepStrictEqual(pack.files.map(file => file.path).sort(), allowed);
 
   const archive = join(temp, pack.filename);
