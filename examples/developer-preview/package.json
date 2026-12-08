@@ -1,0 +1,12 @@
+{
+  "name": "userx-developer-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import:core": "node import-core.mjs",
+    "typecheck": "tsc",
+    "test": "playwright test"
+  },
+  "engines": { "node": ">=24" },
+  "devDependencies": { "@playwright/test": "1.65.1", "@types/node": "24.10.1", "typescript": "5.9.3" }
+}

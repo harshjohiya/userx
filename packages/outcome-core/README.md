@@ -66,6 +66,8 @@ The result does **not** contain source records, field names, account identifiers
 
 ## Reproduce
 
+Use the [private developer preview](../../examples/developer-preview/README.md) to import the pinned source into an independent Playwright project and exercise its scope, freshness, and artifact-handling controls.
+
 Run in repository root with Node 24 and pinned npm dependencies:
 
 ```bash

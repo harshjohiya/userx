@@ -20,6 +20,8 @@ Use Node >=24 and npm; CI pins Node 24.12.0 on Ubuntu 24.04. Install with `npm c
 
 Vikunja commands require the service described in the [pilot](validation/real-app-vikunja-pilot.md). `node scripts/export-vikunja-study-kit.mjs` validates/exports the private participant kit; it does not recruit or run a study. Reports, traces and exported artifacts stay ignored. Inspect secrets before sharing. Research gates interpret intentionally failed/skipped native tests; a plain runner exit is not the business verdict.
 
+The [developer preview](../examples/developer-preview/README.md) installs and runs from its own package and lockfile. CI stages it outside the checkout, imports the pinned core source and installs Chromium in a fresh browser directory.
+
 ## Execution workflow
 
 Problem -> Roadmap -> Task -> Small Code Change -> Tests -> Pull Request -> Review -> Merge -> Feedback.
