@@ -20,8 +20,6 @@ jobs:
   verify-study-kit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/userx-study-browsers
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +33,7 @@ jobs:
         env:
           STUDY_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/userx-study-browsers" >> "$GITHUB_ENV"
           node scripts/export-vikunja-study-kit.mjs
           node scripts/export-vikunja-study-kit.mjs --verify
           jq -e '.sourceCommit == env.STUDY_HEAD and .participantSourcesMatchCommit' \
