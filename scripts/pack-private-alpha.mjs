@@ -50,11 +50,13 @@ try {
   deepStrictEqual(pack.files.map(file => file.path).sort(), allowed);
 
   const archive = join(temp, pack.filename);
-  const tar = (...args) => execFileSync('tar', [...args, archive], { encoding: 'utf8' }).trim().split(/\r?\n/);
-  deepStrictEqual(tar('-tzf').sort(), allowed.map(path => 'package/' + path));
-  ok(tar('-tvzf').every(entry => entry.startsWith('-')), 'The archive must contain regular files only');
+  // A drive-qualified path can look like a remote archive to GNU tar.
+  const tar = (flags, ...members) => execFileSync('tar', [flags, pack.filename, ...members], { cwd: temp });
+  const entries = flags => tar(flags).toString('utf8').trim().split(/\r?\n/);
+  deepStrictEqual(entries('-tzf').sort(), allowed.map(path => 'package/' + path));
+  ok(entries('-tvzf').every(entry => entry.startsWith('-')), 'The archive must contain regular files only');
   for (const path of allowed) {
-    const packed = execFileSync('tar', ['-xOzf', archive, 'package/' + path]);
+    const packed = tar('-xOzf', 'package/' + path);
     ok(packed.equals(readFileSync(join(staging, path))), 'Packed bytes differ for ' + path);
   }
   const artifact = readFileSync(archive);
