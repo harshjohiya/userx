@@ -82,48 +82,14 @@ The browser example in `tests/outcome-core/compare.spec.ts` compares native Play
 
 ## Install the private tarball
 
-Build with Node 24, npm, and `tar` from an authorized checkout. The build uses the pinned TypeScript toolchain and checks every archived file before writing `.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz`.
+Build with Node 24, npm, and `tar` from an authorized checkout. The build uses the pinned TypeScript toolchain and checks every archived file before writing `.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.1.tgz`.
 
 ```sh
 npm ci
 npm run pack:private-alpha
 ```
 
-Obtain the tarball and its SHA-512 integrity from the maintainer through an authorized channel. The local build prints the integrity alongside the archive path. Confirm the received file before installing it from your Playwright project.
-
-```sh
-node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.0.tgz
-npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.0.tgz
-```
-
-The artifact contains `package.json`, `dist/index.js` and `dist/index.d.ts`. The private ESM entry exports `classifyOutcome` and its public types. It has zero runtime dependencies. `@userx/outcome-core` is the import name of the local artifact. The manifest uses `UNLICENSED` while public licensing is undecided.
-
-```ts
-import { classifyOutcome, type OutcomeInput } from '@userx/outcome-core';
-
-// Collect actual refreshed UI and a separate authorized read using your app's Playwright test.
-const input: OutcomeInput = {
-  journey: 'EXECUTED',
-  expected: { count: 1, savedFields: { marker, title, owner, project }, uiFields: { marker, title } },
-  ui: { refreshed: true, records: refreshedRows },
-  saved: savedObservation,
-};
-const decision = classifyOutcome(input);
-await testInfo.attach('userx-decision', {
-  body: JSON.stringify(decision),
-  contentType: 'application/json',
-});
-expect(decision.verdict).toBe('PASS');
-```
-
-Read actual rendered rows after the refresh has settled. Use a new, separately authorized request or trusted read after the action and keep every returned row within the intended scope. Confirm that the read can establish scope, freshness and completeness before attesting to them. Keep malformed or unavailable observations unknown.
-
-| Result | What to do |
-| --- | --- |
-| PASS | Keep the regression for the declared count and fields. |
-| FAIL | Check `reason`, `source` and `checks`, then inspect the corresponding synthetic fixture locally. Fix the app or incorrect expectation and rerun with a fresh fixture. |
-| INCONCLUSIVE | Restore or repair required observation, authorization or contract before drawing a business conclusion. |
-| UNTESTED journey | Restore setup and execute the journey. The verdict for an unattempted journey is INCONCLUSIVE. |
+Obtain the tarball and its SHA-512 integrity through an authorized channel. The [standalone package README](README.package.md) contains the installation command, Playwright usage, and diagnosis steps. The private ESM archive contains the compiled entry, declarations, manifest, README, and [MIT license](LICENSE). The license applies to the outcome-core implementation and approved packaged materials.
 
 ## Compatibility and alpha versions
 
@@ -136,22 +102,22 @@ Treat the input types, verdicts, reasons and decision shape as experimental publ
 The staging script copies the pinned preview's fixture and tests to a fresh temporary project and rewrites the imports to the public package entry. It reuses the consumer's own lockfile. Run from the UserX checkout after building the archive.
 
 ```sh
-archive="$PWD/.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz"
+archive="$PWD/.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.1.tgz"
 consumer="$(node scripts/stage-private-alpha-consumer.mjs)"
 cd "$consumer"
-npm ci
-npm install --offline --ignore-scripts --no-save "$archive"
+npm ci --ignore-scripts
+npm install --engine-strict --offline --ignore-scripts --no-save "$archive"
 npx playwright install chromium
 npm run typecheck
 npm test
 ```
 
 ```powershell
-$archive = (Resolve-Path '.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz').Path
+$archive = (Resolve-Path '.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.1.tgz').Path
 $consumer = node scripts/stage-private-alpha-consumer.mjs
 Set-Location -LiteralPath $consumer
-npm.cmd ci
-npm.cmd install --offline --ignore-scripts --no-save $archive
+npm.cmd ci --ignore-scripts
+npm.cmd install --engine-strict --offline --ignore-scripts --no-save $archive
 npx.cmd playwright install chromium
 npm.cmd run typecheck
 npm.cmd test

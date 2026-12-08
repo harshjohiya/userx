@@ -1,7 +1,7 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = join(root, 'packages', 'outcome-core');
 const output = join(root, '.artifacts', 'private-alpha');
-const allowed = ['dist/index.d.ts', 'dist/index.js', 'package.json'];
+const packageFiles = ['LICENSE', 'README.md', 'dist/index.d.ts', 'dist/index.js'];
+const allowed = [...packageFiles, 'package.json'];
 const npm = process.env.npm_execpath;
 ok(npm, 'Run npm run pack:private-alpha');
 
@@ -20,10 +21,10 @@ deepStrictEqual(Object.keys(manifest).sort(), [
 strictEqual(manifest.name, '@userx/outcome-core');
 ok(/^0\.\d+\.\d+-alpha\.\d+$/.test(manifest.version), 'Expected a pre-1.0 alpha version');
 strictEqual(manifest.private, true, 'The alpha package must be private');
-strictEqual(manifest.license, 'UNLICENSED', 'A licensed release requires a reviewed distribution build');
+strictEqual(manifest.license, 'MIT');
 strictEqual(manifest.type, 'module');
 deepStrictEqual(manifest.engines, { node: '>=24' });
-deepStrictEqual([...manifest.files].sort(), allowed.filter(path => path.startsWith('dist/')));
+deepStrictEqual([...manifest.files].sort(), packageFiles);
 deepStrictEqual(manifest.exports, { '.': { types: './dist/index.d.ts', import: './dist/index.js' } });
 
 const compiler = join(root, 'node_modules', 'typescript');
@@ -35,6 +36,10 @@ const temp = mkdtempSync(join(tmpdir(), 'userx-private-pack-'));
 try {
   const staging = join(temp, 'package');
   mkdirSync(staging);
+  for (const [name, file] of [['LICENSE', 'LICENSE'], ['README.md', 'README.package.md']]) {
+    const text = readFileSync(join(source, file), 'utf8').replace(/\r\n/g, '\n');
+    writeFileSync(join(staging, name), text);
+  }
   writeFileSync(join(staging, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
   execFileSync(process.execPath, [
     join(compiler, 'bin', 'tsc'),
@@ -65,10 +70,16 @@ try {
 
   mkdirSync(output, { recursive: true });
   const destination = join(output, pack.filename);
-  copyFileSync(archive, destination);
+  try {
+    copyFileSync(archive, destination, constants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    ok(readFileSync(destination).equals(artifact), 'Archive bytes changed for this alpha version');
+  }
   console.log(JSON.stringify({
     archive: destination, name: pack.name, version: pack.version, bytes: pack.size,
-    unpackedBytes: pack.unpackedSize, integrity: pack.integrity, files: allowed,
+    unpackedBytes: pack.unpackedSize, sha256: createHash('sha256').update(artifact).digest('hex'),
+    integrity: pack.integrity, files: allowed,
   }, null, 2));
 } finally {
   rmSync(temp, { recursive: true, force: true });
