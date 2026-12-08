@@ -13,6 +13,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: 'http://127.0.0.1:3456',
     trace: 'off',
+    video: 'off',
     screenshot: 'off',
   },
 });

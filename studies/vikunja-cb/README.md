@@ -1,85 +1,78 @@
-# UserX C/B developer study — standalone participant kit
+# UserX C/B developer study
 
-**Status:** participant instructions only. This is NOT the UserX product. The kit contains no completed browser/observer solutions. **No participant observations or developer times exist just because this kit was generated.**
+This private participant kit compares strong native Playwright (C) with the same Playwright capabilities plus the frozen UserX outcome classifier (B). Both exercises start unfinished. Your coordinator provides a pseudonymous ID, an arm order and the consent and submission instructions before you start.
 
-**Research question:** When creating an outcome-verification test on the same real application, does a small explicit verdict classifier (**B**) offer an advantage over fully capable native Playwright (**C**), after counting setup, fixtures and authorized observer work?
+## Set up the local environment
 
-The first pilot is for **two consenting developers**, then optionally up to six. This workspace must be distributed only by a repository maintainer with permission to share its contents. Do not publish or invite recipients automatically. Ask a coordinator for an assigned pseudonymous ID and a counterbalanced order (P01 C→B, P02 B→C).
+Use Node.js 24+, npm, Docker with Compose in Linux-container mode, and a Chromium-capable computer with TCP port 3456 free. Use only the disposable Vikunja 2.8.0 instance bound to `127.0.0.1:3456` and synthetic account, project and task data. Check that the Compose project is named `userx-vikunja-study` and that an unrelated app or prior study container is not occupying the port.
 
-## Safety prerequisites
+Create an ephemeral service secret, then start the pinned app.
 
-- Node.js **24+**, Docker Desktop/Engine with Compose, a Chromium-capable computer and free local TCP port **3456**.
-- Only the **disposable, local** Vikunja **2.8.0** instance below is in scope. Never point the study at production, customer accounts, internet endpoints or someone else's Vikunja.
-- Use synthetic accounts/project/task data only. Never submit credentials, JWTs, cookies, full traces, customer data, or real names. Test and timing artifacts remain **local** under `test-results/`.
-- Obtain consent for the timings and notes *before* capturing them. Recording screens/audio requires separate permission. Stop if the environment cannot be isolated.
-
-## Local application setup
-
-Set an **ephemeral service secret** in your terminal, then start the pinned third-party application:
-
-**PowerShell:**
+**PowerShell**
 
 ```powershell
-$env:VIKUNJA_STUDY_SECRET = [guid]::NewGuid().ToString("N")
+$env:VIKUNJA_STUDY_SECRET = [guid]::NewGuid().ToString('N')
 docker compose -f docker-compose.study.yml up -d
 ```
 
-**Bash:**
+**Bash**
 
 ```bash
 export VIKUNJA_STUDY_SECRET="$(openssl rand -hex 32)"
 docker compose -f docker-compose.study.yml up -d
 ```
 
-Wait for `http://127.0.0.1:3456/api/v1/info` to respond successfully in your browser or HTTP client. If it never starts, mark **environment blocked**, record the actual reason, and do not claim an application test result.
+Wait for `http://127.0.0.1:3456/api/v1/info` to respond successfully. Record an environment blocker if it never starts. Vikunja saves to disposable filesystem mounts while the container is running. Keep it running for the session since a stop discards the fixtures. From the kit directory, install the pinned dependencies and Chromium.
 
-Next install the pinned development dependencies and Chromium:
-
-```bash
+```sh
 npm ci --no-audit --no-fund
 npx playwright install chromium
+npm run list:study
 ```
 
-The `package.json` and lockfile are copied from the reviewed research repository to preserve the tested dependency versions. The scripts in that package may reference unexported researcher tests; **use the two commands below** for this isolated workspace instead of the repository's prebuilt test scripts.
+On Linux, Chromium may require system libraries. Use `npx playwright install --with-deps chromium` on an authorized host. Discovery should show one C case and one B case. The starters throw `UNIMPLEMENTED` until you implement them.
 
-## Task contract — identical for C and B
+## Implement the same journey in each assigned arm
 
-In a **fresh synthetic account**:
-1. Log in through the real Vikunja UI; create one uniquely named project and one uniquely marked task.
-2. Refresh and verify exactly **one** matching visible task.
-3. Authenticate separately for an authorized `GET /api/v1/projects/:id/tasks` read. Verify exact task title/marker, count **1**, creator identity and correct project. A UI toast or create-response alone is NOT saved-state proof.
-4. Handle a required API observer that responds **401**: business verdict **INCONCLUSIVE**, never PASS.
-5. Diagnose a test-only extra duplicate (**2** saved rows) and missing task (**0** rows): valid contradictory saved-state evidence means **FAIL**. These faults must be created **only in the disposable synthetic account**, by a neutral fixture/controller agreed with the study coordinator. They are NOT genuine Vikunja defects.
-6. State the expected state, actual state, evidence source and limitation, and next safe reproduction step **without coaching**.
+1. Set up a fresh synthetic account and unique marker. Sign in through the Vikunja UI, create one project and create one task whose title includes the marker.
+2. Refresh the project and wait for its task list to load. Read actual visible text and count tasks bearing the marker. Expect exactly one and compare the actual title with the declared title.
+3. Authenticate a separate API observer for the same synthetic account. Read `GET /api/v1/projects/:id/tasks` and compare all scoped rows against the declared count of one, the exact title and marker, the creator (`created_by.id`) and the project (`project_id`). Use the authenticated account identity and actual created project ID as expectations. A response to the browser's create action cannot serve as the observer.
+4. Exercise the four controls below. Diagnose each result from the actual evidence, then remove the controlled condition or correct the test/observer defect and rerun with a fresh account, project and marker. Preserve the business expectation and record what you changed.
 
-**Arm C:** edit `tests/participant-c.spec.ts` using native Playwright UI locators, API requests, fixtures, assertions, and reports.  
-**Arm B:** edit `tests/participant-b.spec.ts` with the same Playwright capabilities plus the supplied `helper/classify-outcome.ts` function. It takes declared `expected`, refreshed `ui`, and required authorized `read`, returning `{verdict, reason, journey}`. This function **does not perform the browser flow or API read for you**.
+Edit `tests/participant-c.spec.ts` for C, using Playwright locators, request contexts, fixtures, assertions and reporting. Edit `tests/participant-b.spec.ts` for B, using the same capabilities and `classifyOutcome` from `helper/userx.ts`. Only use the tools supplied for the assigned arm. Work independently from the starter. Disclose reference code reuse, previous exposure and assistance.
 
-Start with the unfinished test files supplied. Both intentionally throw `UNIMPLEMENTED`; running them unchanged is **not a successful session**. Do **not** inspect/copy the completed UserX research implementation (including the Vikunja adapter) as if independently written. If you receive or reuse any such code, disclose it as assistance. Both arms get equal reference material and the same UI/API task contract. Use fresh synthetic account/project/task markers when changing arms.
+The B classifier takes a journey state, declared `expected` count and saved/visible scalar fields, `ui` records from the refreshed UI, and `saved` records plus status and authorization attestations from the read. The `OutcomeInput` type in the supplied source describes the contract. The function returns a verdict, reason, journey state and redacted check statuses. You implement browser steps, fixture setup, data scope, authorization and observation in both arms.
 
-Run your selected test:
-
-```bash
-npx playwright test --config=playwright.study.config.ts --grep "C:"
-npx playwright test --config=playwright.study.config.ts --grep "B:"
+```sh
+npm run test:c
+npm run test:b
 ```
 
-The researcher should prescribe which arm to do **first**; do not run both until told. A B test that passes because it correctly asserts a research `FAIL` is **not** proof the application succeeded. Distinguish raw runner status from business PASS/FAIL/INCONCLUSIVE/UNTESTED.
+Run the test for the assigned arm. Use fresh fixtures in each arm and case, including recovery runs. You may reuse your own shared setup across arms. Record shared effort once and report reuse by arm.
 
-## Timings and submission
+## Apply the same neutral controls in both arms
 
-Use `observation-sheet.md` in this package. Start/stop **actual hands-on minutes** for installation, environment, fixtures, observer integration, C authoring, B authoring, diagnosis, repair/re-run, and assistance. Count computer execution/wait separately; pause on breaks. If a task cannot be done, record the blocker and leave missing times **blank**, never zero. Record arm order/skill level and whether a prewritten observer was available; avoid double-counting shared setup.
+Apply these conditions to your own synthetic project after the original task is saved and before the final refresh/read. For interactive controls, you can pause the test after creation with `page.pause()` and run the assigned arm with `-- --headed --timeout=0`. Resume after the UI change, then collect the final evidence. For your control precheck, confirm one saved task through the authorized read. Record the post-condition independently from the runner verdict or classifier.
 
-After completing your assigned tasks, send the coordinator **only** your consented, de-identified observation sheet and redacted test diff/evidence summary through the channel they authorize. Do not upload raw Playwright traces, secrets or private app files to issues/PRs. A separate reviewer scores diagnosis 0–4 (expectation, actual mismatch, evidence source/limit, next step). The coordinator records results in the existing study ledger **only after actual sessions**.
+| Control | Action and confirmation | Expected business verdict |
+| --- | --- | --- |
+| Correct | Leave the original task as created. Verify one exact visible match and one correct, authorized saved row. | PASS |
+| Duplicate | Add another task with the same exact title in that project through the UI. Confirm two distinct saved task IDs on the authorized read. | FAIL |
+| Missing | Open the original task and use **Delete** in the detail view. Confirm the scoped authorized list returns zero rows for the marker. | FAIL |
+| Unauthorized observer | Send only the final observer read with a deliberately invalid bearer value. Confirm HTTP 401 from the scoped endpoint. Keep the browser login and task unchanged. | INCONCLUSIVE |
+
+These controls deliberately change the fixture or observer in the study. A failed setup, unattempted journey or unconfirmed control cannot support a business PASS. Record a never-attempted journey as UNTESTED. Record business verdict and Playwright status separately, since a test can pass by detecting a controlled failure correctly. The API read supports the scoped, API-visible result at that time.
+
+## Timing and submission
+
+Use [observation-sheet.md](observation-sheet.md). Time actual hands-on installation, environment setup, fixtures, observer work, authoring, diagnosis, correction/rerun and assistance. Record machine waiting separately and report interruptions, blocked work and incomplete attempts. Leave unknown durations blank. For diagnosis, state the expectation, observed mismatch, evidence source and limit, and next step before receiving coaching.
+
+Send only your consented, de-identified sheet and reviewed, redacted test diff or evidence summary through the coordinator's approved private channel. Keep credentials, tokens, auth headers, raw output and Playwright artifacts local. Screenshots, traces and video are disabled in the supplied configuration. Playwright can still create `error-context.md` with visible page text on failure.
 
 ## Cleanup
 
-```bash
+```sh
 docker compose -f docker-compose.study.yml down --volumes --remove-orphans
 ```
 
-This removes the kit's disposable Vikunja app and its named study volumes. Check the compose project name before using `down --volumes`; **do not** run it against unrelated Docker projects. Delete locally generated `test-results/` when permitted retention ends.
-
-### Expected result before participants
-
-The kit can be exported and checked for structure, and Vikunja can boot. **Nothing here establishes human-time savings, adoption, or MVP approval.** Maintainer tracker: https://github.com/harshjohiya/userx/issues/17.
+Confirm the Compose project name before removing its containers and temporary state. Clear `VIKUNJA_STUDY_SECRET` from your terminal environment and remove local synthetic test artifacts under the agreed retention rule.

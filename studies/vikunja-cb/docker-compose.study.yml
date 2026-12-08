@@ -12,10 +12,7 @@ services:
       VIKUNJA_AUTH_LOCAL_ENABLED: "true"
       VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
       VIKUNJA_RATELIMIT_NOAUTHLIMIT: "1000"
-    volumes:
-      - vikunja_db:/db
-      - vikunja_files:/app/vikunja/files
-
-volumes:
-  vikunja_db:
-  vikunja_files:
+    # The image runs as UID 1000. Keep disposable state writable by that user.
+    tmpfs:
+      - /db:uid=1000,gid=1000,mode=0700
+      - /app/vikunja/files:uid=1000,gid=1000,mode=0700
