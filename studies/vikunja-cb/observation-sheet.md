@@ -6,7 +6,7 @@ Participant pseudonym: `P__`
 Experience (new/intermediate/experienced with Playwright):  
 Arm order (assigned before work): `C→B` or `B→C`  
 Date, permitted local Vikunja 2.8.0, Node and Playwright versions:  
-Study package `manifest.json` source commit/hash:  
+Study package `manifest.json` studyVersion, sourceCommit and classifier SHA-256:
 Prior examples or existing reusable observer (and whether provided equally):  
 
 ## Actually measured minutes
@@ -22,7 +22,7 @@ Leave unknown times **blank**. Mark shared setup once. Separate machine wait fro
 | Arm-specific journey/check authoring | | | | |
 | Browser execution wait (machine only) | | | | |
 | Independent fault diagnosis (active human) | | | | |
-| Test repair and fresh-fixture rerun | | | | |
+| Test/observer correction and fresh-fixture rerun | | | | |
 | Researcher assistance | | | | |
 
 ## Observed outcomes — repeat per arm and case
@@ -35,6 +35,7 @@ Fault activated/confirmed before diagnosis? [ ] Yes [ ] No [ ] not applicable
 Raw Playwright runner status (passed/failed/skipped/setup error):  
 **Business verdict** (PASS/FAIL/INCONCLUSIVE/UNTESTED) and evidence:  
 Observed false PASS? [ ] Yes [ ] No [ ] Cannot establish  
+Correction applied and evidence from fresh-fixture rerun:
 Test re-run after valid correction using new fixture? [ ] Yes [ ] No [ ] UNTESTED  
 Safe redacted test diff or report reference:
 

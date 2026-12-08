@@ -6,8 +6,12 @@ on:
       - '.github/workflows/vikunja-study-kit.yml'
       - 'studies/vikunja-cb/**'
       - 'scripts/export-vikunja-study-kit.mjs'
-      - 'docs/validation/vikunja-recruitment-coordinator.md'
-      - 'experiments/outcome-helper/classify-outcome.ts'
+      - 'tests/vikunja-study/**'
+      - 'playwright.vikunja-study-rehearsal.config.ts'
+      - 'docs/validation/vikunja-*.md'
+      - 'packages/outcome-core/src/index.ts'
+      - 'experiments/real-app-vikunja/**'
+      - 'package-lock.json'
 
 permissions:
   contents: read
@@ -15,30 +19,69 @@ permissions:
 jobs:
   verify-study-kit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/userx-study-browsers
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24.12.0'
-      - name: Validate exact file allowlist and export unimplemented study package
-        run: node scripts/export-vikunja-study-kit.mjs
-      - name: Install locked participant study dependencies
-        working-directory: .artifacts/userx-vikunja-cb-participant-kit
-        run: npm ci --no-audit --no-fund
-      - name: Ensure only two unfinished arm tests are discoverable (do not execute them)
-        working-directory: .artifacts/userx-vikunja-cb-participant-kit
+      - name: Verify pinned source and file allowlist
+        env:
+          STUDY_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          npx playwright test --config=playwright.study.config.ts --list | tee study-tests-list.txt
-          grep -q "C: participant-implemented business outcome check" study-tests-list.txt
-          grep -q "B: participant-implemented business outcome check" study-tests-list.txt
-      - name: Remove transient runner list from exported package
-        working-directory: .artifacts/userx-vikunja-cb-participant-kit
-        run: rm -f study-tests-list.txt
-      - name: Upload reviewed private study kit snapshot for maintainer
-        uses: actions/upload-artifact@v4
-        with:
-          name: userx-vikunja-cb-participant-kit
-          path: .artifacts/userx-vikunja-cb-participant-kit/
-          if-no-files-found: error
-          retention-days: 7
+          node scripts/export-vikunja-study-kit.mjs
+          node scripts/export-vikunja-study-kit.mjs --verify
+          jq -e '.sourceCommit == env.STUDY_HEAD and .participantSourcesMatchCommit' \
+            .artifacts/userx-vikunja-cb-participant-kit/manifest.json
+          cp -R .artifacts/userx-vikunja-cb-participant-kit "$RUNNER_TEMP/userx-participant"
+      - name: Install independently and list exactly the unfinished C and B starters
+        working-directory: ${{ runner.temp }}/userx-participant
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run --silent list:study -- --reporter=json > "$RUNNER_TEMP/userx-study-discovery.json"
+          jq -e '[.. | objects | select(has("tests") and has("title")) | [.file, .title, (.tests | length)]] | sort == [
+            ["participant-b.spec.ts", "B: participant-implemented business outcome check", 1],
+            ["participant-c.spec.ts", "C: participant-implemented business outcome check", 1]
+          ]' "$RUNNER_TEMP/userx-study-discovery.json"
+      - name: Install private rehearsal dependencies and audit historical comparison
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck:vikunja
+          npm run audit:vikunja:integration > "$RUNNER_TEMP/userx-study-audit.json"
+      - name: Rehearse participant Compose startup and controls
+        working-directory: ${{ runner.temp }}/userx-participant
+        run: |
+          export VIKUNJA_STUDY_SECRET="$(openssl rand -hex 32)"
+          compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+          cleanup() {
+            compose down --volumes --remove-orphans >/dev/null &&
+            test -z "$(docker ps -aq --filter label=com.docker.compose.project=userx-vikunja-study)" &&
+            test -z "$(docker volume ls -q --filter label=com.docker.compose.project=userx-vikunja-study)"
+          }
+          trap 'status=$?; cleanup || exit 1; exit "$status"' EXIT
+          compose up -d
+          if ! curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 3 \
+            http://127.0.0.1:3456/api/v1/info >/dev/null 2>&1; then
+            echo '::error::The disposable Vikunja API did not become ready.'
+            exit 1
+          fi
+          cd "$GITHUB_WORKSPACE"
+          # Keep the raw runner output local, including possible failure snapshots.
+          if ! npx playwright test --config=playwright.vikunja-study-rehearsal.config.ts \
+            > "$RUNNER_TEMP/userx-study-rehearsal.log" 2>&1; then
+            echo '::error::Vikunja control or fresh-fixture rehearsal failed. Reproduce locally with the participant Compose file.'
+            exit 1
+          fi
+          grep -E '^[[:space:]]+4 passed \(' "$RUNNER_TEMP/userx-study-rehearsal.log"
+        env:
+          COMPOSE_FILE: ${{ runner.temp }}/userx-participant/docker-compose.study.yml
+      - name: Confirm export integrity after rehearsal
+        if: always()
+        run: node scripts/export-vikunja-study-kit.mjs --verify

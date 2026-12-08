@@ -25,15 +25,15 @@ Do **not** screen for "likes UserX" or reported failures; retain strong native-P
 
 ## Coordinator procedure
 
-1. Obtain explicit authorization for sharing a sanitized subset of the **private** repo. Do not distribute a GitHub branch or repository access by default.
-2. Review `studies/vikunja-cb` and its export manifest for accidental solutions, personal information, origin/port deviations or unneeded files.
-3. Export the study kit using `node scripts/export-vikunja-study-kit.mjs`; review the output before sending by an approved channel. CI artifact access is permission-limited; do not post public download links.
-4. Privately record consent, participant pseudonym and assigned order (P01 C→B; P02 B→C), without entering names/emails in repo.
-5. Give both arms the same neutral contract, app documentation and readiness expectations; do not give either the repo's completed C/B solutions.
-6. Have participants complete the kit asynchronously. Keep actual stage timings; record interruptions, prior knowledge/LLM use, and assistance. Never infer time from git commits or test CI durations.
-7. Have someone who did not coach the participant review the de-identified diagnosis with the 0–4 rubric. Distinguish business verdict from raw test runner status.
-8. Preserve only approved de-identified aggregated findings in the repo. Keep sensitive artifacts outside GitHub and delete under the agreed retention rule.
-9. Link actual observations to [Issue #17](https://github.com/harshjohiya/userx/issues/17); re-evaluate [Issue #12](https://github.com/harshjohiya/userx/issues/12) only after review. If no volunteers participate, state **no study results**.
+1. In [Issue #17](https://github.com/harshjohiya/userx/issues/17), approve the classifier, permitted recipients, private delivery and submission channels, consent text and retention period. Keep recipient identities in the coordinator's private consent record. Keep the repository private. Obtain explicit authorization before outreach, distributing source or granting GitHub access.
+2. Export from the reviewed clean commit with `node scripts/export-vikunja-study-kit.mjs`, then rerun with `--verify`. Verify the manifest's source commit, classifier SHA-256 and per-file hashes. Deliver only the manifest, pinned source, unfinished starters, README, empty observation sheet, Compose and Playwright configs, package and lockfile, and gitignore. Inspect content before sharing. Keep the full repo, research-only adapters, raw results and private records out of delivery.
+3. Verify Node 24+, npm, Docker Compose, Chromium capability and free local port 3456. Offer the same neutral app references, prerequisites, fixtures and observer contract in both arms.
+4. Ask for voluntary consent to de-identified effort timings, feedback and redacted test evidence before collecting anything. Explain who can see the submission, how to withdraw and when deletion occurs. Record consent and the assignment privately (P01 C then B, P02 B then C). Obtain separate consent for any recording.
+5. Run the two asynchronous sessions with separate fresh fixtures. Record hands-on time, machine wait, prior knowledge, assistance and unfinished work. Record actual correction and rerun evidence. Ask for a diagnosis before coaching.
+6. Receive the consented, redacted observation sheet and reviewed diff or evidence summary through the maintainer-approved direct private transfer to the coordinator and assigned reviewer. Exclude credentials, JWTs, auth headers, personal or customer data, raw logs, container dumps and all Playwright artifacts. `error-context.md` can contain page text even with trace, screenshots and video disabled.
+7. Have a reviewer who did not coach the participant score the 0–4 rubric and verify activation, business verdict and raw runner status. Enter only genuine consented measurements in the ledger and use blank values for missing timings.
+8. Proposed retention is up to 30 days after review for private submissions and the contact/consent mapping, with earlier deletion on withdrawal as specified during consent. Confirm the window before collecting data. Remove local synthetic volumes and raw artifacts after the session. Retain only approved de-identified findings in GitHub.
+9. Post accepted evidence to [Issue #17](https://github.com/harshjohiya/userx/issues/17) and revisit the product decision in [Issue #12](https://github.com/harshjohiya/userx/issues/12) after review. Record blocked or incomplete recruitment and negative findings.
 
 ## What is not validated by a prepared package
 

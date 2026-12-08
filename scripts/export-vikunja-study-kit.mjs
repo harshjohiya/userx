@@ -1,13 +1,20 @@
-// Export a restricted-access participant kit WITHOUT completed research
-// solutions, credentials, traces, reports or real participant data.
-// Zero human sessions are performed by this script.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
-import { join, relative, resolve, dirname, sep } from 'node:path';
+// Export the provisional generic-core study kit from an authorized full checkout.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 const root = resolve('studies/vikunja-cb');
-const output = resolve('.artifacts/userx-vikunja-cb-participant-kit');
-const files = [
+const artifacts = resolve('.artifacts');
+const output = join(artifacts, 'userx-vikunja-cb-participant-kit');
+const classifier = {
+  revision: '80541f42557bd1fd74b7ea47a7a08303614289e9',
+  source: 'packages/outcome-core/src/index.ts',
+  gitBlob: 'ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc',
+  sha256: '36207c60b5ad762666affb4489e187cf902817acb4c4e678d8a59109e1ee35f3',
+  path: 'helper/userx.ts',
+};
+const participantFiles = [
   '.gitignore',
   'README.md',
   'observation-sheet.md',
@@ -15,73 +22,112 @@ const files = [
   'docker-compose.study.yml',
   'package.json',
   'package-lock.json',
-  'helper/classify-outcome.ts',
   'tests/participant-c.spec.ts',
   'tests/participant-b.spec.ts',
 ];
 const digest = value => createHash('sha256').update(value).digest('hex');
-const expected = new Set(files);
-function walk(path) {
-  return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
-    const full = join(path, entry.name);
-    if (entry.isSymbolicLink()) throw new Error('Unexpected symlink in participant kit');
-    if (entry.isDirectory()) return walk(full);
-    if (!entry.isFile()) throw new Error('Unexpected non-file in participant kit');
-    return [relative(root, full).split(sep).join('/')];
-  });
-}
-const actual = walk(root);
-if (actual.length !== files.length || actual.some(file => !expected.has(file))) {
-  throw new Error('Study kit files do not match strict allowlist: '+JSON.stringify(actual));
-}
-const read = file => readFileSync(join(root, file), 'utf8');
-const pkg = JSON.parse(read('package.json'));
-const lock = JSON.parse(read('package-lock.json'));
-if (!pkg.private || pkg.engines?.node !== '>=24' ||
-    pkg.devDependencies?.['@playwright/test'] !== lock.packages[''].devDependencies['@playwright/test'] ||
-    pkg.devDependencies?.typescript !== lock.packages[''].devDependencies.typescript ||
-    pkg.name !== lock.packages[''].name) throw new Error('Package and lockfile mismatch');
-if (read('helper/classify-outcome.ts') !==
-    readFileSync('experiments/outcome-helper/classify-outcome.ts', 'utf8')) {
-  throw new Error('Classifier has drifted away from reviewed research implementation');
-}
-for (const file of ['tests/participant-c.spec.ts','tests/participant-b.spec.ts']) {
-  const source = read(file);
-  if (!source.includes('UNIMPLEMENTED:') || source.includes('createThroughBrowser') ||
-      source.includes('observeVikunja') || source.includes('seedControlledFault')) {
-    throw new Error('Participant starter unexpectedly includes completed solution: '+file);
+const git = (...args) => execFileSync('git', args);
+const canonicalText = buffer => buffer.toString('utf8').replaceAll('\r\n', '\n');
+
+function checkFileTree(directory, paths) {
+  if (!lstatSync(directory).isDirectory()) throw new Error(`Expected a real directory: ${directory}`);
+  const expected = new Set(paths);
+  const directories = new Set(paths.map(path => dirname(path).replaceAll('\\', '/')));
+  function walk(current, prefix = '') {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = prefix + entry.name;
+      if (entry.isDirectory() && directories.has(path)) {
+        walk(join(current, entry.name), path + '/');
+      } else if (!entry.isFile() || !expected.delete(path)) {
+        throw new Error(`Unexpected file, directory or symlink: ${path}`);
+      }
+    }
   }
+  walk(directory);
+  if (expected.size) throw new Error(`Missing approved files: ${[...expected].join(', ')}`);
 }
+
+function readRegularFile(path) {
+  const absolute = resolve(path);
+  for (let parent = dirname(absolute); parent !== dirname(parent); parent = dirname(parent)) {
+    if (!lstatSync(parent).isDirectory()) throw new Error(`Expected a real directory: ${parent}`);
+  }
+  if (!lstatSync(absolute).isFile()) throw new Error(`Expected a regular file: ${path}`);
+  return readFileSync(absolute);
+}
+
+const [option, ...extra] = process.argv.slice(2);
+if ((option && option !== '--verify') || extra.length) throw new Error('Usage: export-vikunja-study-kit.mjs [--verify]');
+checkFileTree(root, participantFiles);
+const contents = new Map(participantFiles.map(path => [path, Buffer.from(canonicalText(readRegularFile(join(root, path))))]));
+const read = path => canonicalText(contents.get(path));
+const pkg = JSON.parse(read('package.json'));
+const lock = JSON.parse(read('package-lock.json')).packages[''];
+if (!pkg.private || pkg.engines?.node !== '>=24' || pkg.name !== lock.name ||
+    Object.keys(pkg.devDependencies).length !== Object.keys(lock.devDependencies).length ||
+    Object.entries(pkg.devDependencies).some(([name, version]) => lock.devDependencies[name] !== version)) {
+  throw new Error('Participant package and lockfile mismatch');
+}
+
+const pinnedSource = `${classifier.revision}:${classifier.source}`;
+const source = git('show', pinnedSource);
+if (git('ls-tree', classifier.revision, '--', classifier.source).toString().trim() !==
+    `100644 blob ${classifier.gitBlob}\t${classifier.source}` || digest(source) !== classifier.sha256 ||
+    canonicalText(readRegularFile(classifier.source)) !== source.toString('utf8')) {
+  throw new Error('Classifier has drifted from the pinned Git source');
+}
+contents.set(classifier.path, source);
+
+// Exact executable starter bodies prevent an allowlisted spec from carrying a solution.
+for (const arm of ['b', 'c']) {
+  const helper = arm === 'b';
+  const importCore = helper ? "import { classifyOutcome } from '../helper/userx.ts';\n" : '';
+  const call = helper ? '  void classifyOutcome;\n' : '';
+  const exercise = helper ? 'evidence-based helper' : 'native Playwright';
+  const starter = `import { test } from '@playwright/test';\n${importCore}\n` +
+    `test('${arm.toUpperCase()}: participant-implemented business outcome check', async () => {\n${call}` +
+    `  throw new Error('UNIMPLEMENTED: write the ${exercise} outcome check during the timed study');\n});\n`;
+  if (read(`tests/participant-${arm}.spec.ts`) !== starter) throw new Error(`Unexpected participant starter: ${arm}`);
+}
+
 const compose = read('docker-compose.study.yml');
-if (!compose.includes('127.0.0.1:3456:3456') ||
-    !compose.includes('vikunja/vikunja:2.8.0') ||
-    !compose.includes('VIKUNJA_STUDY_SECRET:?') ||
-    !compose.includes('/db') ||
-    !compose.includes('/app/vikunja/files')) throw new Error('Unsafe or incomplete study compose config');
-const README=read('README.md');
-if (!README.includes('NOT the UserX product') || !README.includes('UNIMPLEMENTED')) {
-  throw new Error('Participant task disclosure missing');
+for (const invariant of ['127.0.0.1:3456:3456', 'vikunja/vikunja:2.8.0', 'VIKUNJA_STUDY_SECRET:?',
+  'vikunja_db:/db', 'vikunja_files:/app/vikunja/files']) {
+  if (!compose.includes(invariant)) throw new Error('Missing study Compose prerequisite: ' + invariant);
 }
-// Ensure a clean snapshot: stale files or reports must never hitch a ride.
-rmSync(output, { recursive: true, force: true });
-mkdirSync(output, { recursive: true });
+
 const manifest = {
-  purpose: 'disposable local unimplemented participant authoring study',
-  sourceCommit: process.env.GITHUB_SHA || 'local-uncommitted-revision',
+  studyVersion: 'generic-core-cb-v1',
+  sourceCommit: git('rev-parse', 'HEAD').toString().trim(),
   createdFrom: 'studies/vikunja-cb',
+  participantSourcesMatchCommit: participantFiles.every(path => {
+    const trackedSource = git('show', 'HEAD:studies/vikunja-cb/' + path);
+    return canonicalText(trackedSource) === read(path);
+  }),
+  classifier,
+  historicalKitCommit: '80541f42557bd1fd74b7ea47a7a08303614289e9',
   participantCount: 0,
   developerMinutesMeasured: null,
   humanResults: 'NOT CONDUCTED',
-  sharing: 'maintainer-authorized, restricted only; no GitHub account access granted',
-  approvedFiles: files.map(file => ({ path: file, sha256: digest(readFileSync(join(root,file))) })),
+  sharing: 'Maintainer-authorized restricted distribution only',
+  approvedFiles: [...contents].map(([path, value]) => ({ path, sha256: digest(value) })),
 };
-for(const file of files){
-  const target=join(output,file);
-  mkdirSync(dirname(target),{recursive:true});
-  copyFileSync(join(root,file),target);
+contents.set('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
+
+mkdirSync(artifacts, { recursive: true });
+if (!lstatSync(artifacts).isDirectory()) throw new Error('Expected a real artifacts directory');
+if (option !== '--verify') {
+  const previous = lstatSync(output, { throwIfNoEntry: false });
+  if (previous && !previous.isDirectory()) throw new Error('Expected a real output directory');
+  rmSync(output, { recursive: true, force: true });
+  for (const [path, value] of contents) {
+    const target = join(output, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, value);
+  }
 }
-writeFileSync(join(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
-if (walk(output).length !== files.length+1) throw new Error('Export content unexpected');
-console.log('Participant kit exported: '+output);
-console.log('Allowed files: '+files.length+' plus manifest; no completed research adapter/specs, secrets or participant outcomes.');
-console.log('This export validates structure ONLY; no actual developer participation occurred.');
+checkFileTree(output, [...contents.keys()]);
+for (const [path, value] of contents) {
+  if (!readRegularFile(join(output, path)).equals(value)) throw new Error(`Export content mismatch: ${path}`);
+}
+console.log(`Verified ${contents.size - 1} approved files plus manifest at ${output}`);

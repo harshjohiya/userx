@@ -7,7 +7,8 @@
 - M0 complete. [PR #26](https://github.com/harshjohiya/userx/pull/26) merged at `80541f4` with verified head `ac83e40` and UX-006 commit `a54c126`. Its four [GitHub checks](https://github.com/harshjohiya/userx/pull/26/checks) passed, including both Docker-based Vikunja gates.
 - Active milestone: M1. UX-007 through UX-012 are in progress in [PR #27](https://github.com/harshjohiya/userx/pull/27) on `feat/m1-developer-integration`. See the [independent consumer](../examples/developer-preview/README.md) for setup and verification. Final acceptance requires CI, maintainer review and merge.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 16 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 15 redacted decision attachments.
-- M2 preparation: UX-013 proposes a frozen generic core. Study export changes, private distribution and sessions depend on maintainer decisions and consenting developers.
+- Provisional M2 work is based on M1 head `f315507ffadeaffd8801d6c1ba1b03ecd9554491` while PR #27 is open. Both M1 checks passed on that head. M1 acceptance and M2 activation await the M1 merge. [M1 CI](https://github.com/harshjohiya/userx/actions/runs/47668301004)
+- UX-013 through UX-016 prepare the proposed generic-core kit, authorization terms and provisional technical rehearsal. UX-017 through UX-019 need genuine participants and review.
 
 ## Tracking rules
 
@@ -317,16 +318,16 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 ### UX-014 - Align allowlisted study export to chosen arm
 
 - **Task ID:** UX-014
-- **Status:** Blocked
+- **Status:** In Progress
 - **Priority:** P1
 - **Milestone:** M2
 - **Type:** Engineering
 - **Goal:** Align allowlisted study export to chosen arm so the next milestone has trustworthy evidence.
 - **Description:** Update only if chosen arm needs it; retain unfinished participant specs and exclude researcher solutions, credentials and traces.
 - **Relevant files:** scripts/export-vikunja-study-kit.mjs; studies/vikunja-cb/
-- **Dependencies:** UX-012; UX-013. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-012; UX-013. **Readiness:** Provisional kit implemented. Acceptance awaits M1 merge, maintainer selection and review.
 - **Acceptance criteria:** Export manifest pins selected code; exactly intended unfinished specs discovered; no completed adapter leaks into blank-start task.
-- **Verification:** node scripts/export-vikunja-study-kit.mjs; participant Playwright --list command from existing workflow.
+- **Verification:** Export and byte-integrity checks passed locally, including rejection of source drift, an altered classifier, extra files and a directory link. An independent locked install discovered exactly the unfinished C and B tests. The study workflow repeats clean installation and discovery on Ubuntu.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #17](https://github.com/harshjohiya/userx/issues/17) (umbrella; link focused issue/PR when selected).
@@ -346,7 +347,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Approve private participant access and consent so the next milestone has trustworthy evidence.
 - **Description:** Record approved sanitized delivery route, consent, pseudonyms and retention without sending invitations automatically.
 - **Relevant files:** docs/validation/vikunja-recruitment-coordinator.md
-- **Dependencies:** UX-013; maintainer distribution authorization. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-013; maintainer distribution authorization. **Readiness:** Coordinator procedure drafted. Recipient scope, channels, consent and retention require explicit approval.
 - **Acceptance criteria:** Maintainer approves recipients/access route and privacy handling before distribution; repository remains private.
 - **Verification:** Written maintainer approval in Issue #17.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -368,7 +369,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Dry-run neutral study instructions so the next milestone has trustworthy evidence.
 - **Description:** Coordinator verifies boot, cleanup, fault controller and timing sheet; record this as rehearsal, not participant evidence.
 - **Relevant files:** studies/vikunja-cb/README.md; studies/vikunja-cb/observation-sheet.md
-- **Dependencies:** UX-014; UX-015; Docker-capable environment. **Readiness:** Waiting for listed engineering/external prerequisites.
+- **Dependencies:** UX-014; UX-015; Docker-capable environment. **Readiness:** Provisional technical rehearsal uses the private Docker-backed study workflow. Formal acceptance awaits distribution approval and review.
 - **Acceptance criteria:** Setup/cleanup reproducible; C/B receive equivalent materials; rubric covers unknowns, diagnosis and real correction.
 - **Verification:** Existing Docker Compose setup and export checks; rehearsal notes.
 - **Deliverable:** One focused reviewed decision/session record with acceptance evidence; no unrelated implementation.
@@ -456,7 +457,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Milestone:** M3
 - **Type:** Research
 - **Goal:** Record explicit product decision so the next milestone has trustworthy evidence.
-- **Description:** Apply M3 gates in Issue #12; choose helper, recipe, refine, stop or separately justified broader investigation.
+- **Description:** Keep NEEDS CLARIFICATION until Issue #12 records a maintainer-reviewed decision using genuine M2 evidence. Consider a minimal helper, repair of a demonstrated usability problem, a native Playwright recipe, refinement or stopping.
 - **Relevant files:** docs/roadmap.md; docs/task.md
 - **Dependencies:** UX-019; human decision. **Readiness:** Waiting for real developer evidence and listed prerequisites.
 - **Acceptance criteria:** Maintainer records rationale, limits and bounded next scope; no automatic GO from CI or two participants.

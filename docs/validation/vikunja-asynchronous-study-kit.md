@@ -3,7 +3,13 @@
 **Status:** prepared, **not conducted**. No participants, human time measurements, or product GO have been established.  
 **Tracking:** [Issue #17](https://github.com/harshjohiya/userx/issues/17) and [readiness issue #12](https://github.com/harshjohiya/userx/issues/12).  
 **Scope:** first-project/task outcome verification on an authorized, *disposable local* Vikunja v2.8.0 instance.  
-**Arms:** C = strong native Playwright assertions; B = the existing `classifyOutcome()` evidence classifier. **B is research source, not an installable product.**
+**Arms:** C uses full native Playwright. B uses the same Playwright capabilities and the proposed frozen generic `classifyOutcome()` core. Maintainer selection in [Issue #17](https://github.com/harshjohiya/userx/issues/17) is pending.
+
+## Study version
+
+The proposed `generic-core-cb-v1` kit uses the same source as the M1 consumer. It pins commit `80541f42557bd1fd74b7ea47a7a08303614289e9`, Git blob `ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc` and the exact file SHA-256 in its manifest. The exporter reads Git's pinned bytes and verifies the source and export. Use a full authorized checkout, and run `node scripts/export-vikunja-study-kit.mjs` followed by the same command with `--verify`. The output is `.artifacts/userx-vikunja-cb-participant-kit/`.
+
+The historical task-shaped classifier and real-app results remain tied to their original implementations. For the old participant kit, check out `80541f42557bd1fd74b7ea47a7a08303614289e9` in a separate worktree and run that revision's exporter. Record the commit when reproducing the old kit. Keep historical technical results and generic-core study results separate.
 
 ## 0. What we are and aren't testing
 
@@ -22,7 +28,7 @@ The maintainer recruits **two willing developers initially**. Only consider expa
 
 Because the repository is **private**, the maintainer must explicitly authorize how each participant receives permitted, sanitized source code. **Do not make the repository public, send invitations, or expose private code/secrets automatically.** A reviewer may prepare a versioned permitted study copy. Record the exact commit or package hash used. No vendor or customer credentials, external production URLs, real user accounts, or customer data. Obtain consent separately for timings, de-identified notes, and any recording; recordings are optional.
 
-Use the disposable Docker configuration from [`real-app-vikunja.yml`](../../.github/workflows/real-app-vikunja.yml) and the [real-app setup instructions](real-app-vikunja-pilot.md): port **127.0.0.1:3456**, generated service secret, a **writable** throwaway `/db` and `/app/vikunja/files` mount for container UID 1000, synthetic registration only, and cleanup at the end. Participants must not use another Vikunja installation or a remote hostname. Requiring Docker/Chromium is a real prerequisite; report blockers rather than omitting them.
+Use the [participant Compose file](../../studies/vikunja-cb/docker-compose.study.yml) and the [participant instructions](../../studies/vikunja-cb/README.md) for both arms. The pinned container uses loopback binding, an ephemeral service secret, disposable named volumes and synthetic registration.
 
 ## 2. Before a participant starts: pre-register and freeze the task
 
@@ -34,13 +40,13 @@ The researcher provides the same neutral task sheet, target app version and fixt
 
 For both arms provide equivalent Playwright project setup, a clean empty local participant test file, API documentation, and an authorization-safe setup reference. **Do not hand out the completed `native.spec.ts` and `helper.spec.ts` as solutions to an authoring task.** If participants inspect or copy existing finished code, record that as assistance/reuse; do not count the resulting minutes as an unaided authoring comparison. A read-only reference demonstration can be done separately after the authoring task.
 
-For arm **C**, allow native Playwright APIRequestContext, locator assertions, reporter, fixture and trace functionality. For arm **B**, allow exactly the same Playwright functionality **plus** the existing `experiments/outcome-helper/classify-outcome.ts` API and type definitions. Both must build or adapt the app-specific selector/credential/observer mapping themselves unless the researcher explicitly records that mapping as a **shared pre-installed prerequisite**. Do not give B a more complete prebuilt adapter than C.
+Both arms can use Playwright's requests, assertions, reporters and fixtures. B also gets the pinned generic classifier and its types. Both author the app-specific journey, fixture and observer. Participants may reuse their own shared setup and report that reuse. Artifact controls apply equally to both arms.
 
 **Order:** assign P01/P03/P05 C→B; P02/P04/P06 B→C. Use different fresh project/task markers in the second arm. Record learning/carryover; the two arms are not independent samples.
 
 ## 3. Participant tasks and exact start/stop boundaries
 
-Use the [blank observation sheet](vikunja-developer-observation-template.md) per participant. Record **active human minutes** in each category, with interruption timestamps. Never convert test runtime or GitHub Actions elapsed time into developer work minutes.
+Use the packaged [blank observation sheet](../../studies/vikunja-cb/observation-sheet.md) per participant. Record **active human minutes** in each category, with interruption timestamps and separate machine wait.
 
 | Stage | Starts when | Stops when | Include in measurement |
 | --- | --- | --- | --- |
@@ -50,12 +56,12 @@ Use the [blank observation sheet](vikunja-developer-observation-template.md) per
 | Observer | Beginning authorized app API read mapping | Required saved count/fields observed reliably | Token/scopes, schema, trust, missing-read behavior |
 | Arm-specific authoring | Beginning the empty C or B spec | Known-correct case and negative verdicts can be run | Native assertions versus B evidence construction/classifier integration |
 | Execution wait | Test run submitted | Browser/runner exits | **Machine wait, not developer work** |
-| Diagnosis | Participant first opens a fixed redacted negative-case report | Participant submits expectation, observation, evidence source/limit and next step | Note pauses and assistance separately |
-| Repair/retest | Participant changes their own test/observer or correctly explains how to correct synthetic fixture | New fixture result verified or explicitly UNTESTED | **Do not call a fixture reset a product bug fix** |
+| Diagnosis | Participant inspects their observed negative-case evidence | Participant submits expectation, observation, evidence source/limit and next step | Note pauses and assistance separately |
+| Repair/retest | Participant corrects their test/observer or disables the deliberate control | New fixture result verified or explicitly UNTESTED | Record the actual change and rerun outcome |
 
-For the **integration task**, participants create their own minimal C/B cases. Both arms must test a known-correct journey and untrusted/absent required observer. Duplicate and missing mutations may be provided by the same *research-only fixture controller*; record the controller as **shared prerequisite**, not evidence of either arm's implementation. The sample research code does not support a general-purpose test adapter or arbitrary site.
+For the **integration task**, participants create their own C/B cases. Both arms confirm the same four conditions through the kit's neutral controls. Duplicate/missing controls require a separate authorized read proving the changed count. The unauthorized control requires an actual HTTP 401. An unfired condition cannot count as PASS.
 
-For the **diagnosis task**, supply **equally informative** pre-generated, redacted C and B evidence from the *same types of seeded faults*. Ask without coaching: (i) the intended count/owner/project, (ii) actual count/fields, (iii) which UI/API read supports and limits the conclusion, (iv) the next reproduction/re-run step. Score each 0/1, total **0–4**. Keep false PASS, wrong diagnosis, absence of source evidence and unavailable observer as first-class outcomes. A participant who only says “the test failed” has not diagnosed the business outcome.
+For the **diagnosis task**, each participant interprets their own observed evidence under the same rubric. Ask without coaching for (i) intended count/owner/project, (ii) actual count/fields, (iii) supporting UI/API read and its limits, (iv) next reproduction step. Score each 0/1, total **0–4**. Record false PASS, wrong diagnoses, missing evidence and unavailable observers.
 
 Do not ask participants to mutate or repair upstream Vikunja source or claim its functionality is broken: the negative controls are **researcher-owned synthetic post-creation mutations**.
 
@@ -74,4 +80,8 @@ A reviewer who did not coach the participant validates evidence, correctness and
 - **If B meaningfully improves real developer outcomes without losing evidence:** consider another independent app study and a narrowly scoped helper preview. **A dashboard/standalone platform is not justified by this pilot.**
 - **Any decision:** maintain `NEEDS CLARIFICATION` until the maintainer reviews real participant data and separately records GO/PIVOT/NO-GO.
 
-**No participant has been observed as part of preparing this study package. No timers, registrations, or invitations were triggered.**
+## Provisional technical rehearsal
+
+The [study-kit workflow](../../.github/workflows/vikunja-study-kit.yml) checks exact discovery in a clean independent install, starts the participant Compose app, and runs the private [rehearsal](../../tests/vikunja-study/rehearsal.spec.ts) against the exported classifier with four controls and fresh recovery fixtures. The original API fault controller remains in the historical research suite. The rehearsal uses the kit's UI operations for duplicate/missing. The workflow checks container and volume removal and validates that the export stayed intact. It publishes only aggregate check status; raw diagnostic files, including possible Playwright accessibility snapshots, stay on the runner.
+
+Keep rehearsal evidence provisional until distribution terms are approved. Enter only genuine consented developer observations in the ledger.
