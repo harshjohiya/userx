@@ -24,21 +24,23 @@ async function rehearse(page: Page, request: APIRequestContext, scenario: Contro
   expect(initial.evidence.read.tasks).toHaveLength(1);
 
   const projectUrl = page.url();
-  const task = page.getByRole('link', { name: project.title, exact: true });
+  const links = page.locator('.single-task a.task-link').filter({ hasText: account.marker });
   const addTask = page.locator('.list-view__add-task');
   if (scenario.control === 'duplicate') {
     await addTask.locator('textarea').fill(project.title);
     await addTask.locator('button.add-task-button').click();
-    await expect(task).toHaveCount(2);
+    await expect(links).toHaveCount(2);
   }
   if (scenario.control === 'missing') {
-    await task.click();
-    const [deleted] = await Promise.all([
-      page.waitForResponse(response => response.request().method() === 'DELETE' &&
-        /\/api\/v1\/tasks\/\d+$/.test(new URL(response.url()).pathname)),
-      page.getByRole('button', { name: 'Delete', exact: true }).click(),
-    ]);
-    expect(deleted.ok()).toBe(true);
+    await test.step('Open the marked task', () => links.click({ timeout: 10_000 }));
+    await test.step('Delete the task in its detail view', () => page.locator('.task-view-container')
+      .getByText('Delete', { exact: true }).click({ timeout: 10_000 }));
+    await test.step('Confirm deletion on the authorized saved read', async () => {
+      await expect.poll(async () => {
+        const sample = await observeVikunja(page, request, account, project);
+        return sample.apiReadStatus === 200 ? sample.evidence.read.tasks?.length : null;
+      }, { timeout: 10_000 }).toBe(0);
+    });
     await page.goto(projectUrl);
   }
 
@@ -55,7 +57,6 @@ async function rehearse(page: Page, request: APIRequestContext, scenario: Contro
   const savedFields = { title: project.title, marker: account.marker, ownerId: account.userId, projectId: project.projectId };
   for (const row of rows) expect(row).toMatchObject(savedFields);
 
-  const links = page.locator('.single-task a.task-link').filter({ hasText: account.marker });
   await expect(links).toHaveCount(scenario.count);
   const uiRecords = (await links.allTextContents()).map(title => ({ title: title.trim() }));
   const uiFields = { title: project.title };

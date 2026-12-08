@@ -4,7 +4,7 @@ This private participant kit compares strong native Playwright (C) with the same
 
 ## Set up the local environment
 
-Use Node.js 24+, npm, Docker with Compose, and a Chromium-capable computer with TCP port 3456 free. Use only the disposable Vikunja 2.8.0 instance bound to `127.0.0.1:3456` and synthetic account, project and task data. Check that the Compose project is named `userx-vikunja-study` and that an unrelated app or prior study container is not occupying the port.
+Use Node.js 24+, npm, Docker with Compose in Linux-container mode, and a Chromium-capable computer with TCP port 3456 free. Use only the disposable Vikunja 2.8.0 instance bound to `127.0.0.1:3456` and synthetic account, project and task data. Check that the Compose project is named `userx-vikunja-study` and that an unrelated app or prior study container is not occupying the port.
 
 Create an ephemeral service secret, then start the pinned app.
 
