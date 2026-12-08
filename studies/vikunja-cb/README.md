@@ -22,7 +22,7 @@ export VIKUNJA_STUDY_SECRET="$(openssl rand -hex 32)"
 docker compose -f docker-compose.study.yml up -d
 ```
 
-Wait for `http://127.0.0.1:3456/api/v1/info` to respond successfully. Record an environment blocker if it never starts. From the kit directory, install the pinned dependencies and Chromium.
+Wait for `http://127.0.0.1:3456/api/v1/info` to respond successfully. Record an environment blocker if it never starts. Vikunja saves to disposable filesystem mounts while the container is running. Keep it running for the session since a stop discards the fixtures. From the kit directory, install the pinned dependencies and Chromium.
 
 ```sh
 npm ci --no-audit --no-fund
@@ -75,4 +75,4 @@ Send only your consented, de-identified sheet and reviewed, redacted test diff o
 docker compose -f docker-compose.study.yml down --volumes --remove-orphans
 ```
 
-Confirm the Compose project name before removing its disposable containers and volumes. Clear `VIKUNJA_STUDY_SECRET` from your terminal environment and remove local synthetic test artifacts under the agreed retention rule.
+Confirm the Compose project name before removing its containers and temporary state. Clear `VIKUNJA_STUDY_SECRET` from your terminal environment and remove local synthetic test artifacts under the agreed retention rule.

@@ -28,7 +28,7 @@ The maintainer recruits **two willing developers initially**. Only consider expa
 
 Because the repository is **private**, the maintainer must explicitly authorize how each participant receives permitted, sanitized source code. **Do not make the repository public, send invitations, or expose private code/secrets automatically.** A reviewer may prepare a versioned permitted study copy. Record the exact commit or package hash used. No vendor or customer credentials, external production URLs, real user accounts, or customer data. Obtain consent separately for timings, de-identified notes, and any recording; recordings are optional.
 
-Use the [participant Compose file](../../studies/vikunja-cb/docker-compose.study.yml) and the [participant instructions](../../studies/vikunja-cb/README.md) for both arms. The pinned container uses loopback binding, an ephemeral service secret, disposable named volumes and synthetic registration.
+Use the [participant Compose file](../../studies/vikunja-cb/docker-compose.study.yml) and the [participant instructions](../../studies/vikunja-cb/README.md) for both arms. The pinned container uses loopback binding, an ephemeral service secret, writable disposable mounts and synthetic registration.
 
 ## 2. Before a participant starts: pre-register and freeze the task
 

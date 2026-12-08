@@ -68,13 +68,18 @@ jobs:
           compose up -d
           if ! curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 3 \
             http://127.0.0.1:3456/api/v1/info >/dev/null 2>&1; then
+            compose ps -a --format '{{.Service}} {{.State}}'
             echo '::error::The disposable Vikunja API did not become ready.'
             exit 1
           fi
           cd "$GITHUB_WORKSPACE"
           # Keep the raw runner output local, including possible failure snapshots.
-          if ! npx playwright test --config=playwright.vikunja-study-rehearsal.config.ts \
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/userx-study-rehearsal.json"
+          if ! npx playwright test --config=playwright.vikunja-study-rehearsal.config.ts --reporter=list,json \
             > "$RUNNER_TEMP/userx-study-rehearsal.log" 2>&1; then
+            if [ -s "$PLAYWRIGHT_JSON_OUTPUT_FILE" ]; then
+              jq -c '[.suites[].specs[] | {title, status: [.tests[].status]}]' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+            fi
             echo '::error::Vikunja control or fresh-fixture rehearsal failed. Reproduce locally with the participant Compose file.'
             exit 1
           fi

@@ -92,7 +92,7 @@ for (const arm of ['b', 'c']) {
 
 const compose = read('docker-compose.study.yml');
 for (const invariant of ['127.0.0.1:3456:3456', 'vikunja/vikunja:2.8.0', 'VIKUNJA_STUDY_SECRET:?',
-  'vikunja_db:/db', 'vikunja_files:/app/vikunja/files']) {
+  '/db:uid=1000,gid=1000,mode=0700', '/app/vikunja/files:uid=1000,gid=1000,mode=0700']) {
   if (!compose.includes(invariant)) throw new Error('Missing study Compose prerequisite: ' + invariant);
 }
 
