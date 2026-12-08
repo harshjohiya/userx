@@ -2,7 +2,7 @@
 
 UserX investigates whether reusable outcome checks make important SaaS workflows easier to test and diagnose than native Playwright.
 
-**Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** No released package, CLI, dashboard or hosted service. Open source is a goal; no license is finalized.
+**Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** No public package, CLI, dashboard or hosted service.
 
 ## What works today
 
@@ -12,7 +12,7 @@ The generic outcome core under `packages/outcome-core/` was merged in [PR #20](h
 
 ## Try the private package
 
-With an authorized tarball in your Playwright project, run `npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.0.tgz` and import `classifyOutcome` from `@userx/outcome-core`. The [outcome core guide](packages/outcome-core/README.md#install-the-private-tarball) covers obtaining and checking the archive, using observations from your app, and reproducing a failure and fresh-fixture rerun.
+With an authorized tarball in your Playwright project, run `npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.1.tgz` and import `classifyOutcome` from `@userx/outcome-core`. The [package README](packages/outcome-core/README.package.md) covers checking the archive, observing your app, and diagnosing a failure. The [MIT license](packages/outcome-core/LICENSE) covers the outcome-core implementation and approved package materials.
 
 ## Run the existing experiment
 

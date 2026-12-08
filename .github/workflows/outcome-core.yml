@@ -121,7 +121,15 @@ jobs:
           npm install --engine-strict --offline --ignore-scripts --no-save --no-audit --no-fund "$archive"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
           import * as api from '@userx/outcome-core';
+          const installed = new URL('./node_modules/@userx/outcome-core/', import.meta.url);
+          const manifest = JSON.parse(readFileSync(new URL('package.json', installed), 'utf8'));
+          assert.equal(manifest.license, 'MIT');
+          assert.equal(manifest.private, true);
+          for (const file of ['LICENSE', 'README.md']) {
+            assert.ok(readFileSync(new URL(file, installed), 'utf8').trim(), file);
+          }
           assert.deepEqual(Object.keys(api), ['classifyOutcome']);
           assert.equal(typeof api.classifyOutcome, 'function');
           assert.equal(import.meta.resolve('@userx/outcome-core'),

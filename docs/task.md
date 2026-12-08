@@ -10,6 +10,7 @@
 - Active milestone: M2. The frozen `generic-core-cb-v1` kit and technical rehearsal are accepted engineering from [PR #28](https://github.com/harshjohiya/userx/pull/28). The [restricted evaluation policy](https://github.com/harshjohiya/userx/issues/17#issuecomment-7510280194) is approved. Confirm individual recipients and delivery channel before distribution, then obtain consent and run the two sessions.
 - In parallel, the private packaging experiment merged in [PR #29](https://github.com/harshjohiya/userx/pull/29) at `be3c287ce3949b76098027cc0a53d3029f10261c`. All seven jobs passed on `705e300`. Formal UX-022 and M3/M4 acceptance still depend on the product decision.
 - Release-readiness engineering merged in [PR #30](https://github.com/harshjohiya/userx/pull/30) at `f459457170834f4218d87634899e08c5a5c6a8f8`. All eight checks passed on `46b705f`, including four platform/runtime combinations for the unchanged private `0.1.0-alpha.0` archive. Formal UX-027 through UX-031 acceptance and release authorization are pending.
+- The maintainer confirmed contribution rights and approved MIT for the outcome-core implementation and distributable materials in the private `0.1.0-alpha.1` candidate. The scope of that approval is recorded in the [release review](development.md#preliminary-release-review).
 
 ## Tracking rules
 
@@ -618,7 +619,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Select license and audit distributed dependencies so the next milestone has trustworthy evidence.
 - **Description:** Review distributed dependency licenses and provenance; propose LICENSE only after owner selection.
 - **Relevant files:** package.json; package-lock.json
-- **Dependencies:** UX-021; maintainer license decision. **Readiness:** [Preliminary inventory and MIT recommendation](development.md#preliminary-release-review) recorded. Ownership confirmation, license selection and distribution review are pending.
+- **Dependencies:** UX-021; maintainer license decision. **Readiness:** The maintainer confirmed rights and approved [MIT for the candidate](../packages/outcome-core/LICENSE). The [inventory](development.md#preliminary-release-review) is recorded. Distribution review and formal acceptance are pending.
 - **Acceptance criteria:** Written permission/license decision and compatible distributed dependency inventory; no public release before approval.
 - **Verification:** Maintainer legal/license review and artifact inventory.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -728,7 +729,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Authorize and execute public release so the next milestone has trustworthy evidence.
 - **Description:** Maintainer chooses public source/distribution and release scope; publish only under explicit subsequent authorization.
 - **Relevant files:** README.md; package.json
-- **Dependencies:** UX-031; explicit publication and visibility authorization. **Readiness:** Waiting for release authorization and listed prerequisites. An experimental release before the comparative study requires a revised maintainer decision in [Issue #12](https://github.com/harshjohiya/userx/issues/12) that states the changed gate, missing evidence, and limited evaluation purpose.
+- **Dependencies:** UX-031; explicit publication and visibility authorization. **Readiness:** Waiting for release authorization and listed prerequisites. The [early evaluation proposal](https://github.com/harshjohiya/userx/issues/12#issuecomment-7511352669) awaits a maintainer decision on the changed gate, missing evidence, and limited purpose.
 - **Acceptance criteria:** License/security/support gates met; artifact verified after authorized release; visibility change separately approved.
 - **Verification:** Release URL, artifact verification and maintainer approval.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.

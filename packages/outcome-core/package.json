@@ -1,9 +1,9 @@
 {
   "name": "@userx/outcome-core",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "description": "Experimental local UserX outcome classifier",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=24" },
   "exports": {
@@ -12,5 +12,5 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist/index.js", "dist/index.d.ts"]
+  "files": ["dist/index.js", "dist/index.d.ts", "LICENSE", "README.md"]
 }
