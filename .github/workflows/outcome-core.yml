@@ -12,6 +12,8 @@ on:
       - 'package-lock.json'
       - 'examples/baseline-saas/**'
       - 'examples/developer-preview/**'
+      - 'scripts/pack-private-alpha.mjs'
+      - 'scripts/stage-private-alpha-consumer.mjs'
 
 permissions:
   contents: read
@@ -63,3 +65,46 @@ jobs:
             exit 1
           fi
           grep -E '^[[:space:]]+[0-9]+ passed \([0-9.]+(ms|s|m)\)$' "$RUNNER_TEMP/userx-preview-test.log"
+
+  private-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - name: Build and verify the private tarball
+        run: |
+          npm ci --no-audit --no-fund
+          npm run --silent pack:private-alpha > "$RUNNER_TEMP/userx-pack.json"
+          cat "$RUNNER_TEMP/userx-pack.json"
+      - name: Verify ESM, declarations and Playwright in an isolated consumer
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/userx-package-browsers
+        run: |
+          archive="$(jq -er .archive "$RUNNER_TEMP/userx-pack.json")"
+          consumer="$(node scripts/stage-private-alpha-consumer.mjs)"
+          cd "$consumer"
+          npm ci --no-audit --no-fund
+          npm install --offline --ignore-scripts --no-save --no-audit --no-fund "$archive"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import * as api from '@userx/outcome-core';
+          assert.deepEqual(Object.keys(api), ['classifyOutcome']);
+          assert.equal(typeof api.classifyOutcome, 'function');
+          assert.equal(import.meta.resolve('@userx/outcome-core'),
+            new URL('./node_modules/@userx/outcome-core/dist/index.js', import.meta.url).href);
+          assert.throws(() => import.meta.resolve('@userx/outcome-core/dist/index.js'),
+            { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+          JS
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          if ! npm test > "$RUNNER_TEMP/userx-package-test.log" 2>&1; then
+            echo "::error::Packaged consumer failed. Reproduce using the outcome-core README."
+            exit 1
+          fi
+          grep -E '^[[:space:]]+18 passed \([0-9.]+(ms|s|m)\)$' "$RUNNER_TEMP/userx-package-test.log"

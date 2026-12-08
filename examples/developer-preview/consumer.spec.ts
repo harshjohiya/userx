@@ -7,6 +7,8 @@ type Control = FixtureControl | 'missing observer' | 'untested journey'
 
 const controls = [
   ['correct', 'PASS', 'ALL_REQUIRED_EVIDENCE_MATCHED'],
+  ['missing saved record', 'FAIL', 'READ_COUNT_MISMATCH'],
+  ['duplicate saved records', 'FAIL', 'READ_COUNT_MISMATCH'],
   ['wrong saved title', 'FAIL', 'READ_FIELD_MISMATCH'],
   ['wrong UI title', 'FAIL', 'UI_FIELD_MISMATCH'],
   ['missing UI row', 'FAIL', 'UI_COUNT_MISMATCH'],

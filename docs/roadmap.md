@@ -38,7 +38,7 @@ Prior reports link their actual CI runs. Their historical success is not a claim
 
 **Proposal, contingent on M3:** a source-first/private helper that fits an existing Playwright test. The developer retains browser steps, fixtures and authorized reads. They supply expected count/scalar fields, actual refreshed UI rows, scoped saved rows and honest source status. They receive deterministic verdict, reason, source and safe MATCH/MISMATCH/UNKNOWN checks. No new runner or service.
 
-Today the entry point is a repository-relative TypeScript import from `packages/outcome-core/src/index.ts`; there is no advertised npm install name. M1 must verify this route from a clean consumer project. M4 may produce a local installable artifact after helper selection; registry publication waits for M5.
+M1 verified the pinned TypeScript source import in an independent consumer. The maintainer authorized a reversible private tarball experiment in parallel with M2. The experiment covers local installation and compatibility using the existing core. The M3 product decision, formal M4 scope and acceptance, and M5 release approvals still govern delivery.
 
 PASS requires required valid observations to match. Valid saved contradictions yield FAIL even with missing UI. Unknown required saved evidence yields INCONCLUSIVE, even if UI contradicts the expectation. UNTESTED is a separate journey state, never an extra verdict. Browser/fixture/transport errors must not masquerade as business failures; adapters must map expected observer errors and preserve unexpected runner failures.
 

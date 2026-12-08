@@ -80,4 +80,67 @@ npm run example:outcome-core
 
 The browser example in `tests/outcome-core/compare.spec.ts` compares native Playwright with the generic classifier using the same actual refreshed row text, markers, and independent API read. Its incorrect-title controls keep saved state valid. Observer tests exercise authorization, availability, timeout, and payload handling over local HTTP. The six-case native baseline, research helper, and Vikunja experiment remain separate.
 
+## Install the private tarball
+
+Build with Node 24, npm, and `tar` from an authorized checkout. The build uses the pinned TypeScript toolchain and checks every archived file before writing `.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz`.
+
+```sh
+npm ci
+npm run pack:private-alpha
+```
+
+Copy the authorized tarball into your Playwright project and install it from the local file.
+
+```sh
+npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.0.tgz
+```
+
+The artifact contains `package.json`, `dist/index.js` and `dist/index.d.ts`. The private ESM entry exports `classifyOutcome` and its public types. It has zero runtime dependencies. `@userx/outcome-core` is the import name of the local artifact. The manifest uses `UNLICENSED` while public licensing is undecided.
+
+```ts
+import { classifyOutcome, type OutcomeInput } from '@userx/outcome-core';
+
+// Collect actual refreshed UI and a separate authorized read using your app's Playwright test.
+const input: OutcomeInput = {
+  journey: 'EXECUTED',
+  expected: { count: 1, savedFields: { marker, title, owner, project }, uiFields: { marker, title } },
+  ui: { refreshed: true, records: refreshedRows },
+  saved: savedObservation,
+};
+const decision = classifyOutcome(input);
+await testInfo.attach('userx-decision', {
+  body: JSON.stringify(decision),
+  contentType: 'application/json',
+});
+expect(decision.verdict).toBe('PASS');
+```
+
+### Reproduce the packaged Playwright consumer
+
+The staging script copies the pinned preview's fixture and tests to a fresh temporary project and rewrites the imports to the public package entry. It reuses the consumer's own lockfile. Run from the UserX checkout after building the archive.
+
+```sh
+archive="$PWD/.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz"
+consumer="$(node scripts/stage-private-alpha-consumer.mjs)"
+cd "$consumer"
+npm ci
+npm install --offline --ignore-scripts --no-save "$archive"
+npx playwright install chromium
+npm run typecheck
+npm test
+```
+
+```powershell
+$archive = (Resolve-Path '.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.0.tgz').Path
+$consumer = node scripts/stage-private-alpha-consumer.mjs
+Set-Location -LiteralPath $consumer
+npm.cmd ci
+npm.cmd install --offline --ignore-scripts --no-save $archive
+npx.cmd playwright install chromium
+npm.cmd run typecheck
+npm.cmd test
+```
+
+Use the [preview's defect exercise](../../examples/developer-preview/README.md#reproduce-and-correct-a-save-defect) inside the packaged consumer to change the saved owner, detect it and verify the fix with a fresh fixture. The serialized decision is checked with synthetic privacy sentinels. Playwright's own logs and failure context can contain visible page text even with traces, screenshots and video disabled.
+
 **Limitations:** no real developer installation study or time improvement measured; no generic observer adapter, no production integration or independent durability proof. [Issue #17](https://github.com/harshjohiya/userx/issues/17) still tracks genuine participant comparison. Public release and product architecture are unapproved.

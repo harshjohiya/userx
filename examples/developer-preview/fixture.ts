@@ -9,7 +9,7 @@ function saveTask(task: Task): Task {
 
 export type FixtureControl =
   | 'correct' | 'wrong saved title' | 'wrong UI title' | 'missing UI row' | 'wrong project' | 'wrong owner'
-  | 'wrong marker' | 'cross-project contamination' | 'unavailable observer'
+  | 'wrong marker' | 'cross-project contamination' | 'missing saved record' | 'duplicate saved records' | 'unavailable observer'
   | 'unexpected response' | 'malformed evidence' | 'stale read';
 
 export async function startFixture(control: FixtureControl) {
@@ -35,7 +35,8 @@ export async function startFixture(control: FixtureControl) {
       if (control === 'wrong project') row.project = 'other-project';
       if (control === 'wrong owner') row.owner = 'other-owner';
       if (control === 'wrong marker') row.marker = 'other-marker';
-      const rows = [row];
+      const rows = control === 'missing saved record' ? [] : [row];
+      if (control === 'duplicate saved records') rows.push({ ...row });
       if (control === 'cross-project contamination') rows.push({ ...row, project: 'other-project' });
       saved = { revision: saved.revision + 1, rows };
       uiTitle = control === 'wrong UI title' ? task.title + '-wrong' : task.title;
