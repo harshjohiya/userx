@@ -7,9 +7,9 @@
 - M0 complete. [PR #26](https://github.com/harshjohiya/userx/pull/26) merged at `80541f4` with verified head `ac83e40` and UX-006 commit `a54c126`. Its four [GitHub checks](https://github.com/harshjohiya/userx/pull/26/checks) passed, including both Docker-based Vikunja gates.
 - M1 complete. [PR #27](https://github.com/harshjohiya/userx/pull/27) merged as `8a7d95e890616453c7cd9d129a65edcdfa4d9bdc`. Both [M1 checks](https://github.com/harshjohiya/userx/actions/runs/47668301004) passed on `f315507`. See the [independent consumer](../examples/developer-preview/README.md) for setup.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 16 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 15 redacted decision attachments.
-- Active milestone: M2. The maintainer selected `generic-core-cb-v1` in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240). [PR #28](https://github.com/harshjohiya/userx/pull/28) contains the kit and technical rehearsal. Private distribution and real sessions await approval and consent.
+- Active milestone: M2. The frozen `generic-core-cb-v1` kit and technical rehearsal are accepted engineering from [PR #28](https://github.com/harshjohiya/userx/pull/28). The [restricted evaluation policy](https://github.com/harshjohiya/userx/issues/17#issuecomment-7510280194) is approved. Confirm individual recipients and delivery channel before distribution, then obtain consent and run the two sessions.
 - In parallel, the private packaging experiment merged in [PR #29](https://github.com/harshjohiya/userx/pull/29) at `be3c287ce3949b76098027cc0a53d3029f10261c`. All seven jobs passed on `705e300`. Formal UX-022 and M3/M4 acceptance still depend on the product decision.
-- Preliminary UX-027 through UX-031 cover license and provenance, package security, compatibility, onboarding and a nonpublishing dry run. Release authorization remains separate.
+- Release-readiness engineering merged in [PR #30](https://github.com/harshjohiya/userx/pull/30) at `f459457170834f4218d87634899e08c5a5c6a8f8`. All eight checks passed on `46b705f`, including four platform/runtime combinations for the unchanged private `0.1.0-alpha.0` archive. Formal UX-027 through UX-031 acceptance and release authorization are pending.
 
 ## Tracking rules
 
@@ -640,7 +640,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Define API versioning and support policy so the next milestone has trustworthy evidence.
 - **Description:** Declare supported Node/platforms based on CI evidence, unstable API policy and versioning; avoid promising untested platforms.
 - **Relevant files:** packages/outcome-core/README.md; package.json; .github/workflows/
-- **Dependencies:** UX-025 or UX-026. **Readiness:** [Experimental API policy](../packages/outcome-core/README.md#compatibility-and-alpha-versions) drafted and the dry run exercises declared compatibility combinations. Formal support approval is pending.
+- **Dependencies:** UX-025 or UX-026. **Readiness:** The [experimental API policy](../packages/outcome-core/README.md#compatibility-and-alpha-versions) is documented. The accepted dry run verified Ubuntu on Node 24.0.0 and 24.12.0, and Windows and macOS on Node 24.12.0. Formal support approval is pending. [Matrix evidence](https://github.com/harshjohiya/userx/actions/runs/48016712416)
 - **Acceptance criteria:** Selected support matrix passes; compatibility expectations and breaking-change handling documented.
 - **Verification:** Applicable existing typecheck/unit/browser commands on declared platforms.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -706,7 +706,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Prepare approval-gated release automation so the next milestone has trustworthy evidence.
 - **Description:** Add minimal reproducible artifact/version workflow with human release approval; inspect permissions and contents.
 - **Relevant files:** .github/workflows/; package.json
-- **Dependencies:** UX-029; UX-030. **Readiness:** [Nonpublishing verification](../.github/workflows/outcome-core.yml) checks repeat packs and installs across the test matrix. Approval of release automation is pending.
+- **Dependencies:** UX-029; UX-030. **Readiness:** The [nonpublishing dry run](https://github.com/harshjohiya/userx/actions/runs/48016712416) passed reproducibility and independent installation checks for the accepted private archive. Approval of release automation is pending.
 - **Acceptance criteria:** Dry run builds intended artifact with least permissions; cannot publish accidentally on ordinary PRs.
 - **Verification:** Workflow review and nonpublishing release dry run.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -728,7 +728,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Authorize and execute public release so the next milestone has trustworthy evidence.
 - **Description:** Maintainer chooses public source/distribution and release scope; publish only under explicit subsequent authorization.
 - **Relevant files:** README.md; package.json
-- **Dependencies:** UX-031; explicit publication and visibility authorization. **Readiness:** Waiting for release authorization and listed prerequisites.
+- **Dependencies:** UX-031; explicit publication and visibility authorization. **Readiness:** Waiting for release authorization and listed prerequisites. An experimental release before the comparative study requires a revised maintainer decision in [Issue #12](https://github.com/harshjohiya/userx/issues/12) that states the changed gate, missing evidence, and limited evaluation purpose.
 - **Acceptance criteria:** License/security/support gates met; artifact verified after authorized release; visibility change separately approved.
 - **Verification:** Release URL, artifact verification and maintainer approval.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
