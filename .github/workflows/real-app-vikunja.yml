@@ -7,6 +7,7 @@ on:
       - 'experiments/real-app-vikunja/**'
       - 'tests/real-app-vikunja/**'
       - 'tests/outcome-core/**'
+      - 'packages/outcome-core/package.json'
       - 'playwright.vikunja.config.ts'
       - 'scripts/check-real-app-vikunja.mjs'
       - 'scripts/run-real-app-vikunja.mjs'
