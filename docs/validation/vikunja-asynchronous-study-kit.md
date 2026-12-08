@@ -3,11 +3,11 @@
 **Status:** prepared, **not conducted**. No participants, human time measurements, or product GO have been established.  
 **Tracking:** [Issue #17](https://github.com/harshjohiya/userx/issues/17) and [readiness issue #12](https://github.com/harshjohiya/userx/issues/12).  
 **Scope:** first-project/task outcome verification on an authorized, *disposable local* Vikunja v2.8.0 instance.  
-**Arms:** C uses full native Playwright. B uses the same Playwright capabilities and the proposed frozen generic `classifyOutcome()` core. Maintainer selection in [Issue #17](https://github.com/harshjohiya/userx/issues/17) is pending.
+**Arms:** C uses full native Playwright. B uses the same Playwright capabilities and the frozen generic `classifyOutcome()` core selected in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240).
 
 ## Study version
 
-The proposed `generic-core-cb-v1` kit uses the same source as the M1 consumer. It pins commit `80541f42557bd1fd74b7ea47a7a08303614289e9`, Git blob `ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc` and the exact file SHA-256 in its manifest. The exporter reads Git's pinned bytes and verifies the source and export. Use a full authorized checkout, and run `node scripts/export-vikunja-study-kit.mjs` followed by the same command with `--verify`. The output is `.artifacts/userx-vikunja-cb-participant-kit/`.
+The `generic-core-cb-v1` kit uses the same source as the M1 consumer. It pins commit `80541f42557bd1fd74b7ea47a7a08303614289e9`, Git blob `ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc` and SHA-256 `36207c60b5ad762666affb4489e187cf902817acb4c4e678d8a59109e1ee35f3` in its manifest. From a full authorized checkout, run `node scripts/export-vikunja-study-kit.mjs` and rerun with `--verify`. The output is `.artifacts/userx-vikunja-cb-participant-kit/`. Before authorized distribution, require `participantSourcesMatchCommit: true` at the reviewed distribution commit. Retain one exact export and manifest for both sessions.
 
 The historical task-shaped classifier and real-app results remain tied to their original implementations. For the old participant kit, check out `80541f42557bd1fd74b7ea47a7a08303614289e9` in a separate worktree and run that revision's exporter. Record the commit when reproducing the old kit. Keep historical technical results and generic-core study results separate.
 

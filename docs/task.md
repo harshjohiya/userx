@@ -5,10 +5,9 @@
 - Current phase: Phase 1 - private Playwright developer integration.
 - Overall state: NEEDS CLARIFICATION for product value. No released package.
 - M0 complete. [PR #26](https://github.com/harshjohiya/userx/pull/26) merged at `80541f4` with verified head `ac83e40` and UX-006 commit `a54c126`. Its four [GitHub checks](https://github.com/harshjohiya/userx/pull/26/checks) passed, including both Docker-based Vikunja gates.
-- Active milestone: M1. UX-007 through UX-012 are in progress in [PR #27](https://github.com/harshjohiya/userx/pull/27) on `feat/m1-developer-integration`. See the [independent consumer](../examples/developer-preview/README.md) for setup and verification. Final acceptance requires CI, maintainer review and merge.
+- M1 complete. [PR #27](https://github.com/harshjohiya/userx/pull/27) merged as `8a7d95e890616453c7cd9d129a65edcdfa4d9bdc`. Both [M1 checks](https://github.com/harshjohiya/userx/actions/runs/47668301004) passed on `f315507`. See the [independent consumer](../examples/developer-preview/README.md) for setup.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 16 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 15 redacted decision attachments.
-- Provisional M2 work is based on M1 head `f315507ffadeaffd8801d6c1ba1b03ecd9554491` while PR #27 is open. Both M1 checks passed on that head. M1 acceptance and M2 activation await the M1 merge. [M1 CI](https://github.com/harshjohiya/userx/actions/runs/47668301004)
-- UX-013 through UX-016 prepare the proposed generic-core kit, authorization terms and provisional technical rehearsal. UX-017 through UX-019 need genuine participants and review.
+- Active milestone: M2. The maintainer selected `generic-core-cb-v1` in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240). [PR #28](https://github.com/harshjohiya/userx/pull/28) contains the kit and technical rehearsal. Private distribution and real sessions await approval and consent.
 
 ## Tracking rules
 
@@ -158,133 +157,133 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 ### UX-007 - Verify source import in an existing Playwright project
 
 - **Task ID:** UX-007
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P1
 - **Milestone:** M1
 - **Type:** Engineering
 - **Goal:** Verify source import in an existing Playwright project so the next milestone has trustworthy evidence.
 - **Description:** Use a disposable separate consumer with pinned existing toolchain; establish one documented private source-import route without publishing.
 - **Relevant files:** packages/outcome-core/src/index.ts; packages/outcome-core/README.md
-- **Dependencies:** UX-005; UX-006 (M0 complete). **Readiness:** In implementation or review.
+- **Dependencies:** UX-005; UX-006 (M0 complete). **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** Consumer compiles and runs good/bad/unknown outcomes without hidden monorepo paths or undocumented environment variables.
 - **Verification:** npm run typecheck:outcome-core; npm run test:outcome-core; recorded consumer commands.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-008"></a>
 ### UX-008 - Check typed authoring ergonomics
 
 - **Task ID:** UX-008
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P1
 - **Milestone:** M1
 - **Type:** Testing
 - **Goal:** Check typed authoring ergonomics so the next milestone has trustworthy evidence.
 - **Description:** Exercise exported OutcomeInput and scalar types with valid and intentionally invalid compile examples; retain unknown runtime boundary.
 - **Relevant files:** packages/outcome-core/src/index.ts; tsconfig.outcome-core.json
-- **Dependencies:** UX-007. **Readiness:** In implementation or review.
+- **Dependencies:** UX-007. **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** Typed authoring rejects nested fields and invalid statuses; runtime accepts unknown input safely without casts hiding invalid examples.
 - **Verification:** npm run typecheck:outcome-core; npm run test:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-009"></a>
 ### UX-009 - Verify scoped observer and freshness guidance
 
 - **Task ID:** UX-009
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P0
 - **Milestone:** M1
 - **Type:** Security
 - **Goal:** Verify scoped observer and freshness guidance so the next milestone has trustworthy evidence.
 - **Description:** Demonstrate cross-project record contamination and stale pre-action evidence safeguards in caller code; explain limits of trust flags.
 - **Relevant files:** packages/outcome-core/README.md; tests/outcome-core/compare.spec.ts
-- **Dependencies:** UX-005; UX-006 (M0 complete). **Readiness:** In implementation or review.
+- **Dependencies:** UX-005; UX-006 (M0 complete). **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** Wrong scope cannot satisfy example; stale evidence is rejected by caller; documentation never claims flags prove authorization or durability.
 - **Verification:** npm run example:outcome-core; targeted negative-control review.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-010"></a>
 ### UX-010 - Make verdict handling actionable in existing tests
 
 - **Task ID:** UX-010
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P1
 - **Milestone:** M1
 - **Type:** Engineering
 - **Goal:** Make verdict handling actionable in existing tests so the next milestone has trustworthy evidence.
 - **Description:** Show explicit handling of FAIL, INCONCLUSIVE and UNTESTED with reason/source/checks using Playwright assertions and attachments; no new reporter.
 - **Relevant files:** tests/outcome-core/compare.spec.ts; packages/outcome-core/README.md
-- **Dependencies:** UX-007; UX-008. **Readiness:** In implementation or review.
+- **Dependencies:** UX-007; UX-008. **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** A developer can distinguish expected negative controls from ordinary app failures and infrastructure errors; no missing observer is accepted as success.
 - **Verification:** npm run example:outcome-core; npm run test:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-011"></a>
 ### UX-011 - Audit evidence output privacy
 
 - **Task ID:** UX-011
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P0
 - **Milestone:** M1
 - **Type:** Security
 - **Goal:** Audit evidence output privacy so the next milestone has trustworthy evidence.
 - **Description:** Inspect actual trace/attachment exposure and add sentinel checks for tokens, identifiers and custom field names in core output.
 - **Relevant files:** packages/outcome-core/src/index.test.mjs; playwright.outcome-core.config.ts; tests/outcome-core/compare.spec.ts
-- **Dependencies:** UX-010. **Readiness:** In implementation or review.
+- **Dependencies:** UX-010. **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** Decision outputs contain no supplied secrets or field names; capture/sharing defaults and redaction limits explicitly reviewed.
 - **Verification:** npm run test:outcome-core; npm run example:outcome-core; artifact review without committing raw captures.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-012"></a>
 ### UX-012 - Confirm clean private-preview instructions
 
 - **Task ID:** UX-012
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P1
 - **Milestone:** M1
 - **Type:** Testing
 - **Goal:** Confirm clean private-preview instructions so the next milestone has trustworthy evidence.
 - **Description:** Run documented private source-import setup in a fresh workspace and record prerequisites and blockers without claiming human usability.
 - **Relevant files:** packages/outcome-core/README.md; README.md
-- **Dependencies:** UX-009; UX-011. **Readiness:** In implementation or review.
+- **Dependencies:** UX-009; UX-011. **Readiness:** Accepted in [PR #27](https://github.com/harshjohiya/userx/pull/27), merge `8a7d95e`.
 - **Acceptance criteria:** No hidden env vars; fresh good/bad/unknown examples reproducible; preview limitations and version pinned.
 - **Verification:** Documented clean-consumer commands plus npm run example:outcome-core.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #19](https://github.com/harshjohiya/userx/issues/19) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 ## Phase 2 / M2
 
@@ -292,27 +291,27 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 ### UX-013 - Freeze which helper the study evaluates
 
 - **Task ID:** UX-013
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P0
 - **Milestone:** M2
 - **Type:** Research
 - **Goal:** Freeze which helper the study evaluates so the next milestone has trustworthy evidence.
 - **Description:** Choose old research B or corrected generic B before sessions; record revision, hypothesis and fair C comparator in Issue #17.
 - **Relevant files:** docs/validation/vikunja-asynchronous-study-kit.md; studies/vikunja-cb/README.md
-- **Dependencies:** UX-006. **Readiness:** Candidate identified; awaiting maintainer selection.
+- **Dependencies:** UX-006. **Readiness:** Selected by the maintainer in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240).
 - **Acceptance criteria:** Maintainer selects one version; historical results are not relabeled generic-core evidence; no mixed-version aggregate.
 - **Verification:** Protocol review against both classifier sources.
 - **Deliverable:** One focused reviewed decision/session record with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Small (estimate).
 - **GitHub reference:** [Issue #17](https://github.com/harshjohiya/userx/issues/17) (umbrella; link focused issue/PR when selected).
 
-- **Candidate for maintainer selection:** Generic core at `80541f42557bd1fd74b7ea47a7a08303614289e9` (source blob `ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc`), the revision imported by the M1 consumer. It is the candidate developers would integrate. Keep the earlier task-specific B results under their original implementation.
+- **Selected study version `generic-core-cb-v1`:** Generic core at `80541f42557bd1fd74b7ea47a7a08303614289e9` (source blob `ae25ffeb6979b69f6b0e1cfd47fdd367b4b641cc`), the revision imported by the M1 consumer. Its SHA-256 is `36207c60b5ad762666affb4489e187cf902817acb4c4e678d8a59109e1ee35f3`. Keep the earlier task-specific B results under their original implementation.
 - **Fair comparison:** Keep both exercises unfinished. Use the same pinned local Vikunja version, fixtures, authorized observer contract, scopes, intentional controls and diagnosis rubric for both arms. Arm C uses full native Playwright assertions; arm B adds the frozen classifier. Counterbalance order and use fresh identifiers.
 - **Measurements:** Use the existing observation sheet to record actual hands-on minutes for setup, fixtures, observer, authoring, diagnosis, correction and rerun. Track assistance and machine wait separately. Rehearse equivalent blank-start material after selection and approval; export only approved source and unfinished exercises.
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-014"></a>
 ### UX-014 - Align allowlisted study export to chosen arm
@@ -325,7 +324,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Align allowlisted study export to chosen arm so the next milestone has trustworthy evidence.
 - **Description:** Update only if chosen arm needs it; retain unfinished participant specs and exclude researcher solutions, credentials and traces.
 - **Relevant files:** scripts/export-vikunja-study-kit.mjs; studies/vikunja-cb/
-- **Dependencies:** UX-012; UX-013. **Readiness:** Provisional kit implemented. Acceptance awaits M1 merge, maintainer selection and review.
+- **Dependencies:** UX-012; UX-013. **Readiness:** Selected kit implemented and verified. Acceptance awaits final CI and merge of [PR #28](https://github.com/harshjohiya/userx/pull/28).
 - **Acceptance criteria:** Export manifest pins selected code; exactly intended unfinished specs discovered; no completed adapter leaks into blank-start task.
 - **Verification:** Export and byte-integrity checks passed locally, including rejection of source drift, an altered classifier, extra files and a directory link. An independent locked install discovered exactly the unfinished C and B tests. The study workflow repeats clean installation and discovery on Ubuntu.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
@@ -369,7 +368,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Dry-run neutral study instructions so the next milestone has trustworthy evidence.
 - **Description:** Coordinator verifies boot, cleanup, fault controller and timing sheet; record this as rehearsal, not participant evidence.
 - **Relevant files:** studies/vikunja-cb/README.md; studies/vikunja-cb/observation-sheet.md
-- **Dependencies:** UX-014; UX-015; Docker-capable environment. **Readiness:** Provisional technical rehearsal uses the private Docker-backed study workflow. Formal acceptance awaits distribution approval and review.
+- **Dependencies:** UX-014; UX-015; Docker-capable environment. **Readiness:** [Provisional Docker rehearsal](https://github.com/harshjohiya/userx/actions/runs/48008487527) verified all four controls. Formal acceptance awaits distribution approval and review.
 - **Acceptance criteria:** Setup/cleanup reproducible; C/B receive equivalent materials; rubric covers unknowns, diagnosis and real correction.
 - **Verification:** Existing Docker Compose setup and export checks; rehearsal notes.
 - **Deliverable:** One focused reviewed decision/session record with acceptance evidence; no unrelated implementation.
