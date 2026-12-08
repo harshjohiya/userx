@@ -8,6 +8,7 @@
 - M1 complete. [PR #27](https://github.com/harshjohiya/userx/pull/27) merged as `8a7d95e890616453c7cd9d129a65edcdfa4d9bdc`. Both [M1 checks](https://github.com/harshjohiya/userx/actions/runs/47668301004) passed on `f315507`. See the [independent consumer](../examples/developer-preview/README.md) for setup.
 - Local M1 verification passed 48 core unit tests, 17 core example and observer controls, 16 independent consumer tests, and six compile-time negative controls. The wrong-owner save defect produced `FAIL / READ_FIELD_MISMATCH`; a fresh rerun passed after correcting the save code. Checked 15 redacted decision attachments.
 - Active milestone: M2. The maintainer selected `generic-core-cb-v1` in [Issue #17](https://github.com/harshjohiya/userx/issues/17#issuecomment-7509699240). [PR #28](https://github.com/harshjohiya/userx/pull/28) contains the kit and technical rehearsal. Private distribution and real sessions await approval and consent.
+- In parallel, the maintainer authorized a private packaging experiment for the engineering portion of UX-022. The formal M3 and M4 gates remain in effect.
 
 ## Tracking rules
 
@@ -317,23 +318,23 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 ### UX-014 - Align allowlisted study export to chosen arm
 
 - **Task ID:** UX-014
-- **Status:** In Progress
+- **Status:** Done
 - **Priority:** P1
 - **Milestone:** M2
 - **Type:** Engineering
 - **Goal:** Align allowlisted study export to chosen arm so the next milestone has trustworthy evidence.
 - **Description:** Update only if chosen arm needs it; retain unfinished participant specs and exclude researcher solutions, credentials and traces.
 - **Relevant files:** scripts/export-vikunja-study-kit.mjs; studies/vikunja-cb/
-- **Dependencies:** UX-012; UX-013. **Readiness:** Selected kit implemented and verified. Acceptance awaits final CI and merge of [PR #28](https://github.com/harshjohiya/userx/pull/28).
+- **Dependencies:** UX-012; UX-013. **Readiness:** Accepted in [PR #28](https://github.com/harshjohiya/userx/pull/28), merge `04fb99f94d1c591f9a8366b34665c1f53017bc46`. [Study CI](https://github.com/harshjohiya/userx/actions/runs/48012040888) passed and the merged export matched committed sources.
 - **Acceptance criteria:** Export manifest pins selected code; exactly intended unfinished specs discovered; no completed adapter leaks into blank-start task.
 - **Verification:** Export and byte-integrity checks passed locally, including rejection of source drift, an altered classifier, extra files and a directory link. An independent locked install discovered exactly the unfinished C and B tests. The study workflow repeats clean installation and discovery on Ubuntu.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.
 - **Estimated effort:** Medium (estimate).
 - **GitHub reference:** [Issue #17](https://github.com/harshjohiya/userx/issues/17) (umbrella; link focused issue/PR when selected).
 
-- [ ] Complete the described bounded work and record acceptance evidence.
-- [ ] Run the specified verification; record failures and external blockers honestly.
-- [ ] Obtain human review and merge/decision evidence before marking Done.
+- [x] Complete the described bounded work and record acceptance evidence.
+- [x] Run the specified verification; record failures and external blockers honestly.
+- [x] Obtain human review and merge/decision evidence before marking Done.
 
 <a id="ux-015"></a>
 ### UX-015 - Approve private participant access and consent
@@ -504,7 +505,7 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 - **Goal:** Prepare private installable helper artifact so the next milestone has trustworthy evidence.
 - **Description:** If helper justified, define minimal package exports/types and local tarball install; no registry publication.
 - **Relevant files:** packages/outcome-core/; package.json
-- **Dependencies:** UX-021; helper selected. **Readiness:** Waiting for product approval.
+- **Dependencies:** UX-021; helper selected. **Readiness:** Formal acceptance waits for product approval. The authorized private prototype exercises ESM packaging, declaration resolution, archive integrity and a clean Playwright install in parallel with M2.
 - **Acceptance criteria:** Clean consumer installs artifact and runs selected checks; contents exclude research secrets and internal tests not intended for release.
 - **Verification:** Typecheck/unit/browser scripts plus recorded pack/install inspection.
 - **Deliverable:** One focused reviewed PR with acceptance evidence; no unrelated implementation.

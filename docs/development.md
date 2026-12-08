@@ -10,6 +10,7 @@ Use Node >=24 and npm; CI pins Node 24.12.0 on Ubuntu 24.04. Install with `npm c
 | `npm run typecheck:outcome-core` | Generic core and comparison TypeScript |
 | `npm run test:outcome-core` | Generic core verdict, input and privacy tests |
 | `npm run example:outcome-core` | Exact UI evidence comparison and local observer controls |
+| `npm run pack:private-alpha` | Compile, pack and verify the local private ESM artifact |
 | `npm run test:checker` | Research report checker unit tests; run validate:baseline first |
 | `npm run test:helper-unit` | Classifier unit tests |
 | `npm run validate:baseline` | Fresh native six-case report and evidence gate |
@@ -21,6 +22,8 @@ Use Node >=24 and npm; CI pins Node 24.12.0 on Ubuntu 24.04. Install with `npm c
 Vikunja commands require the service described in the [pilot](validation/real-app-vikunja-pilot.md). `node scripts/export-vikunja-study-kit.mjs` validates/exports the private participant kit; it does not recruit or run a study. Reports, traces and exported artifacts stay ignored. Inspect secrets before sharing. Research gates interpret intentionally failed/skipped native tests; a plain runner exit is not the business verdict.
 
 The [developer preview](../examples/developer-preview/README.md) installs and runs from its own package and lockfile. CI stages it outside the checkout, imports the pinned core source and installs Chromium in a fresh browser directory.
+
+The [private tarball experiment](../packages/outcome-core/README.md#install-the-private-tarball) stages the same fixtures and checks with direct package imports in a separate directory.
 
 ## Execution workflow
 
