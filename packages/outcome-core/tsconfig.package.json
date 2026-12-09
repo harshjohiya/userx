@@ -6,10 +6,11 @@
     "types": [],
     "strict": true,
     "declaration": true,
+    "rewriteRelativeImportExtensions": true,
     "newLine": "lf",
     "noEmitOnError": true,
     "rootDir": "src",
     "outDir": "dist"
   },
-  "files": ["src/index.ts"]
+  "files": ["src/public.ts"]
 }

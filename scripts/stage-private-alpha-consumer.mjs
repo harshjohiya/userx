@@ -15,6 +15,11 @@ for (const file of ['authoring.ts', 'consumer.spec.ts']) {
   if (parts.length !== 2) throw new Error('Expected exactly one pinned-core import in ' + file);
   writeFileSync(join(consumer, file), parts.join("'@userx/outcome-core'"));
 }
+const evidenceAuthoring = new URL('../tests/outcome-core/evidence-authoring.ts', import.meta.url);
+const evidence = readFileSync(evidenceAuthoring, 'utf8').replace(
+  "'../../packages/outcome-core/src/public.js'", "'@userx/outcome-core'",
+);
+writeFileSync(join(consumer, 'evidence-authoring.ts'), evidence);
 const manifest = JSON.parse(readFileSync(join(preview, 'package.json'), 'utf8'));
 delete manifest.scripts['import:core'];
 writeFileSync(join(consumer, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');

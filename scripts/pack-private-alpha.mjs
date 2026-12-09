@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = join(root, 'packages', 'outcome-core');
 const output = join(root, '.artifacts', 'private-alpha');
-const packageFiles = ['LICENSE', 'README.md', 'dist/index.d.ts', 'dist/index.js'];
+const packageFiles = ['LICENSE', 'README.md', 'dist/evidence.d.ts', 'dist/evidence.js',
+  'dist/index.d.ts', 'dist/index.js', 'dist/public.d.ts', 'dist/public.js'];
 const allowed = [...packageFiles, 'package.json'];
 const npm = process.env.npm_execpath;
 ok(npm, 'Run npm run pack:private-alpha');
@@ -25,7 +26,7 @@ strictEqual(manifest.license, 'MIT');
 strictEqual(manifest.type, 'module');
 deepStrictEqual(manifest.engines, { node: '>=24' });
 deepStrictEqual([...manifest.files].sort(), packageFiles);
-deepStrictEqual(manifest.exports, { '.': { types: './dist/index.d.ts', import: './dist/index.js' } });
+deepStrictEqual(manifest.exports, { '.': { types: './dist/public.d.ts', import: './dist/public.js' } });
 
 const compiler = join(root, 'node_modules', 'typescript');
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));

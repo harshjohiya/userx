@@ -4,11 +4,11 @@
 
 ## Install
 
-Obtain the `userx-outcome-core-0.1.0-alpha.1.tgz` archive and its expected SHA-512 integrity from the maintainer. In your Playwright project, compare the printed digest before installing the local file.
+Obtain the `userx-outcome-core-0.1.0-alpha.2.tgz` archive and its expected SHA-512 integrity from the maintainer. In your Playwright project, compare the printed digest before installing the local file.
 
 ```sh
-node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.1.tgz
-npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.1.tgz
+node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.2.tgz
+npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.2.tgz
 ```
 
 The Node.js engine floor is 24. The candidate verification matrix is Ubuntu x64 on Node 24.0.0 and 24.12.0, Windows x64 on Node 24.12.0, and macOS arm64 on Node 24.12.0. The consumer uses Playwright 1.65.1 and TypeScript 5.9.3.
@@ -49,5 +49,39 @@ A successful saved observation uses `status: 'ok'`, `authorized: true`, `indepen
 For example, if the app saves a project ID in the owner field, the authorized saved observation can report `READ_FIELD_MISMATCH` even when the UI text is correct. Fix the save mapping and rerun the same expectation with a fresh fixture.
 
 Share only reviewed, redacted evidence. The decision omits raw field names and values. Playwright logs and failure context can still expose page text, identifiers or credentials. Report a reproducible problem with the package version, integrity, Node and OS versions, synthetic steps, and expected and actual verdicts.
+
+## Multiple required sources
+
+`classifyEvidence` is additive. Existing callers can keep using `classifyOutcome` with its original types, reason codes and result.
+
+```ts
+import { classifyEvidence, type EvidenceInput } from '@userx/outcome-core';
+
+const expected = [
+  { id: 'meeting-list', role: 'ui', count: 0 },
+  { id: 'audio-registry', role: 'saved', count: 0 },
+] as const;
+// Set these flags only after the test establishes each property for that source.
+const trusted = { status: 'ok', authorized: true, independentOfAction: true,
+  scoped: true, fresh: true, complete: true } as const;
+const evidence = {
+  journey: 'EXECUTED', expected,
+  observations: [
+    { id: expected[0].id, role: 'ui', ...trusted, refreshed: true, records: [] },
+    { id: expected[1].id, role: 'saved', status: 'unavailable' },
+  ],
+} satisfies EvidenceInput;
+const decision = classifyEvidence(evidence);
+// INCONCLUSIVE, source-2, SOURCE_UNAVAILABLE
+const localLabels = ['Refreshed meetings', 'Audio hash registry'];
+```
+
+Declare required sources before inspecting observations. Each source has its own count and optional scalar field expectations. Use unique nonblank IDs, plain data objects and dense arrays of flat scalar records. The classifier joins IDs exactly. A complete, authorized, independently obtained empty array can match zero. An unavailable or incomplete empty result cannot establish absence. UI requires its own refresh and trust attestations. The classifier cannot validate a caller's claim of authorization, scope, refresh, completeness or freshness.
+
+The result reports every declared source in declaration order, regardless of observation order. `source-N` is a one-based position in the unchanged declaration. Keep any safe human labels in the local test. The function emits fixed reasons, roles, checks and positional references. It omits caller IDs, labels, fields, values and errors.
+
+Invalid journeys or declarations are inconclusive. An unexecuted journey retains `UNTESTED`. For valid declarations, the first trusted saved mismatch takes precedence, even with other unavailable sources. Invalid observation envelopes and unexpected observations then prevent a conclusive outcome. Otherwise the first unknown saved source, the first unknown UI source, and the first UI mismatch take precedence in that order. Duplicate observations make the affected source unknown. Within a valid observation, the function checks status, authorization, independence, scope, freshness, completeness, UI refresh and row validity in that order. Missing required fields make the source unknown. For valid rows a count mismatch precedes a field mismatch. Only all matches give `PASS`.
+
+The single-source API retains its shared count and reason codes. `classifyEvidence` adds explicit per-source trust and completeness, separate counts, and source-specific reasons. Browser steps, polling, data normalization, evidence collection and semantic evaluation belong in the caller.
 
 [MIT License](LICENSE)

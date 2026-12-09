@@ -11,6 +11,7 @@
 - In parallel, the private packaging experiment merged in [PR #29](https://github.com/harshjohiya/userx/pull/29) at `be3c287ce3949b76098027cc0a53d3029f10261c`. All seven jobs passed on `705e300`. Formal UX-022 and M3/M4 acceptance still depend on the product decision.
 - Release-readiness engineering merged in [PR #30](https://github.com/harshjohiya/userx/pull/30) at `f459457170834f4218d87634899e08c5a5c6a8f8`. All eight checks passed on `46b705f`, including four platform/runtime combinations for the unchanged private `0.1.0-alpha.0` archive. Formal UX-027 through UX-031 acceptance and release authorization are pending.
 - The maintainer confirmed contribution rights and approved MIT for the outcome-core implementation and distributable materials in the private `0.1.0-alpha.1` candidate. The scope of that approval is recorded in the [release review](development.md#preliminary-release-review).
+- The accepted alpha.1 remains frozen. The maintainer approved a bounded private multi-source experiment based on Trace founder evidence via [Issue #19](https://github.com/harshjohiya/userx/issues/19#issuecomment-7544312790). Track it under UX-036–UX-038.
 
 ## Tracking rules
 
@@ -19,6 +20,14 @@
 Status: **Todo** = ready; **In Progress** = selected, including awaiting review; **Blocked** = named prerequisite outstanding; **Deferred** = conditional and not authorized; **Done** = accepted evidence plus human-reviewed merge/decision. P0 blocks correctness/safety/decision; P1 enables next milestone; P2 optional improvement. Priority never overrides dependencies. Small/Medium/Large are relative effort estimates, not dates (roughly focused change / several focused sessions / coordination-heavy work); participant waiting is not estimated engineering time.
 
 Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work to a bounded issue and group related tasks in a focused PR. Verify acceptance and review the diff for correctness and privacy. Keep In Progress until human review and merge. Then link evidence, update milestone exits and choose the next ready task. Spec Kit files remain historical.
+
+## Multi-source founder experiment
+
+| Task | Status | Acceptance evidence |
+| --- | --- | --- |
+| <a id="ux-036"></a>UX-036 Add a pure multi-source classifier | In Progress | Separate declarations, fail-closed aggregation and redacted per-source diagnostics with the frozen single-source API intact. |
+| <a id="ux-037"></a>UX-037 Verify storage diagnostics in Trace | In Progress | Re-run the six founder cases, preserve native and alpha.1 comparisons, and prove the hash-registry fault and fresh recovery across all storage surfaces. |
+| <a id="ux-038"></a>UX-038 Prepare the private alpha.2 package | In Progress | Reproduce the archive, test the legacy and added exports and verify the isolated consumer and compatibility matrix. Maintainer review precedes acceptance. |
 
 ## Phase 0 / M0
 
