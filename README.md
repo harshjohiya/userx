@@ -2,9 +2,11 @@
 
 UserX investigates whether reusable outcome checks make important SaaS workflows easier to test and diagnose than native Playwright.
 
-**Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** No public package, CLI, dashboard or hosted service.
+**Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** The tools run locally.
 
 Try the [private local CLI](packages/cli/README.md) from this checkout to list registered workflows and run one with a redacted JSON report.
+
+Open the [local dashboard](apps/local-dashboard/README.md) to import saved CLI reports, inspect evidence, and compare runs. The dashboard includes six sanitized reports from the isolated Trace evaluation.
 
 ## What works today
 

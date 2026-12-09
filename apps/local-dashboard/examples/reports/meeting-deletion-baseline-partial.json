@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "meeting-deletion",
+  "configuration": "VALID",
+  "journey": "COMPLETED",
+  "collection": [
+    {
+      "ref": "source-1",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-2",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-3",
+      "status": "UNAVAILABLE"
+    },
+    {
+      "ref": "source-4",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-5",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-6",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-7",
+      "status": "COLLECTED"
+    }
+  ],
+  "decision": {
+    "verdict": "INCONCLUSIVE",
+    "journey": "EXECUTED",
+    "reason": "SOURCE_UNAVAILABLE",
+    "source": "source-3",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-3",
+        "role": "saved",
+        "check": "UNKNOWN",
+        "reason": "SOURCE_UNAVAILABLE"
+      },
+      {
+        "ref": "source-4",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-5",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-6",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-7",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      }
+    ]
+  },
+  "metadata": {
+    "runId": "258c7470-159f-4b90-920a-8891620fc8d9",
+    "recordedAt": "2026-12-09T12:53:52.057Z",
+    "cliVersion": "0.1.0-alpha.3",
+    "sdkVersion": "0.1.0-alpha.3",
+    "contractRevision": "r1"
+  }
+}

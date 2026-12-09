@@ -24,6 +24,10 @@ Default-export the [workflow options](../outcome-core/README.package.md#run-a-wo
 
 A run writes one JSON report with `schemaVersion`, `workflowId`, `configuration`, `journey`, `collection`, and `decision`. Source references such as `source-7` refer to one-based declaration order. The CLI report excludes source labels, observations and exceptions. Errors before execution print a fixed configuration diagnostic to stderr.
 
+Append `--report <new-file>` to save a UTF-8 JSON file for the [local dashboard](../../apps/local-dashboard/README.md). It also records a run ID, timestamp, CLI version, and SDK version. Stdout keeps its existing shape. The CLI reserves the destination before the journey and preserves existing files. If saving fails after execution, stdout still carries the outcome.
+
+Set an optional `contractRevision` such as `r1` on a workflow registry entry to record its developer-assigned evidence revision in saved reports. Increment it when source order, roles, counts or expectations change. Omit it when identity is unknown. The revision is a short counter independent of fixture records and credentials.
+
 | Exit | Meaning |
 | --- | --- |
 | `0` | `PASS`, or successful help, version or list |
