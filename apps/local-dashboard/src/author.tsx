@@ -13,7 +13,10 @@ export type Connection = { project: Project; token: string; model: boolean };
 type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file'; id: string } |
   { kind: 'control'; role: string; name: string })[]; forms: { method: string; controls: number }[] }[] };
 type Preview = { id: string; model: string; instruction: string; input: unknown };
-type Review = { id: string; url: string; plan: Plan; routes: { origin: string; method: string; path: string; query?: string }[] };
+type Review = { id: string; url: string; plan: Plan; pages: string[];
+  routes: { origin: string; method: string; path: string; query?: string }[];
+  staticReads: { resourceTypes: string[]; prefixes: string[]; paths: string[] };
+  limits: { journeyMs: number; observerMs: number; submitMs: number; visibleMs: number } };
 type Status = { progress: string; reports: unknown[]; labels: unknown; error?: string };
 
 const readable = (code: string) => code.toLowerCase().replaceAll('_', ' ').replace(/^./u, (initial) => initial.toUpperCase());
@@ -106,6 +109,40 @@ function EvidenceEditor({ project, expected, update }: { project: Project; expec
   </div>;
 }
 
+function ApprovalDetails({ review, project }: { review: Review; project: Project }) {
+  const origin = new URL(review.url).origin;
+  return <>
+    <h3>Approved scope preview</h3>
+    <p>Workflow <code>{review.plan.workflowId}</code> · Contract {review.plan.contractRevision}</p>
+    <p>{review.plan.objective}</p>
+    <h3>Reviewed actions</h3>
+    <ol>{review.plan.steps.map((step, index) => <li key={index}>
+      {actions[step.action]} · {'path' in step ? <code>{origin}{step.path}</code>
+        : 'fixture' in step ? <>Fixture <code>{step.fixture}</code> · Input ID <code>{step.inputId}</code></>
+          : <>Role <code>{step.locator.role}</code> · Exact name <code>{JSON.stringify(step.locator.name)}</code></>}
+    </li>)}</ol>
+    <h3>Required evidence</h3>
+    <ul>{review.plan.expected.map((source) => <li key={source.id}>
+      {project.observers.find(({ id }) => id === source.id)?.label} <code>{source.id}</code>
+      {' · '}{source.role === 'ui' ? 'Refreshed UI' : 'Independent saved state'} · {source.count} expected
+      {Object.entries(source.fields).map(([key, value]) => <span key={key}> · <code>{key} = {JSON.stringify(value)}</code></span>)}
+    </li>)}</ul>
+    <h3>Authorized browser requests</h3>
+    <p>Start URL <code>{review.url}</code></p>
+    <ul>{review.pages.map((path) => <li key={path}>Page GET / HEAD <code>{origin}{path}</code></li>)}
+      {review.routes.map((route, index) => <li key={index}><code>{route.method} {route.origin}{route.path}{route.query}</code></li>)}</ul>
+    <details><summary>Same-origin assets and request limits</summary>
+      <p>GET and HEAD for {review.staticReads.resourceTypes.join(', ')} resources under these URL prefixes and exact paths.</p>
+      <ul>{[...review.staticReads.prefixes.map((prefix) => `${prefix}*`), ...review.staticReads.paths].map((path) =>
+        <li key={path}><code>{origin}{path}</code></li>)}</ul>
+      <p>Declared GET routes allow HEAD and OPTIONS. A trailing <code>/*</code> on an API route allows one path segment.
+        The submit opens a single POST permit. Redirects and WebSockets are blocked.</p>
+      <p>Journey {review.limits.journeyMs / 1000}s · Saved observer {review.limits.observerMs / 1000}s per source ·
+        Submit {review.limits.submitMs / 1000}s · Visibility wait {review.limits.visibleMs / 1000}s</p>
+    </details>
+  </>;
+}
+
 export function Author({ connection, onReports, viewResults }: {
   connection: Connection; onReports: (reports: unknown[], labels: unknown) => void; viewResults: () => void;
 }) {
@@ -144,6 +181,7 @@ export function Author({ connection, onReports, viewResults }: {
   function clearReview() { setReview(undefined); setConfirmed(false); }
   function changePlan(change: Partial<Plan>) {
     setPlan((value) => value && { ...value, ...change });
+    setResolved(false);
     clearReview();
   }
   function resetDiscovery() {
@@ -155,6 +193,7 @@ export function Author({ connection, onReports, viewResults }: {
     finally { setBusy(''); }
   }
   function generate(previewId: string | null) {
+    clearReview();
     return act('Generating', async () => {
       const generated = await command<{ provider: string; plan: Plan }>(connection, 'generate', { provider, revision, previewId });
       setPlan(generated.plan); setDraftSource(generated.provider); setResolved(false); setPreview(undefined); clearReview();
@@ -237,19 +276,11 @@ export function Author({ connection, onReports, viewResults }: {
               I resolved the draft requirements and reviewed the evidence sources.</label>
             <button className="secondary-button" disabled={!resolved || !plan.expected.some(({ role }) => role === 'ui') || !plan.expected.some(({ role }) => role === 'saved')}
               onClick={() => void act('Preparing approval', async () => {
+                clearReview();
                 setReview(await command<Review>(connection, 'review', { plan, resolved }));
-                setConfirmed(false);
               })}>Prepare approval</button>
-            {review && <div className="review-box"><h3>Approved scope preview</h3>
-              <p>{review.url} · {review.plan.contractRevision}</p>
-              <ul>{review.routes.map((route, index) => <li key={index}>{route.method} {route.origin}{route.path}{route.query}</li>)}</ul>
-              <details open><summary>Reviewed actions and evidence</summary>
-                <ol>{review.plan.steps.map((step, index) => <li key={index}>{actions[step.action]} · {
-                  'path' in step ? step.path : 'fixture' in step ? step.fixture : step.locator.name}</li>)}</ol>
-                <ul>{review.plan.expected.map((source) => <li key={source.id}>
-                  {project.observers.find(({ id }) => id === source.id)?.label} · {source.count} expected
-                  {Object.entries(source.fields).map(([key, value]) => ` · ${key} = ${String(value)}`)}</li>)}</ul>
-              </details>
+            {review && <div className="review-box">
+              <ApprovalDetails review={review} project={project} />
               <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
                 I approve these actions and this evidence contract for a synthetic run.</label>
               <button className="primary-button dark" disabled={!confirmed} onClick={() => void act('Starting execution', async () => {

@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -31,21 +32,37 @@ const env = { ...process.env, TRACE_FOUNDER_MODE: mode, TRACE_FOUNDER_API: api,
   NO_PROXY: 'localhost,127.0.0.1', PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1' };
 const childEnv = { ...env, ANTHROPIC_API_KEY: '', USERX_ANTHROPIC_MODEL: '' };
 const children = [];
+let input;
 let stopped = false;
 function stop(code) {
   if (stopped) return;
   stopped = true;
   process.exitCode = code;
-  for (const child of children) child.kill();
+  input?.close();
+  for (const child of children) {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) continue;
+    if (process.platform === 'win32') {
+      // The Windows Python venv launcher has a separate interpreter process.
+      const result = spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'],
+        { stdio: 'ignore', windowsHide: true, timeout: 4000 });
+      if (result.status !== 0) child.kill();
+    } else child.kill();
+  }
 }
 function start(binary, args, cwd, env) {
-  const child = spawn(binary, args, { cwd: fileURLToPath(cwd), env, stdio: 'inherit', windowsHide: true });
+  const child = spawn(binary, args, { cwd: fileURLToPath(cwd), env, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
   children.push(child);
   child.on('error', () => stop(1));
   child.on('exit', (code) => stop(code ?? 1));
 }
 process.once('SIGINT', () => stop(0));
 process.once('SIGTERM', () => stop(0));
+if (process.stdin.isTTY) {
+  input = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  input.once('line', () => stop(0));
+  input.once('SIGINT', () => stop(0));
+  process.stdout.write('Press Enter to stop UserX and the isolated Trace servers.\n');
+}
 
 async function waitFor(url) {
   const end = Date.now() + 45_000;

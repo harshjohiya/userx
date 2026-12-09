@@ -61,7 +61,9 @@ test('rejects rebinding host, cross-origin requests, direct API visits and missi
 
 test('only the reviewed plan runs once and running work cancels without proving a business failure', async (t) => {
   let started = 0;
-  const service = await fixture(t, { hooks: { workflow(_scope, plan) {
+  let executed;
+  const service = await fixture(t, { hooks: { workflow(scope, plan) {
+    executed = { scope, plan };
     return { expected: plan.expected, timeouts: { journeyMs: 3000, observerMs: 100 },
       async journey(signal) { started++; await delay(2000, undefined, { signal }); },
       observers: plan.expected.map(({ id }) => ({ id, observe: () => ({ status: 'unavailable' }) })) };
@@ -76,8 +78,16 @@ test('only the reviewed plan runs once and running work cancels without proving 
   changed.expected[0].count += 1;
   assert.deepEqual(await read(command('review', { plan: changed, resolved: true })), { error: 'CONTRACT_REVISION_CONFLICT' });
   const approved = await read(command('review', { plan, resolved: true }));
+  const reviewed = structuredClone(approved);
+  approved.plan.steps[0].path = '/meetings';
+  approved.plan.expected[1].fields.summary = false;
+  approved.routes[0].path = '/changed';
   assert.deepEqual(await read(command('execute', { id: approved.id, approved: true, plan: changed })), { error: 'INVALID_COMMAND' });
   assert.equal((await read(command('execute', { id: approved.id, approved: true }))).progress, 'RUNNING_JOURNEY');
+  assert.deepEqual(executed.plan, reviewed.plan);
+  assert.deepEqual(executed.scope.requests, reviewed.routes);
+  assert.deepEqual(executed.scope.pages, reviewed.pages);
+  assert.equal(executed.scope.url, reviewed.url);
   for (let i = 0; i < 50 && !started; i++) await delay(10);
   assert.equal(started, 1);
   await command('cancel', {});

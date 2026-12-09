@@ -58,16 +58,31 @@ npm --prefix apps/local-dashboard ci --ignore-scripts
 npx playwright install chromium
 ```
 
-Use the existing private Trace founder snapshot and Python environment described in the [Trace walkthrough](../../examples/assisted-trace/README.md). Set its Python path once per shell. Then one command starts the isolated Trace frontend, backend, and UserX at http://127.0.0.1:4179.
+Use the existing private Trace founder snapshot and Python environment described in the [Trace walkthrough](../../examples/assisted-trace/README.md). On the founder's Windows workstation, start from the UserX worktree with this PowerShell command.
 
 ```powershell
-$env:TRACE_FOUNDER_PYTHON = 'H:/my_project/Trace/venv/Scripts/python.exe'
-npm run userx:trace
+Set-Location 'H:\my_project\userx\.cleanup-work'
+$env:TRACE_FOUNDER_PYTHON = 'H:\my_project\Trace\venv\Scripts\python.exe'
+npm.cmd run userx:trace -- baseline
 ```
 
-Select **Trace (Synthetic)**. Enter a synthetic objective and discover its allowed pages. Generate a deterministic draft, add **Submit with button** and a wait for **Processing complete**, and select the Trace evidence template. Review the evidence, prepare approval, and explicitly approve execution. Inspect the run and save its redacted report from **Run history**.
+Wait for **UserX is ready**, then open http://127.0.0.1:4179. The launcher starts the isolated Trace frontend, backend, and UserX in the terminal. Ports 5173, 18771 and 4179 must be free for the default launch.
 
-To see the controlled saved-summary failure, use `npm run userx:trace -- fault`. The `recovery` mode starts with a fresh fixture and the original write. The `diagnostic` mode makes the independent reader unavailable. Import a saved failure into the recovery session and select **Compare runs**. The run history is in memory and can be exported as JSON. The accepted `r1` declaration is pinned to the Trace evidence template. Use a new revision when changing the declaration and keep revision identifiers consistent across sessions.
+1. In **Author a workflow**, select **Trace (Synthetic)**, keep the prefilled URL, and enter an objective such as “Upload a synthetic audio recording and verify the saved meeting.” Select **Discover application** and **Generate draft** with the deterministic planner.
+2. Keep **Navigate** and **Attach synthetic file** in order. Select **Add step** with **Submit with button**, then choose **Process with Trace**. In **New action**, select **Wait for visible control**, add it, and set **Role** to `heading` and **Control** to **Processing complete**.
+3. Select **Use Trace evidence template**. Keep `r1` for the unchanged template. Review **Draft requirements**, confirm that you resolved them, then select **Prepare approval**. The preview shows exact locator roles and names, the attachment input, typed evidence expectations, allowed pages and request routes.
+4. Confirm the reviewed scope and select **Approve and execute**. Use **View results** to inspect the execution status and evidence. Select **Save report** to keep a redacted JSON report across restarts. Use **Cancel operation** to stop local execution if needed. A request already accepted by Trace can still finish.
+
+Repeat those steps with each mode. Press **Enter** in the launcher terminal and wait for the PowerShell prompt before starting the next mode. Refresh the dashboard after the new launcher prints **UserX is ready**. The new service issues a fresh browser session and uses a fresh isolated Trace fixture.
+
+| Mode | PowerShell command | Expected result |
+| --- | --- | --- |
+| Baseline | `npm.cmd run userx:trace -- baseline` | PASS with both sources matching |
+| Fault | `npm.cmd run userx:trace -- fault` | FAIL with a matching refreshed list and mismatched saved state |
+| Recovery | `npm.cmd run userx:trace -- recovery` | PASS after the original write is restored |
+| Unavailable observer | `npm.cmd run userx:trace -- diagnostic` | INCONCLUSIVE with a matching list and unknown saved state |
+
+Save the fault report before stopping the process. After the recovery run, use **Import reports** to load the saved fault report, then **Compare runs** to select the failed run as reference and the recovery run as comparison. Use a new revision when changing the evidence declaration and keep revision identifiers consistent across sessions.
 
 For an already-running authorized Trace fixture with its synthetic credentials configured server-side, use `npm run userx:local`. The project and trusted observer registration are defined in [project.mjs](../../packages/local-product/project.mjs). The browser can select the registered URL and its declared pages. A maintainer adds other trusted project registrations in local source. RiskLens still requires its actual backend.
 
@@ -94,6 +109,18 @@ foreach ($mode in @('baseline', 'fault', 'recovery', 'diagnostic')) {
 ### Optional Anthropic planner
 
 Set `ANTHROPIC_API_KEY` and `USERX_ANTHROPIC_MODEL` in the UserX server environment before launching. Choose a model with structured output support. In the dashboard, select **Anthropic**, review the exact prompt data, then choose **Send reviewed input**. The adapter uses the Anthropic Messages endpoint with a JSON schema, a 1,400-output-token limit, an 18-second deadline, and local plan validation. The deterministic planner remains available when model credentials or the model response are unavailable. [Anthropic structured outputs documentation](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+
+If you choose to use your own authorized credentials on Windows, set them in the same PowerShell session as the launcher.
+
+```powershell
+$key = Read-Host 'Anthropic API key' -AsSecureString
+$env:ANTHROPIC_API_KEY = [System.Net.NetworkCredential]::new('', $key).Password
+Remove-Variable key
+$env:USERX_ANTHROPIC_MODEL = Read-Host 'Anthropic model ID'
+npm.cmd run userx:trace -- baseline
+```
+
+After stopping UserX, clear these variables with `Remove-Item Env:ANTHROPIC_API_KEY, Env:USERX_ANTHROPIC_MODEL`.
 
 The transmitted fields are the operator’s objective, separately allowlisted labels and controls, bounded page paths and form metadata, and the names and fields of registered synthetic evidence slots. Review the visible input for sensitive text. Browser state, credentials, observer results and record values stay local. The API key is used in the provider request header. Provider fixtures cover valid and invalid output, timeout and sanitization. No authorized provider credentials were used for the Trace runs.
 

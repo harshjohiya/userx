@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { approve, deterministicPlanner, plannerInput, readApproval, validatePlan, validateSession } from '../assisted-journey/plan.mjs';
-import { discover, workflowFromApproval } from '../assisted-journey/browser.mjs';
+import { discover, staticReads, workflowFromApproval, workflowLimits } from '../assisted-journey/browser.mjs';
 import { runWorkflow } from '../outcome-core/src/workflow.ts';
 import { savedReport, sdkVersion, workflowReport } from '../cli/report.mjs';
 import { anthropicPlan, instruction, modelDraft } from './anthropic.mjs';
@@ -104,19 +104,22 @@ export function createSession(project, model, hooks = {}) {
       const signature = contractKey(plan.expected);
       if (revisions.has(scope.contractRevision) && revisions.get(scope.contractRevision) !== signature) fail('CONTRACT_REVISION_CONFLICT');
       if (!revisions.has(scope.contractRevision) && revisions.size >= 100) fail('REVISION_LIMIT');
-      review = { id: randomUUID(), scope, plan, signature };
-      return { id: review.id, plan, routes: scope.requests, url: scope.url };
+      const snapshot = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`);
+      review = { id: randomUUID(), snapshot, signature };
+      return structuredClone({ id: review.id, plan: snapshot.plan, url: snapshot.scope.url,
+        pages: snapshot.scope.pages, routes: snapshot.scope.requests, staticReads, limits: workflowLimits });
     }
     if (action === 'execute') {
       exact(payload, ['id', 'approved']);
       if (payload.approved !== true || !review || review.id !== payload.id) fail('PLAN_REVIEW_REQUIRED');
-      const { scope, plan, signature } = review;
-      const approved = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`);
+      const { snapshot, signature } = review;
       review = undefined;
+      const scope = snapshot.scope;
+      const plan = readApproval(snapshot, scope);
       revisions.set(scope.contractRevision, signature);
       sourceLabels[scope.contractRevision] = Object.fromEntries(plan.expected.map(({ id }, index) =>
         [`source-${index + 1}`, observers.find((observer) => observer.id === id).label]));
-      const options = (hooks.workflow ?? workflowFromApproval)(scope, readApproval(approved, scope), fixture);
+      const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture);
       void task('RUNNING_JOURNEY', async (signal) => {
         const sdk = await sdkVersion();
         const outcome = await runWorkflow({ ...options, signal, async journey(journeySignal) {
