@@ -14,6 +14,8 @@ The generic outcome core under `packages/outcome-core/` was merged in [PR #20](h
 
 With an authorized tarball in your Playwright project, run `npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.1.tgz` and import `classifyOutcome` from `@userx/outcome-core`. The [package README](packages/outcome-core/README.package.md) covers checking the archive, observing your app, and diagnosing a failure. The [MIT license](packages/outcome-core/LICENSE) covers the outcome-core implementation and approved package materials.
 
+The private alpha.2 candidate adds [`classifyEvidence`](packages/outcome-core/README.package.md#multiple-required-sources) for multiple independent observations with redacted diagnostics. The accepted alpha.1 archive remains frozen. [Trace founder evaluation](docs/development.md#trace-founder-evaluation)
+
 ## Run the existing experiment
 
 With repository access, Node 24 or newer and npm:

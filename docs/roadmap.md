@@ -2,6 +2,12 @@
 
 Audited 2026-11-21 against main `c154730` (PR #20 merged after PR #21). This is the direction document; [task.md](task.md) owns actionable work and progress. GitHub Issues own significant task discussion. No product GO, public release or measured helper advantage is implied by this plan. Phases 4 onward are conditional, not a committed feature backlog.
 
+## Bounded experiment after alpha.1
+
+The maintainer authorized a private multi-source evidence experiment after the Trace founder run. It tests whether named required observations and redacted per-source diagnostics make a real storage contradiction easier to identify. The initial proof is Trace meeting deletion across the refreshed UI and six storage surfaces, with unchanged native Playwright and alpha.1 comparisons. The package remains local and experimental. See [UX-036–UX-038](task.md#ux-036) and [Issue #19](https://github.com/harshjohiya/userx/issues/19#issuecomment-7544312790).
+
+Independent developer validation and comparative effort remain open under Issue #17. RiskLens stays blocked on the actual backend. Product scope remains **NEEDS CLARIFICATION**.
+
 ## 1. Vision and scope
 
 Help developers verify that important SaaS user journeys produce their intended business outcomes, with inspectable evidence and repeatable checks. Start with solo developers and small teams already using Playwright, authorized local/staging access and synthetic fixtures.

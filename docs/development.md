@@ -25,6 +25,23 @@ The [developer preview](../examples/developer-preview/README.md) installs and ru
 
 The [private tarball experiment](../packages/outcome-core/README.md#install-the-private-tarball) stages the same fixtures and checks with direct package imports in a separate directory.
 
+## Trace founder evaluation
+
+Internal founder evidence on Trace `8ecb1ca2db422a28502f25072fd72403976896d4`. The original alpha.1 run and the alpha.2 rerun used a loopback React/FastAPI stack, Trace JWT verification with a dedicated local signing fixture, FFmpeg, SQLite and ChromaDB. Transcription, extraction generation and embeddings were deterministic substitutes. These runs do not measure semantic AI quality or developer productivity. RiskLens `ef5fd76504e8c4ae1a4a9cebf3a29134cbe02a32` remains untested because its backend gitlink has no accessible checkout.
+
+| Rerun case | Native Playwright | Alpha.1 | Alpha.2 |
+| --- | --- | --- | --- |
+| Processing and independent reads | PASS | PASS | PASS |
+| Identical upload deduplicated | PASS | PASS | PASS |
+| Complete deletion | PASS | PASS | PASS |
+| Authenticated storage observer returned 503 | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE |
+| Registry write deliberately suppressed | FAIL | FAIL | FAIL |
+| Registry write restored, fresh fixture | PASS | PASS | PASS |
+
+The authorized storage probe read extraction JSON, transcript JSON, both Chroma collections, audio files and the hash registry for the fixture. The app reported deletion success and the refreshed UI was empty in the controlled fault. The controlled hook recorded activation and the probe counted one retained registry entry. The five other storage counts were zero. Native Playwright emitted `saved.count` and alpha.1 emitted `READ_COUNT_MISMATCH` without identifying the registry. The trace adapter separately attached the named `after` counts to diagnose the residual. In alpha.2 the first six assessments were `MATCH`, with `source-7` `MISMATCH / SOURCE_COUNT_MISMATCH`. The developer's local declaration maps that reference to the hash registry. All seven assessments matched after the write was restored. On the 503 control the UI matched and all six storage sources were `UNKNOWN`.
+
+Native used a 20-line shared comparator plus the same authenticating observer and browser steps. Alpha.1 used a single classifier call and the custom residual-count breakdown. Alpha.2 still uses the same probes and browser flow and adds a 22-line [deletion input adapter](../tests/outcome-core/trace-deletion-evidence.mjs), including validation and declaration. It needs no second classification routine to identify the failing source. Native could report a named assertion with equivalent information and comparable integration work. The observed gain is a standard, redacted diagnostic and explicit unknown sources. The six automated cases showed no verdict disagreement or observed false PASS or false FAIL. Keep this evidence separate from [the independent study](https://github.com/harshjohiya/userx/issues/17).
+
 ## Preliminary release review
 
 - [PR #29](https://github.com/harshjohiya/userx/pull/29) accepted the private `0.1.0-alpha.0` artifact. For `0.1.0-alpha.1`, the maintainer confirmed the necessary contribution and reuse rights and approved MIT with copyright `Copyright (c) 2026 Harsh`. The approval covers the outcome-core implementation and authorized package materials. [Package license](../packages/outcome-core/LICENSE)

@@ -34,6 +34,10 @@ flowchart TD
 
 `examples/baseline-saas/` is the controlled in-memory application, not UserX product code. `tests/baseline/` holds native assertions; `tests/helper-experiment/` compares classifier decisions. `experiments/real-app-vikunja/` owns app-specific setup, reads and controlled mutations. `scripts/` checks fresh reports, expected defects and parity; `playwright*.config.ts` configures execution. `studies/vikunja-cb/` contains deliberately unfinished participant tests, not a finished integration SDK.
 
+### Multi-source experiment
+
+The package entry re-exports the frozen `classifyOutcome` and the additive `classifyEvidence`. The latter joins independent declarations and observations by exact caller IDs, validates envelopes and trust flags, and delegates scalar and row validation to the existing classifier. The frozen study source stays at its original path and bytes. The new result retains all required assessments using declaration positions such as `source-7`. Tests own the local label mapping and collection of evidence. See the [package contract and precedence](../packages/outcome-core/README.package.md#multiple-required-sources).
+
 ## Execution and rerun
 
 ```mermaid
