@@ -1,0 +1,142 @@
+import { chromium } from '@playwright/test';
+import { reviewedDiscovery } from './plan.mjs';
+
+const assets = new Set(['script', 'stylesheet', 'image', 'font']);
+const assetPath = /^(?:\/(?:src|assets|node_modules\/\.vite|@id)\/|\/@vite\/(?:client|env)$|\/node_modules\/vite\/dist\/client\/env\.mjs$|\/(?:@react-refresh|favicon\.svg|vite\.svg)$)/u;
+
+function allowedPage(scope, url) {
+  return url.origin === new URL(scope.url).origin && scope.pages.includes(url.pathname) && !url.search && !url.hash;
+}
+
+export function allowsRequest(scope, request, { discovery = true, permitWrite = false } = {}) {
+  const url = new URL(request.url);
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return false;
+  if (request.resourceType === 'document') return read && request.mainFrame && allowedPage(scope, url);
+  if (read && assets.has(request.resourceType) && url.origin === new URL(scope.url).origin && assetPath.test(url.pathname)) return true;
+  const matchesRoute = ({ origin, path, query = '' }) => origin === url.origin && url.search === query && !url.hash &&
+    (path.endsWith('/*') ? url.pathname.startsWith(path.slice(0, -1)) && /^[a-zA-Z0-9_-]+$/u.test(url.pathname.slice(path.length - 1))
+      : url.pathname === path);
+  if (request.method === 'OPTIONS') {
+    return scope.requests.some((rule) => matchesRoute(rule) &&
+      (rule.method === 'GET' || (!discovery && permitWrite && rule.method === 'OPTIONS')));
+  }
+  if (!read && (discovery || request.method !== 'POST' || !permitWrite)) return false;
+  return scope.requests.some((rule) => matchesRoute(rule) && rule.method === (request.method === 'HEAD' ? 'GET' : request.method));
+}
+
+async function withPage(scope, seed, discovery, signal, body) {
+  if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
+  const browser = await chromium.launch({ timeout: 8_000 });
+  const cancel = () => { void browser.close().catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
+    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7_000);
+    const controls = { permitWrite: false };
+    await context.routeWebSocket('**/*', (socket) => socket.close());
+    await context.route('**/*', async (route) => {
+      const req = route.request();
+      try {
+        if (!allowsRequest(scope, { url: req.url(), method: req.method(), resourceType: req.resourceType(),
+          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() }, { discovery, permitWrite: controls.permitWrite })) {
+          await route.abort('blockedbyclient');
+          return;
+        }
+        if (req.method() === 'POST') controls.permitWrite = false;
+        // Playwright normally follows redirects without applying this route to each hop.
+        const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 7_000 });
+        if (response.status() >= 300 && response.status() < 400) await route.abort('blockedbyclient');
+        else await route.fulfill({ response });
+      } catch {
+        await route.abort('failed').catch(() => {});
+      }
+    });
+    return await body(page, controls);
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    await browser.close().catch(() => {});
+  }
+}
+
+async function navigate(page, scope, path) {
+  const response = await page.goto(new URL(path, scope.url).href, { timeout: 8_000, waitUntil: 'domcontentloaded' });
+  if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
+}
+
+export async function discover(scope, seed = {}, signal) {
+  return withPage(scope, seed, true, signal, async (page) => {
+    await navigate(page, scope, new URL(scope.url).pathname);
+    // A trusted fixture can identify a ready synthetic UI using a reviewed heading name.
+    if (scope.labels.includes(seed.readyHeading)) await page.getByRole('heading', { name: seed.readyHeading, exact: true }).waitFor({ state: 'visible' });
+    const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
+      const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+      const nameOf = (node) => (node.getAttribute('aria-label') ?? node.textContent ?? '').trim().replace(/\s+/gu, ' ');
+      const controls = [];
+      for (const node of document.querySelectorAll('button,a[href],h1,h2,h3,[role],input,select')) {
+        if (node instanceof HTMLInputElement && node.type === 'file') {
+          const binding = fileInputs.find(({ id }) => id === node.id);
+          if (binding && [...(node.labels ?? [])].some((label) => visible(label) && labels.includes(nameOf(label.querySelector('h3') ?? label)))) {
+            controls.push({ kind: 'file', id: binding.id });
+          }
+          continue;
+        }
+        if (!visible(node)) continue;
+        const name = nameOf(node);
+        if (!labels.includes(name)) continue;
+        const role = node.getAttribute('role') ?? ({ BUTTON: 'button', A: 'link', H1: 'heading', H2: 'heading', H3: 'heading', SELECT: 'combobox' })[node.tagName]
+          ?? (node instanceof HTMLInputElement && node.type === 'checkbox' ? 'checkbox' : 'textbox');
+        if (['button', 'link', 'heading', 'textbox', 'checkbox', 'combobox'].includes(role)) controls.push({ kind: 'control', role, name });
+      }
+      const links = [...document.querySelectorAll('a[href]')].filter(visible).flatMap((link) => {
+        const url = new URL(link.href, location.href);
+        return url.origin === location.origin && !url.search && !url.hash && pages.includes(url.pathname) ? [url.pathname] : [];
+      });
+      const forms = [...document.forms].filter(visible).map((form) => ({ method: form.method.toUpperCase() === 'POST' ? 'POST' : 'GET', controls: form.elements.length }));
+      return { controls: controls.slice(0, 40), links: [...new Set(links)].slice(0, 12), forms: forms.slice(0, 12) };
+    }, { labels: scope.labels, pages: scope.pages, fileInputs: scope.fileInputs });
+    return reviewedDiscovery(scope, collected);
+  });
+}
+
+export function workflowFromApproval(scope, plan, fixture) {
+  return {
+    expected: plan.expected,
+    timeouts: { journeyMs: 45_000, observerMs: 8_000 },
+    async journey(signal) {
+      const seed = await fixture.setup('execution', signal);
+      return withPage(scope, seed, false, signal, async (page, controls) => {
+        for (const step of plan.steps) {
+          if (signal.aborted) throw new Error('BROWSER_CANCELLED');
+          if (step.action === 'navigate') await navigate(page, scope, step.path);
+          else if (step.action === 'attach') {
+            const asset = seed.assets?.[step.fixture];
+            if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
+            await page.locator(`#${step.inputId}`).setInputFiles(asset);
+          } else {
+            const target = page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
+            if (step.action === 'click') {
+              controls.permitWrite = true;
+              await target.click();
+            } else await target.waitFor({ state: 'visible', timeout: 25_000 });
+          }
+        }
+        controls.permitWrite = false;
+        const ui = new Map();
+        for (const source of plan.expected.filter(({ role }) => role === 'ui')) {
+          const observer = fixture.ui?.[source.id];
+          try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
+        }
+        return { seed, ui };
+      });
+    },
+    observers: plan.expected.map(({ id, role }) => ({ id,
+      observe: ({ seed, ui }, signal) => {
+        if (role === 'ui') return ui.get(id) ?? { status: 'unavailable' };
+        const observer = fixture.saved?.[id];
+        return typeof observer === 'function' ? observer(seed, signal) : { status: 'unavailable' };
+      } })),
+  };
+}

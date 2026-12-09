@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "assisted-meeting-processing",
+  "contractRevision": "r1",
+  "objective": "Upload a synthetic audio recording and verify that a processed meeting and its saved artifacts appear.",
+  "preconditions": [
+    "Use an authorized synthetic fixture and a clean starting state."
+  ],
+  "steps": [
+    {
+      "action": "navigate",
+      "path": "/dashboard"
+    },
+    {
+      "action": "attach",
+      "inputId": "meeting-upload",
+      "fixture": "sample-audio"
+    }
+  ],
+  "uiOutcomes": [
+    "Verify refreshed UI evidence for the objective."
+  ],
+  "savedEvidence": [
+    "Supply an independent, authorized saved-state observer for the expected result."
+  ],
+  "unknowns": [
+    "Confirm the action that submits the workflow.",
+    "Choose a terminal UI observation and the saved-state contract."
+  ],
+  "expected": []
+}

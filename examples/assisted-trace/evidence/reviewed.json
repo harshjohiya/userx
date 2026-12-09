@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "assisted-meeting-processing",
+  "contractRevision": "r1",
+  "objective": "Upload a synthetic audio recording and verify that a processed meeting and its saved artifacts appear.",
+  "preconditions": [
+    "Use an authorized synthetic fixture and a clean starting state."
+  ],
+  "steps": [
+    {
+      "action": "navigate",
+      "path": "/dashboard"
+    },
+    {
+      "action": "attach",
+      "inputId": "meeting-upload",
+      "fixture": "sample-audio"
+    },
+    {
+      "action": "click",
+      "locator": {
+        "name": "Process with Trace",
+        "role": "button"
+      }
+    },
+    {
+      "action": "wait-visible",
+      "locator": {
+        "name": "Processing complete",
+        "role": "heading"
+      }
+    }
+  ],
+  "uiOutcomes": [
+    "Observe the completion heading, then independently read the refreshed meeting list with one matching title."
+  ],
+  "savedEvidence": [
+    "Require one scoped saved meeting with the matching title, extraction, transcript, owner and deterministic synthetic summary."
+  ],
+  "unknowns": [],
+  "expected": [
+    {
+      "id": "meeting-list",
+      "role": "ui",
+      "count": 1,
+      "fields": {
+        "title": "Founder fixture meeting"
+      }
+    },
+    {
+      "id": "saved-meeting",
+      "role": "saved",
+      "count": 1,
+      "fields": {
+        "title": "Founder fixture meeting",
+        "extraction": true,
+        "transcript": true,
+        "ownership": true,
+        "summary": true
+      }
+    }
+  ]
+}

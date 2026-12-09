@@ -29,6 +29,8 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 | <a id="ux-037"></a>UX-037 Verify storage diagnostics in Trace | Done | Six founder cases agreed across native, alpha.1 and alpha.2. The hash-registry fault identified `source-7`, and all seven assessments matched after the fresh rerun. [Founder evidence](development.md#trace-founder-evaluation) |
 | <a id="ux-038"></a>UX-038 Prepare the private alpha.2 package | Done | Four compatibility lanes matched SHA-256 `27347545f341b723e24418c3a16174cbad11d9d5a6db0ae902599160414e6189`. The accepted alpha.1 digest was verified after merge. [Package CI](https://github.com/harshjohiya/userx/actions/runs/48258293042) |
 | <a id="ux-039"></a>UX-039 Run registered workflows with a local CLI | Done | Reviewed head `5172d62` passed all 14 CI jobs and merged as `589a47c`. Windows, Linux and macOS terminal tests passed. Six Trace CLI cases agreed with native Playwright and direct SDK. [PR #34](https://github.com/harshjohiya/userx/pull/34) |
+| <a id="ux-040"></a>UX-040 Inspect redacted reports in a local dashboard | Done | Reviewed head `0efee77` passed the dashboard and CLI workflows and merged as `ea3c65b`. The final review covered contradictory reports, revision-scoped comparisons and local source labels. [PR #35](https://github.com/harshjohiya/userx/pull/35) |
+| <a id="ux-041"></a>UX-041 Draft and approve one real workflow from a synthetic objective | In Progress | Private founder experiment with Trace and the deterministic planner. Live-model output and independent developer value remain untested. [Example](../examples/assisted-trace/README.md) |
 
 ## Phase 0 / M0
 

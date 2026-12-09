@@ -8,6 +8,7 @@
   "scripts": {
     "userx": "node packages/cli/userx.mjs",
     "test:cli": "node --test packages/cli/userx.test.mjs",
+    "test:authoring": "node --test packages/assisted-journey/authoring.test.mjs",
     "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",
     "typecheck": "tsc --noEmit",
     "test:baseline": "playwright test",

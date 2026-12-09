@@ -8,6 +8,8 @@ Try the [private local CLI](packages/cli/README.md) from this checkout to list r
 
 Open the [local dashboard](apps/local-dashboard/README.md) to import saved CLI reports, inspect evidence, and compare runs. The dashboard includes six sanitized reports from the isolated Trace evaluation.
 
+Try the [private assisted-authoring experiment](examples/assisted-trace/README.md) to draft a Trace journey from an objective, review it, and view the resulting CLI reports.
+
 ## What works today
 
 TypeScript/Node research tests sign in, create a project and task, refresh, and compare UI with a separate authorized state read. Main includes a task-specific classifier, native Playwright comparison, Vikunja controls, and a prepared participant study kit. Controlled missing/duplicate records are injected research conditions, not discovered Vikunja bugs.
