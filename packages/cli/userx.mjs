@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-import { randomUUID } from 'node:crypto';
 import { open, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runWorkflow } from '../outcome-core/src/workflow.ts';
+import { cliVersion as version, savedReport, sdkVersion, workflowReport } from './report.mjs';
 
-const version = '0.1.0-alpha.4';
 const help = `UserX local workflow runner
 
   userx --help
@@ -115,7 +114,7 @@ async function run(args) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   let report;
-  let sdkVersion;
+  let sdk;
   process.on('SIGINT', cancel);
   process.on('SIGTERM', cancel);
   try {
@@ -135,8 +134,7 @@ async function run(args) {
         fail('REPORT_UNWRITABLE');
       }
       try {
-        const sdk = await readFile(new URL('../outcome-core/package.json', import.meta.url), 'utf8');
-        sdkVersion = JSON.parse(sdk).version;
+        sdk = await sdkVersion();
         const dir = await realpath(dirname(resolve(reportPath)));
         if (process.platform === 'win32' && dir.startsWith('\\\\')) fail('REPORT_UNWRITABLE');
         report = await open(reportPath, 'wx');
@@ -145,14 +143,11 @@ async function run(args) {
       }
     }
     const outcome = await runWorkflow({ ...options, signal: controller.signal });
-    const stdoutReport = { schemaVersion: 1, workflowId, ...outcome };
+    const stdoutReport = workflowReport(workflowId, outcome);
     print(stdoutReport);
     if (report) {
       try {
-        await report.writeFile(`${JSON.stringify({ ...stdoutReport, metadata: {
-          runId: randomUUID(), recordedAt: new Date().toISOString(), cliVersion: version, sdkVersion,
-          ...(contractRevision === undefined ? {} : { contractRevision }),
-        } }, null, 2)}\n`, 'utf8');
+        await report.writeFile(`${JSON.stringify(savedReport(stdoutReport, sdk, contractRevision), null, 2)}\n`, 'utf8');
         await report.close();
         report = undefined;
       } catch {

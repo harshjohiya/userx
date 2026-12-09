@@ -1,0 +1,9 @@
+{
+  "provider": "deterministic",
+  "actions": [
+    "navigate",
+    "/dashboard",
+    "attach",
+    "meeting-upload"
+  ]
+}

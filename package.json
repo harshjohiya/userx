@@ -7,6 +7,9 @@
   "bin": { "userx": "packages/cli/userx.mjs" },
   "scripts": {
     "userx": "node packages/cli/userx.mjs",
+    "userx:local": "npm --prefix apps/local-dashboard run build && node packages/local-product/server.mjs",
+    "userx:trace": "npm --prefix apps/local-dashboard run build && node examples/assisted-trace/founder/start.mjs",
+    "test:local-product": "node --test packages/local-product/product.test.mjs",
     "test:cli": "node --test packages/cli/userx.test.mjs",
     "test:authoring": "node --test packages/assisted-journey/authoring.test.mjs",
     "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",

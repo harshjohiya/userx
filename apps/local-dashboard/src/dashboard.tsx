@@ -1,4 +1,5 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Author, type Connection } from './author';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
@@ -24,10 +25,18 @@ function Badge({ value }: { value: string }) {
 function RunDetails({ run, labels }: { run: Run; labels: Labels }) {
   const { report } = run;
   const assessments = new Map(report.decision.assessments.map((source) => [source.ref, source]));
+  function download() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `userx-run-${run.index}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return <section className="panel details" aria-labelledby="detail-title">
     <div className="panel-heading">
       <div><p className="muted detail-kicker">{runLabel(run)} · {timeFor(run)}</p><h2 id="detail-title">{workflowName(report.workflowId)}</h2></div>
-      <Badge value={report.decision.verdict} />
+      <div className="author-inline"><Badge value={report.decision.verdict} /><button className="secondary-button" onClick={download}>Save report</button></div>
     </div>
     <dl className="run-metadata">
       <div><dt>Execution</dt><dd>{readable(report.journey)}</dd></div>
@@ -115,11 +124,44 @@ export function Dashboard() {
   const [workflow, setWorkflow] = useState('');
   const [verdict, setVerdict] = useState<Verdict | ''>('');
   const [selected, setSelected] = useState<number>();
-  const [view, setView] = useState<'history' | 'compare'>('history');
+  const [view, setView] = useState<'history' | 'compare' | 'author'>('history');
+  const [connection, setConnection] = useState<Connection>();
   const [message, setMessage] = useState('');
   const [importing, setImporting] = useState(false);
   const reportPicker = useRef<HTMLInputElement>(null);
   const labelPicker = useRef<HTMLInputElement>(null);
+  const lastLabels = useRef('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/bootstrap', { signal: controller.signal }).then(async (response) => {
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
+      const data = await response.json() as Connection;
+      if (data.token && data.project) { setConnection(data); setView('author'); }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const receiveRuns = useCallback((incoming: unknown[], localLabels: unknown) => {
+    const serialized = JSON.stringify(localLabels);
+    if (serialized !== lastLabels.current) {
+      try { setLabels(parseLabels(serialized)); lastLabels.current = serialized; } catch { /* keep the last validated map */ }
+    }
+    if (!incoming.length) return;
+    setRuns((current) => {
+      const seen = new Set(current.map(({ report }) => report.metadata?.runId));
+      const next = [...current];
+      for (const value of incoming) {
+        try {
+          const report = parseReport(JSON.stringify(value));
+          if (!report.metadata || seen.has(report.metadata.runId) || next.length >= runLimit) continue;
+          seen.add(report.metadata.runId);
+          next.push({ index: next.length + 1, report });
+        } catch { /* local reports use the same validation boundary as file imports */ }
+      }
+      return next.length === current.length ? current : next;
+    });
+  }, []);
 
   async function importReports(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -180,6 +222,8 @@ export function Dashboard() {
     <aside className="sidebar" aria-label="Project navigation">
       <div className="project"><span className="project-label">Project</span><div className="project-name"><span className="project-icon">{labels.project.slice(0, 1).toUpperCase()}</span>{labels.project}</div></div>
       <nav className="navigation" aria-label="Dashboard views">
+        {connection && <button aria-current={view === 'author' ? 'page' : undefined} onClick={() => setView('author')}>
+          <span className="nav-symbol">＋</span>Author a workflow</button>}
         <button aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}><span className="nav-symbol">▤</span>Run history</button>
         <button aria-current={view === 'compare' ? 'page' : undefined} onClick={() => setView('compare')}><span className="nav-symbol">⇄</span>Compare runs</button>
       </nav>
@@ -190,6 +234,9 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
+      {connection && <div hidden={view !== 'author'}><Author connection={connection} onReports={receiveRuns}
+        viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} /></div>}
+      <div hidden={view === 'author'}>
       <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">Imported reports · Unverified · Kept in this tab</p></div></div>
       {message && <p className="import-status" role="status">{message}</p>}
       <div className="metrics" aria-label="Verdict counts">
@@ -216,6 +263,7 @@ export function Dashboard() {
           </section>
           {current && <RunDetails run={current} labels={labels} />}
         </div> : <section className="panel empty-state"><h2>Import your first run</h2><p>Select one or more JSON reports saved by the UserX CLI.</p>{importButton('primary-button dark')}</section>}
+      </div>
     </main>
   </div>;
 }

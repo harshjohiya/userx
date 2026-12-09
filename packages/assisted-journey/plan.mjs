@@ -159,14 +159,20 @@ export function reviewedDiscovery(scope, discovery) {
   return { controls, links, forms };
 }
 
-export async function propose(scope, discovery, provider = deterministicPlanner) {
+export function plannerInput(scope, discovery) {
   // Select only reviewed strings and structured controls. Page instructions and fixture values never enter the provider input.
   const found = reviewedDiscovery(scope, discovery);
   const controls = found.controls.map((item) => item.kind === 'file'
     ? { ...item, fixture: scope.fileInputs.find(({ id }) => id === item.id).fixture } : item);
-  const input = { workflowId: scope.workflowId, contractRevision: scope.contractRevision, objective: scope.objective,
+  const pages = Array.isArray(discovery?.pages) ? discovery.pages.slice(0, 4).flatMap((entry) => scope.pages.includes(entry?.path)
+    ? [{ path: entry.path, ...reviewedDiscovery(scope, entry) }] : []) : [];
+  return { workflowId: scope.workflowId, contractRevision: scope.contractRevision, objective: scope.objective,
+    ...(pages.length ? { pages } : {}),
     path: new URL(scope.url).pathname, controls, links: found.links, forms: found.forms };
-  return validatePlan(await provider(input), scope);
+}
+
+export async function propose(scope, discovery, provider = deterministicPlanner) {
+  return validatePlan(await provider(plannerInput(scope, discovery)), scope);
 }
 
 export function approve(raw, scope, confirmation) {

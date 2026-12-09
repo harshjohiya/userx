@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "assisted-meeting-processing",
+  "configuration": "VALID",
+  "journey": "COMPLETED",
+  "collection": [
+    {
+      "ref": "source-1",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-2",
+      "status": "COLLECTED"
+    }
+  ],
+  "decision": {
+    "verdict": "FAIL",
+    "journey": "EXECUTED",
+    "reason": "SOURCE_FIELD_MISMATCH",
+    "source": "source-2",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MISMATCH",
+        "reason": "SOURCE_FIELD_MISMATCH"
+      }
+    ]
+  },
+  "metadata": {
+    "runId": "496c1320-8141-4995-9778-955213f6d37b",
+    "recordedAt": "2026-12-09T13:54:38.527Z",
+    "cliVersion": "0.1.0-alpha.5",
+    "sdkVersion": "0.1.0-alpha.3",
+    "contractRevision": "r1"
+  }
+}

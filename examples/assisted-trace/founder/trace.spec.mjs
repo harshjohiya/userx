@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import fixture from '../fixture.mjs';
+import { cliVersion } from '../../../packages/cli/report.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const phase = process.env.TRACE_AUTHORING_PHASE;
@@ -54,7 +55,7 @@ test('Trace objective, approved CLI journey and native Playwright comparison', a
   expect(JSON.parse(result.stdout)).toEqual(stdoutReport);
   expect(saved.journey, JSON.stringify(saved)).toBe('COMPLETED');
   expect(result.code, JSON.stringify(saved)).toBe(phase === 'fault' ? 1 : 0);
-  expect(metadata).toMatchObject({ cliVersion: '0.1.0-alpha.4', sdkVersion: '0.1.0-alpha.3', contractRevision: 'r1' });
+  expect(metadata).toMatchObject({ cliVersion, sdkVersion: '0.1.0-alpha.3', contractRevision: 'r1' });
   expect(saved.decision.assessments.map(({ check }) => check)).toEqual(['MATCH', phase === 'fault' ? 'MISMATCH' : 'MATCH']);
   if (phase === 'fault') expect(saved.decision).toMatchObject({ source: 'source-2', reason: 'SOURCE_FIELD_MISMATCH' });
   expect(JSON.stringify(saved)).not.toMatch(/meeting_[\da-f]{8}|founder\+|Controlled synthetic wrong summary/u);

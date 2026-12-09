@@ -2,8 +2,12 @@ import { chromium } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { reviewedDiscovery } from './plan.mjs';
 
-const assets = new Set(['script', 'stylesheet', 'image', 'font']);
-const assetPath = /^(?:\/(?:src|assets|node_modules\/\.vite|@id)\/|\/@vite\/(?:client|env)$|\/node_modules\/vite\/dist\/client\/env\.mjs$|\/(?:@react-refresh|favicon\.svg|vite\.svg)$)/u;
+export const staticReads = Object.freeze({
+  resourceTypes: Object.freeze(['script', 'stylesheet', 'image', 'font']),
+  prefixes: Object.freeze(['/src/', '/assets/', '/node_modules/.vite/', '/@id/']),
+  paths: Object.freeze(['/@vite/client', '/@vite/env', '/node_modules/vite/dist/client/env.mjs', '/@react-refresh', '/favicon.svg', '/vite.svg']),
+});
+export const workflowLimits = Object.freeze({ journeyMs: 45_000, observerMs: 8_000, submitMs: 8_000, visibleMs: 25_000 });
 
 function allowedPage(scope, url) {
   return url.origin === new URL(scope.url).origin && scope.pages.includes(url.pathname) && !url.search && !url.hash;
@@ -14,7 +18,8 @@ export function allowsRequest(scope, request, { discovery = true, permitWrite = 
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return false;
   if (request.resourceType === 'document') return read && request.mainFrame && allowedPage(scope, url);
-  if (read && assets.has(request.resourceType) && url.origin === new URL(scope.url).origin && assetPath.test(url.pathname)) return true;
+  if (read && staticReads.resourceTypes.includes(request.resourceType) && url.origin === new URL(scope.url).origin &&
+      (staticReads.paths.includes(url.pathname) || staticReads.prefixes.some((prefix) => url.pathname.startsWith(prefix)))) return true;
   const matchesRoute = ({ origin, path, query = '' }) => origin === url.origin && url.search === query && !url.hash &&
     (path.endsWith('/*') ? url.pathname.startsWith(path.slice(0, -1)) && /^[a-zA-Z0-9_-]+$/u.test(url.pathname.slice(path.length - 1))
       : url.pathname === path);
@@ -80,14 +85,15 @@ async function navigate(page, scope, path) {
   if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
 }
 
-export async function discover(scope, seed = {}, signal) {
-  return withPage(scope, seed, true, signal, async (page) => {
-    await navigate(page, scope, new URL(scope.url).pathname);
-    // A trusted fixture can identify a ready synthetic UI using a reviewed heading name.
-    if (scope.labels.includes(seed.readyHeading)) await page.getByRole('heading', { name: seed.readyHeading, exact: true }).waitFor({ state: 'visible' });
-    const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
+async function inventory(page, scope) {
+  const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
       const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
-      const nameOf = (node) => (node.getAttribute('aria-label') ?? node.textContent ?? '').trim().replace(/\s+/gu, ' ');
+      const nameOf = (node) => {
+        const references = node.getAttribute('aria-labelledby')?.split(/\s+/u);
+        const named = references?.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+        const labeled = node.labels ? [...node.labels].map((label) => label.textContent).join(' ') : '';
+        return (named || node.getAttribute('aria-label') || labeled || node.textContent || '').trim().replace(/\s+/gu, ' ');
+      };
       const controls = [];
       for (const node of document.querySelectorAll('button,a[href],h1,h2,h3,[role],input,select')) {
         if (node instanceof HTMLInputElement && node.type === 'file') {
@@ -111,14 +117,31 @@ export async function discover(scope, seed = {}, signal) {
       const forms = [...document.forms].filter(visible).map((form) => ({ method: form.method.toUpperCase() === 'POST' ? 'POST' : 'GET', controls: form.elements.length }));
       return { controls: controls.slice(0, 40), links: [...new Set(links)].slice(0, 12), forms: forms.slice(0, 12) };
     }, { labels: scope.labels, pages: scope.pages, fileInputs: scope.fileInputs });
-    return reviewedDiscovery(scope, collected);
+  return reviewedDiscovery(scope, collected);
+}
+
+export async function discover(scope, seed = {}, signal, { multiple = false } = {}) {
+  return withPage(scope, seed, true, signal, async (page) => {
+    const first = new URL(scope.url).pathname;
+    const paths = multiple ? [first, ...scope.pages.filter((path) => path !== first)].slice(0, 4) : [first];
+    const pages = [];
+    for (const path of paths) {
+      await navigate(page, scope, path);
+      const heading = seed.readyHeadings?.[path] ?? (path === first && seed.readyHeading);
+      if (scope.labels.includes(heading)) await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
+      pages.push({ path, ...await inventory(page, scope) });
+    }
+    if (!multiple) return reviewedDiscovery(scope, pages[0]);
+    return { ...reviewedDiscovery(scope, {
+      controls: pages.flatMap(({ controls }) => controls), links: pages.flatMap(({ links }) => links), forms: pages.flatMap(({ forms }) => forms),
+    }), pages };
   });
 }
 
-export function workflowFromApproval(scope, plan, fixture, { submitMs = 8_000 } = {}) {
+export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs } = {}) {
   return {
     expected: plan.expected,
-    timeouts: { journeyMs: 45_000, observerMs: 8_000 },
+    timeouts: { journeyMs: workflowLimits.journeyMs, observerMs: workflowLimits.observerMs },
     async journey(signal) {
       const seed = await fixture.setup('execution', signal);
       return withPage(scope, seed, false, signal, async (page, write) => {
@@ -140,7 +163,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = 8_000 } 
                 await delay(20, undefined, { signal });
               }
               if (!write.finished || !write.accepted || write.competing) throw new Error('SUBMIT_NOT_VERIFIED');
-            } else await target.waitFor({ state: 'visible', timeout: 25_000 });
+            } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
           }
         }
         const ui = new Map();
