@@ -2,7 +2,7 @@
 
 ## Current system
 
-Main is a research harness using Node >=24, npm, TypeScript 5.9.3 and Playwright 1.65.1 (versions pinned in package.json/lockfile). Playwright runs application-specific journeys and collects UI and authorized read evidence. A pure task-specific function classifies that supplied evidence. Research scripts independently check the expected scenario matrix. There is no UserX server, database, CLI or dashboard.
+UserX uses Node >=24, npm, TypeScript 5.9.3 and Playwright 1.65.1. Application-specific code runs journeys and gathers UI and authorized read evidence. The local CLI provides registry discovery, delegates execution to `runWorkflow`, and emits its redacted result as JSON. Research scripts independently check the expected scenario matrix. Execution and reporting stay on the developer's machine.
 
 ```mermaid
 flowchart LR

@@ -4,7 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Controlled native Playwright research baseline; not the UserX product",
+  "bin": { "userx": "packages/cli/userx.mjs" },
   "scripts": {
+    "userx": "node packages/cli/userx.mjs",
+    "test:cli": "node --test packages/cli/userx.test.mjs",
     "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",
     "typecheck": "tsc --noEmit",
     "test:baseline": "playwright test",
