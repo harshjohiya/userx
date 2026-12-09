@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "vikunja-create-task",
+  "configuration": "VALID",
+  "journey": "COMPLETED",
+  "collection": [
+    {
+      "ref": "source-1",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-2",
+      "status": "UNAVAILABLE"
+    }
+  ],
+  "decision": {
+    "verdict": "INCONCLUSIVE",
+    "journey": "EXECUTED",
+    "reason": "SOURCE_UNAVAILABLE",
+    "source": "source-2",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "UNKNOWN",
+        "reason": "SOURCE_UNAVAILABLE"
+      }
+    ]
+  },
+  "metadata": {
+    "runId": "0166e3b2-aeaa-44c5-b62c-9d19706e5cd8",
+    "recordedAt": "2026-12-09T17:06:35.847Z",
+    "cliVersion": "0.1.0-alpha.5",
+    "sdkVersion": "0.1.0-alpha.3",
+    "contractRevision": "r1"
+  }
+}

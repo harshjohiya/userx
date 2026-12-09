@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { localServer } from '../../packages/local-product/server.mjs';
-import { traceProject } from '../../packages/local-product/project.mjs';
+import { traceProject } from '../../examples/local-projects/trace.mjs';
 
 test('shows the exact provider preview, invalidates approval on edit, and renders a service run', async ({ page }) => {
   let plannerCalls = 0;

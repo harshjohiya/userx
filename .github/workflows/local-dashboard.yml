@@ -9,6 +9,7 @@ on:
       - 'packages/assisted-journey/**'
       - 'packages/local-product/**'
       - 'examples/assisted-trace/**'
+      - 'examples/local-projects/**'
       - 'packages/outcome-core/src/**'
       - 'playwright.dashboard.config.mjs'
       - 'tests/local-dashboard/**'

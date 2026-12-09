@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Author, type Connection } from './author';
+import { Author, command, type Connection, type ProjectSettings } from './author';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
+type FieldDiagnostic = { ref: string; field: string; label: string };
 const emptyLabels: Labels = { project: 'Local project', workflows: new Map() };
 const verdictOptions = ['PASS', 'FAIL', 'INCONCLUSIVE'] as const;
 const runLimit = 250;
@@ -22,7 +23,7 @@ function Badge({ value }: { value: string }) {
   return <span className={`badge ${tone}`}><span className="dot" />{value}</span>;
 }
 
-function RunDetails({ run, labels }: { run: Run; labels: Labels }) {
+function RunDetails({ run, labels, fields = [] }: { run: Run; labels: Labels; fields?: FieldDiagnostic[] }) {
   const { report } = run;
   const assessments = new Map(report.decision.assessments.map((source) => [source.ref, source]));
   function download() {
@@ -59,11 +60,61 @@ function RunDetails({ run, labels }: { run: Run; labels: Labels }) {
         return <tr key={ref}>
           <td><strong>{labelFor(labels, report, ref)}</strong><small>{ref}{assessment ? ` · ${assessment.role === 'ui' ? 'UI' : 'Saved state'}` : ''}</small></td>
           <td className="collection-status">{readable(status)}</td>
-          <td>{assessment ? <><Badge value={assessment.check} /><code className="source-reason" title={reasons[assessment.reason]}>{assessment.reason}</code></> : <span className="muted">—</span>}</td>
+          <td>{assessment ? <><Badge value={assessment.check} /><code className="source-reason" title={reasons[assessment.reason]}>{assessment.reason}</code>
+            {fields.filter((field) => field.ref === ref).map(({ field, label }) => <small key={field}>Field {label} ({field})</small>)}</> : <span className="muted">—</span>}</td>
         </tr>;
       })}</tbody>
     </table></div> : <p className="empty-evidence">No evidence was collected for this run.</p>}
   </section>;
+}
+
+function Projects({ connection, select }: { connection: Connection; select: (id: string, available?: Connection) => Promise<void> }) {
+  const [editing, setEditing] = useState<ProjectSettings>();
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const current = connection.projects?.find(({ id }) => id === connection.project.id);
+  const profiles = connection.profiles ?? [];
+  const profile = profiles.find(({ id }) => id === editing?.profileId);
+  const go = async (id: string, options?: Connection) => {
+    setError(''); setPending(true);
+    try { await select(id, options); } catch (error) { setError(error instanceof Error ? error.message : 'Project unavailable'); }
+    finally { setPending(false); }
+  };
+  return <div className="evidence-editor">
+    <label>Project<select value={connection.project.id} disabled={pending} onChange={(event) => void go(event.target.value)}>
+      {connection.projects?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+    </select></label>
+    <div className="author-inline">
+      <button className="secondary-button" disabled={pending || !profiles.length} onClick={() => {
+        const first = profiles[0];
+        setEditing({ id: '', name: '', profileId: first.id, url: first.url }); setAdding(true);
+      }}>Add project</button>
+      <button className="secondary-button" disabled={pending || !current} onClick={() => {
+        setEditing(current && { ...current }); setAdding(false);
+      }}>Edit project</button>
+    </div>
+    {editing && <div className="review-box">
+      {adding && <label>Project ID<input value={editing.id} onChange={(event) => setEditing({ ...editing, id: event.target.value })} /></label>}
+      <label>Project name<input value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label>
+      <label>Trusted integration<select value={editing.profileId} disabled={!adding} onChange={(event) => {
+        const next = profiles.find(({ id }) => id === event.target.value);
+        if (next) setEditing({ ...editing, profileId: next.id, url: next.url });
+      }}>{profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Approved start URL<select value={editing.url} onChange={(event) => setEditing({ ...editing, url: event.target.value })}>
+        {profile?.pages.map((path) => <option key={path}>{profile.origin + path}</option>)}
+      </select></label>
+      <p className="muted">A developer registers the permitted routes, synthetic fixtures and independent evidence readers in local code.</p>
+      <button className="primary-button dark" disabled={pending || !editing.id || !editing.name} onClick={() => {
+        setPending(true);
+        setError('');
+        void command<Connection>(connection, 'configure', editing).then((configured) => go(editing.id, configured))
+          .catch((error: Error) => { setPending(false); setError(error.message); });
+      }}>Save project settings</button>
+      <button className="secondary-button" onClick={() => setEditing(undefined)}>Close settings</button>
+    </div>}
+    {error && <p className="author-error" role="alert">{error}</p>}
+  </div>;
 }
 
 function ComparisonValue({ run, id }: { run: Run; id: SourceRef }) {
@@ -126,34 +177,43 @@ export function Dashboard() {
   const [selected, setSelected] = useState<number>();
   const [view, setView] = useState<'history' | 'compare' | 'author'>('history');
   const [connection, setConnection] = useState<Connection>();
+  const [fields, setFields] = useState(new Map<string, FieldDiagnostic[]>());
   const [message, setMessage] = useState('');
   const [importing, setImporting] = useState(false);
   const reportPicker = useRef<HTMLInputElement>(null);
   const labelPicker = useRef<HTMLInputElement>(null);
   const lastLabels = useRef('');
+  const projectEpoch = useRef(0);
+  const activeWorkflow = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/bootstrap', { signal: controller.signal }).then(async (response) => {
       if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
       const data = await response.json() as Connection;
-      if (data.token && data.project) { setConnection(data); setView('author'); }
+      if (data.token && data.project) {
+        activeWorkflow.current = data.project.workflowId; setConnection(data); setView('author');
+      }
     }).catch(() => {});
     return () => controller.abort();
   }, []);
 
-  const receiveRuns = useCallback((incoming: unknown[], localLabels: unknown) => {
+  const receiveRuns = useCallback((incoming: unknown[], localLabels: unknown, diagnostics: unknown) => {
     const serialized = JSON.stringify(localLabels);
     if (serialized !== lastLabels.current) {
       try { setLabels(parseLabels(serialized)); lastLabels.current = serialized; } catch { /* keep the last validated map */ }
     }
     if (!incoming.length) return;
+    if (Array.isArray(diagnostics)) setFields(new Map(diagnostics.filter((entry) => typeof entry?.runId === 'string' && Array.isArray(entry.fields))
+      .map(({ runId, fields }) => [runId, fields.filter((item: FieldDiagnostic) => /^source-\d+$/u.test(item?.ref) &&
+        /^field-\d+$/u.test(item.field) && /^[a-z][a-z0-9-]{0,63}$/u.test(item.label))])));
     setRuns((current) => {
       const seen = new Set(current.map(({ report }) => report.metadata?.runId));
       const next = [...current];
       for (const value of incoming) {
         try {
           const report = parseReport(JSON.stringify(value));
+          if (report.workflowId !== activeWorkflow.current) continue;
           if (!report.metadata || seen.has(report.metadata.runId) || next.length >= runLimit) continue;
           seen.add(report.metadata.runId);
           next.push({ index: next.length + 1, report });
@@ -163,10 +223,23 @@ export function Dashboard() {
     });
   }, []);
 
+  async function selectProject(id: string, available = connection) {
+    if (!available) return;
+    const selected = await command<Pick<Connection, 'project' | 'model'>>(available, 'project', {}, id);
+    projectEpoch.current++;
+    activeWorkflow.current = selected.project.workflowId;
+    setRuns([]); setSelected(undefined); setWorkflow(''); setVerdict(''); setMessage(''); setFields(new Map());
+    lastLabels.current = '';
+    setLabels(emptyLabels);
+    setConnection({ ...available, ...selected });
+    setView('author');
+  }
+
   async function importReports(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
     if (!files.length) return;
+    const epoch = projectEpoch.current;
     setImporting(true);
     const records = [...runs];
     const existing = new Set(runs.flatMap(({ report }) => report.metadata ? [report.metadata.runId] : []));
@@ -176,6 +249,7 @@ export function Dashboard() {
       if (records.length >= runLimit || file.size > MAX_REPORT_BYTES) { rejected++; continue; }
       try {
         const report = parseReport(await file.text());
+        if (connection && report.workflowId !== connection.project.workflowId) { rejected++; continue; }
         if (report.metadata && existing.has(report.metadata.runId)) { duplicate++; continue; }
         if (report.metadata) existing.add(report.metadata.runId);
         records.push({ index: records.length + 1, report });
@@ -183,6 +257,7 @@ export function Dashboard() {
         rejected++;
       }
     }
+    if (epoch !== projectEpoch.current) { setImporting(false); return; }
     const added = records.length - runs.length;
     setRuns(records);
     if (added) { setSelected(records.at(-1)?.index); setWorkflow(''); setVerdict(''); setView('history'); }
@@ -195,9 +270,12 @@ export function Dashboard() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const epoch = projectEpoch.current;
     try {
       if (file.size > MAX_REPORT_BYTES) throw new Error('INVALID_LABELS');
-      setLabels(parseLabels(await file.text()));
+      const labels = parseLabels(await file.text());
+      if (epoch !== projectEpoch.current) return;
+      setLabels(labels);
       setMessage('Local project and source labels loaded.');
     } catch {
       setMessage('Label mapping rejected.');
@@ -234,10 +312,14 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
-      {connection && <div hidden={view !== 'author'}><Author connection={connection} onReports={receiveRuns}
+      {connection && <div hidden={view !== 'author'}><Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
+        connection={connection} onReports={receiveRuns}
+        projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : undefined}
         viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} /></div>}
       <div hidden={view === 'author'}>
-      <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">Imported reports · Unverified · Kept in this tab</p></div></div>
+      <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">
+        {connection ? 'Local workspace history · Imported reports stay in this tab and are unverified' : 'Imported reports · Unverified · Kept in this tab'}
+      </p></div></div>
       {message && <p className="import-status" role="status">{message}</p>}
       <div className="metrics" aria-label="Verdict counts">
         {verdictOptions.map((value) => <div className="metric" key={value} data-tone={value.toLowerCase()}>
@@ -249,7 +331,9 @@ export function Dashboard() {
       {view === 'compare' ? <Comparison key={workflow} runs={scoped} labels={labels} />
         : runs.length ? <div className="history-grid">
           <section className="panel history" aria-labelledby="history-title">
-            <div className="panel-heading"><div><h2 id="history-title">Run history</h2><p className="muted">{scoped.length} imported {scoped.length === 1 ? 'run' : 'runs'}</p></div>
+            <div className="panel-heading"><div><h2 id="history-title">Run history</h2><p className="muted">
+              {scoped.length} {connection ? '' : 'imported '}{scoped.length === 1 ? 'run' : 'runs'}{connection ? ' in this project' : ''}
+            </p></div>
               <select aria-label="Filter by verdict" value={verdict} onChange={(event) => setVerdict(event.target.value as Verdict | '')}>
                 <option value="">All verdicts</option>{verdictOptions.map((value) => <option key={value}>{value}</option>)}
               </select>
@@ -261,7 +345,7 @@ export function Dashboard() {
               </button>
             </li>)}</ul> : <p className="empty-evidence">No reports match this filter.</p>}
           </section>
-          {current && <RunDetails run={current} labels={labels} />}
+          {current && <RunDetails run={current} labels={labels} fields={fields.get(current.report.metadata?.runId ?? '')} />}
         </div> : <section className="panel empty-state"><h2>Import your first run</h2><p>Select one or more JSON reports saved by the UserX CLI.</p>{importButton('primary-button dark')}</section>}
       </div>
     </main>

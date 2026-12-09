@@ -1,0 +1,10 @@
+{
+  "provider": "deterministic",
+  "draft": [
+    "navigate",
+    "/projects/:project-id/:view-id",
+    "fill",
+    "task-title",
+    "synthetic-task-title"
+  ]
+}

@@ -84,7 +84,20 @@ Repeat those steps with each mode. Press **Enter** in the launcher terminal and 
 
 Save the fault report before stopping the process. After the recovery run, use **Import reports** to load the saved fault report, then **Compare runs** to select the failed run as reference and the recovery run as comparison. Use a new revision when changing the evidence declaration and keep revision identifiers consistent across sessions.
 
-For an already-running authorized Trace fixture with its synthetic credentials configured server-side, use `npm run userx:local`. The project and trusted observer registration are defined in [project.mjs](../../packages/local-product/project.mjs). The browser can select the registered URL and its declared pages. A maintainer adds other trusted project registrations in local source. RiskLens still requires its actual backend.
+For an already-running authorized Trace fixture with its synthetic credentials configured server-side, use `npm run userx:local`. The Trace integration is registered in [trace.mjs](../../examples/local-projects/trace.mjs). RiskLens still requires its actual backend.
+
+### Trace manual founder acceptance
+
+After PR #37 merged, the founder personally reported these four dashboard outcomes.
+
+| Scenario | Founder-observed result |
+| --- | --- |
+| Baseline | PASS |
+| Controlled saved-state defect | FAIL |
+| Recovery | PASS |
+| Unavailable observer | INCONCLUSIVE |
+
+This is bounded acceptance of the Trace workflow. The manual session exposed Trace-only registration, repeated journey setup, temporary history, and source-level diagnostics. The founder reported that live-model generation and manual run comparison remained unverified. This record is separate from automated CI and the frozen independent developer study.
 
 ### Trace founder results
 
@@ -131,3 +144,79 @@ The service binds to IPv4 loopback and checks the exact Host header, browser ori
 These controls assume a trusted local process and trusted fixture modules. A native process with local access can impersonate browser headers. The browser route guard limits the eligible request and allows at most one forwarded POST, but cannot establish that a button caused it. An authorized page script could consume the permit. Cancellation terminates cooperative local work and may leave an accepted request running in the application. Keep all operational tests in the isolated synthetic fixture.
 
 This founder experiment leaves independent evaluation, production support and public release decisions open.
+
+## General application onboarding
+
+The default [registry](../../examples/local-projects/registry.mjs) contains Trace and Vikunja profiles. A profile is a trusted local JavaScript registration selected by the server operator. To use a different registry, set `USERX_PROJECT_REGISTRY` to its local module path before launching the server. The default export is an array. Each entry defines:
+
+| Property | Purpose |
+| --- | --- |
+| `id`, `name` | Stable project identity and visible name |
+| `scope` | Authorized starting URL, exact pages, request method/origin/path/query rules, available controls and contract revision |
+| `scope.fileInputs`, `scope.inputs`, `scope.selects` | Synthetic fixture IDs and registered input selectors or option mappings |
+| `fixture` | Developer-owned setup and independent UI or saved-state readers |
+| `observers`, `defaults` | Named allowed evidence fields and the default evidence declaration |
+
+Use [the Vikunja registration](../../examples/local-projects/vikunja.mjs) as a complete example. Only trusted fixture setup can bind declared route placeholders to the current synthetic project and view. Browser project configuration selects an existing profile and an already permitted start URL. Register new adapters and authorized observers in local code before configuring that application in the dashboard.
+
+In **Author a workflow**, use **Add project** or **Edit project** to configure the project name and approved start URL. Use **Save journey** after configuring the draft. **Open** restores a saved draft, while **Duplicate** creates a copy that can be edited and saved under a new name. Reopened drafts require fresh approval for each execution. Run history and diagnostic references are kept per project in `.artifacts/userx-workspace/workspace.json` by default. `USERX_WORKSPACE` selects another server-local file. Use one UserX process per workspace. Reports keep positional source references and fixed reason codes. Local run details can show registered field references without displaying or exporting observed values.
+
+The default revision is pinned to each profile’s evidence template. Set a new revision when changing the evidence declaration. The workspace checks previously used revisions after a restart. Keep the saved workspace private because drafts contain the synthetic objectives and expected values you enter.
+
+### Run the isolated Vikunja example on Windows
+
+Use Node.js 24, install the dependencies and Chromium shown above, and unpack the official **Vikunja 2.8.0 Windows amd64** archive into `.artifacts/vikunja-onboarding/release`. Verify the archive SHA-256 before extraction. The published SHA-256 is `a65637c960b5c88fc3be3fa26a1a96626285e32a0d6abdefb869c8e3c26096db`. [Official Vikunja 2.8.0 release](https://github.com/go-vikunja/vikunja/releases/tag/v2.8.0)
+
+In the first PowerShell terminal, start Vikunja with a new disposable SQLite directory.
+
+```powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+$root = (Resolve-Path .artifacts/vikunja-onboarding).Path
+$db = Join-Path $root ('manual-' + [guid]::NewGuid())
+New-Item -ItemType Directory $db | Out-Null
+$env:VIKUNJA_SERVICE_INTERFACE = '127.0.0.1:3456'
+$env:VIKUNJA_SERVICE_PUBLICURL = 'http://127.0.0.1:3456/'
+$env:VIKUNJA_SERVICE_ENABLEREGISTRATION = 'true'
+$env:VIKUNJA_SERVICE_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:VIKUNJA_DATABASE_TYPE = 'sqlite'
+$env:VIKUNJA_RATELIMIT_NOAUTHLIMIT = '1000'
+Set-Location -LiteralPath $db
+& (Join-Path $root 'release/vikunja-v2.8.0-windows-4.0-amd64.exe')
+```
+
+In a second terminal, build and start UserX. The fixture flag authorizes the trusted adapter to provision synthetic accounts and projects on the disposable instance at port 3456.
+
+```powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+npm.cmd --prefix apps/local-dashboard run build
+$env:USERX_VIKUNJA_FIXTURE = '1'
+$env:USERX_VIKUNJA_MODE = 'baseline'
+node packages/local-product/server.mjs
+```
+
+Open `http://127.0.0.1:4179` and select **Vikunja (Synthetic)**. Discover and generate a deterministic draft. Keep the proposed navigation and title fill, add the **Add** submit, then add a wait for the **Synthetic application task** link. Apply **Use Vikunja evidence template**, save the journey, and explicitly approve the run. Stop UserX with **Ctrl+C** before changing `USERX_VIKUNJA_MODE` to `fault`, `recovery`, or `diagnostic`. Restart the service, reopen the saved journey and approve again. Each run uses a fresh account and project. Select **Compare runs** to view the failed and recovered reports retained across restarts.
+
+### Vikunja automated evidence
+
+The Windows run used the official native Vikunja release and its real browser, API, and SQLite-backed backend. Discovery proposed navigation and filling the registered title. The reviewed journey added the existing **Add** control, a wait for the task link, and the two-source contract. The harness created a new service instance on each restart and reopened the saved journey from disk. Live-model drafting remains unverified.
+
+| Scenario | Verdict | Refreshed list | Independent saved state |
+| --- | --- | --- | --- |
+| [Baseline](../../examples/local-projects/evidence/baseline.json) | PASS | MATCH | MATCH |
+| [Incorrect persisted title](../../examples/local-projects/evidence/fault.json) | FAIL | MISMATCH | MISMATCH |
+| [Recovery on a fresh fixture](../../examples/local-projects/evidence/recovery.json) | PASS | MATCH | MATCH |
+| [Independent read unavailable](../../examples/local-projects/evidence/diagnostic.json) | INCONCLUSIVE | MATCH | UNKNOWN |
+
+The controlled fault changed the title of the single newly created synthetic task through the isolated backend's update API. An authorized read confirmed the update before evidence collection. The dashboard identified `source-2`, `field-3` with the registered label `title`. The report contains the source reason without the observed or expected title. [Draft and approval](../../examples/local-projects/evidence/journey.png) · [Field diagnostic](../../examples/local-projects/evidence/field-diagnostic.png) · [Recovery comparison](../../examples/local-projects/evidence/comparison.png)
+
+Run the automated dashboard check with the disposable Vikunja backend already running.
+
+```powershell
+$env:USERX_VIKUNJA_FIXTURE = '1'
+npm.cmd --prefix apps/local-dashboard run build
+node node_modules/@playwright/test/cli.js test --config playwright.dashboard.config.mjs
+```
+
+### Dashboard dependency review
+
+The founder’s two npm audit findings were the dashboard’s development-only Vite and its transitive esbuild bundler dependency. The built dashboard is served by the local Node service. Vite was pinned to 7.3.8 and esbuild was overridden to 0.28.1 within Vite’s allowed range. The dashboard audit returned zero findings after the compatible updates. [Vite advisory](https://github.com/advisories/GHSA-587h-7wmj-h5pm) · [esbuild advisory](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr)

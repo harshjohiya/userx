@@ -18,6 +18,8 @@ The maintainer authorized a private assisted-authoring experiment for one synthe
 
 The maintainer authorized one private unified-product experiment using the same Trace fixture, planner, CLI report and decision SDK. It adds a loopback execution service and dashboard authoring to test the complete founder workflow. Independent usefulness, the product decision and publication remain separate gates. [UX-042](task.md#ux-042)
 
+The founder accepted the bounded Trace workflow after four manual dashboard runs. The next private experiment tests whether a trusted registry and persistent workspace support a second real application. Product validation and publication gates remain open. [UX-043](task.md#ux-043)
+
 ## 1. Vision and scope
 
 Help developers verify that important SaaS user journeys produce their intended business outcomes, with inspectable evidence and repeatable checks. Start with solo developers and small teams already using Playwright, authorized local/staging access and synthetic fixtures.

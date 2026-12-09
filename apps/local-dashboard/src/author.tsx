@@ -2,26 +2,36 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 type Scalar = string | number | boolean | null;
 type Source = { id: string; role: 'ui' | 'saved'; count: number; fields: Record<string, Scalar> };
-type Step = { action: 'navigate'; path: string } | { action: 'attach'; inputId: string; fixture: string }
+type Step = { action: 'navigate'; path: string } | { action: 'attach' | 'fill' | 'select'; inputId: string; fixture: string }
   | { action: 'click' | 'wait-visible'; locator: { name: string; role: string } };
 type Plan = { schemaVersion: 1; workflowId: string; contractRevision: string; objective: string; steps: Step[];
   preconditions: string[]; uiOutcomes: string[]; savedEvidence: string[]; unknowns: string[]; expected: Source[] };
+type Binding = { id: string; selector: string; entries: { id: string; value: string }[] };
 type Project = { id: string; name: string; url: string; objective: string; contractRevision: string; workflowId: string;
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
+  inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
-export type Connection = { project: Project; token: string; model: boolean };
-type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file'; id: string } |
+export type ProjectSettings = { id: string; name: string; url: string; profileId: string };
+export type Connection = { project: Project; token: string; model: boolean; projects?: ProjectSettings[];
+  profiles?: { id: string; name: string; url: string; origin: string; pages: string[] }[] };
+type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file' | 'input' | 'select'; id: string } |
   { kind: 'control'; role: string; name: string })[]; forms: { method: string; controls: number }[] }[] };
 type Preview = { id: string; model: string; instruction: string; input: unknown };
 type Review = { id: string; url: string; plan: Plan; pages: string[];
   routes: { origin: string; method: string; path: string; query?: string }[];
   staticReads: { resourceTypes: string[]; prefixes: string[]; paths: string[] };
   limits: { journeyMs: number; observerMs: number; submitMs: number; visibleMs: number } };
-type Status = { progress: string; reports: unknown[]; labels: unknown; error?: string };
+type Draft = { id: string; title: string; updatedAt: string };
+type Status = { progress: string; reports: unknown[]; labels: unknown; diagnostics: unknown; journeys: Draft[]; error?: string };
 
 const readable = (code: string) => code.toLowerCase().replaceAll('_', ' ').replace(/^./u, (initial) => initial.toUpperCase());
 const roles = ['heading', 'button', 'link', 'textbox', 'checkbox', 'combobox'];
-const actions = { navigate: 'Navigate', attach: 'Attach synthetic file', click: 'Submit with button', 'wait-visible': 'Wait for visible control' };
+const actions = { navigate: 'Navigate', attach: 'Attach synthetic file', fill: 'Fill synthetic text',
+  select: 'Select declared option', click: 'Submit with button', 'wait-visible': 'Wait for visible control' };
+const available = (project: Project) => Object.entries(actions).filter(([action]) =>
+  (action !== 'attach' || project.fileInputs.length) && (action !== 'fill' || project.inputs?.length) &&
+  (action !== 'select' || project.selects?.length) && (action !== 'click' || project.clicks.length) &&
+  (action !== 'wait-visible' || project.labels.length));
 const errors: Record<string, string> = {
   INVALID_PLAN: 'Check the plan and evidence fields. Start with a navigation step.',
   INVALID_STEP: 'Choose a registered locator, fixture or page.',
@@ -34,9 +44,9 @@ const errors: Record<string, string> = {
   LOCAL_FIXTURE_REQUIRED: 'Start the isolated Trace fixture before discovering the project.',
 };
 
-async function command<T>(connection: Connection, action: string, data: object): Promise<T> {
+export async function command<T>(connection: Connection, action: string, data: object, projectId = connection.project.id): Promise<T> {
   const response = await fetch(`/api/${action}`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-UserX-Token': connection.token }, body: JSON.stringify(data) });
+    headers: { 'Content-Type': 'application/json', 'X-UserX-Token': connection.token, 'X-UserX-Project': projectId }, body: JSON.stringify(data) });
   const result = await response.json();
   if (!response.ok) throw new Error(errors[result.error] ?? readable(String(result.error)));
   return result as T;
@@ -49,13 +59,17 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 function newStep(action: Step['action'], project: Project): Step {
   if (action === 'navigate') return { action, path: project.pages[0] };
   if (action === 'attach') return { action, inputId: project.fileInputs[0].id, fixture: project.fileInputs[0].fixture };
+  if (action === 'fill' || action === 'select') {
+    const field = (action === 'fill' ? project.inputs : project.selects)![0];
+    return { action, inputId: field.id, fixture: field.entries[0].id };
+  }
   return { action, locator: action === 'click' ? { role: 'button', name: project.clicks[0] } : { role: 'heading', name: project.labels[0] } };
 }
 
 function StepEditor({ step, project, update }: { step: Step; project: Project; update: (step: Step) => void }) {
   return <>
     <label>Action<select value={step.action} onChange={(event) => update(newStep(event.target.value as Step['action'], project))}>
-      {Object.entries(actions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      {available(project).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select></label>
     {step.action === 'navigate' && <label>Page<select value={step.path} onChange={(event) => update({ ...step, path: event.target.value })}>
       {project.pages.map((path) => <option key={path}>{path}</option>)}</select></label>}
@@ -63,6 +77,17 @@ function StepEditor({ step, project, update }: { step: Step; project: Project; u
       const file = project.fileInputs.find(({ id }) => id === event.target.value);
       if (file) update({ action: 'attach', inputId: file.id, fixture: file.fixture });
     }}>{project.fileInputs.map(({ id, fixture }) => <option value={id} key={id}>{fixture}</option>)}</select></label>}
+    {(step.action === 'fill' || step.action === 'select') && (() => {
+      const fields = (step.action === 'fill' ? project.inputs : project.selects) ?? [];
+      return <>
+        <label>Registered field<select value={step.inputId} onChange={(event) => {
+          const field = fields.find(({ id }) => id === event.target.value);
+          if (field) update({ ...step, inputId: field.id, fixture: field.entries[0].id });
+        }}>{fields.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
+        <label>Synthetic entry<select value={step.fixture} onChange={(event) => update({ ...step, fixture: event.target.value })}>
+          {fields.find(({ id }) => id === step.inputId)?.entries.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
+      </>;
+    })()}
     {(step.action === 'click' || step.action === 'wait-visible') && <>
       {step.action === 'wait-visible' && <label>Role<select value={step.locator.role} onChange={(event) => update({ ...step,
         locator: { ...step.locator, role: event.target.value } })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>}
@@ -75,7 +100,8 @@ function StepEditor({ step, project, update }: { step: Step; project: Project; u
 function EvidenceEditor({ project, expected, update }: { project: Project; expected: Source[]; update: (sources: Source[]) => void }) {
   const replace = (source: Source) => update(expected.map((entry) => entry.id === source.id ? source : entry));
   return <div className="evidence-editor">
-    <button type="button" className="secondary-button" onClick={() => update(structuredClone(project.defaults))}>Use Trace evidence template</button>
+    <button type="button" className="secondary-button" onClick={() => update(structuredClone(project.defaults))}>
+      {project.templateLabel ?? 'Use evidence template'}</button>
     {project.observers.map((observer) => {
       const source = expected.find(({ id }) => id === observer.id);
       const defaults = project.defaults.find(({ id }) => id === observer.id);
@@ -115,11 +141,18 @@ function ApprovalDetails({ review, project }: { review: Review; project: Project
     <h3>Approved scope preview</h3>
     <p>Workflow <code>{review.plan.workflowId}</code> · Contract {review.plan.contractRevision}</p>
     <p>{review.plan.objective}</p>
+    {project.fixtureNote && <p>{project.fixtureNote}</p>}
     <h3>Reviewed actions</h3>
     <ol>{review.plan.steps.map((step, index) => <li key={index}>
       {actions[step.action]} · {'path' in step ? <code>{origin}{step.path}</code>
-        : 'fixture' in step ? <>Fixture <code>{step.fixture}</code> · Input ID <code>{step.inputId}</code></>
-          : <>Role <code>{step.locator.role}</code> · Exact name <code>{JSON.stringify(step.locator.name)}</code></>}
+        : 'fixture' in step ? <>Fixture <code>{step.fixture}</code> · Input ID <code>{step.inputId}</code>
+          {step.action !== 'attach' && (() => {
+            const field = (step.action === 'fill' ? project.inputs : project.selects)?.find(({ id }) => id === step.inputId);
+            return <> · Selector <code>{field?.selector}</code> · Synthetic value <code>{JSON.stringify(field?.entries.find(({ id }) => id === step.fixture)?.value)}</code></>;
+          })()}</>
+          : <>Role <code>{step.locator.role}</code> · Exact name <code>{JSON.stringify(step.locator.name)}</code>
+            {step.action === 'click' && project.controls?.some(({ name }) => name === step.locator.name) &&
+              <> · Registered selector <code>{project.controls.find(({ name }) => name === step.locator.name)?.selector}</code></>}</>}
     </li>)}</ol>
     <h3>Required evidence</h3>
     <ul>{review.plan.expected.map((source) => <li key={source.id}>
@@ -130,21 +163,23 @@ function ApprovalDetails({ review, project }: { review: Review; project: Project
     <h3>Authorized browser requests</h3>
     <p>Start URL <code>{review.url}</code></p>
     <ul>{review.pages.map((path) => <li key={path}>Page GET / HEAD <code>{origin}{path}</code></li>)}
-      {review.routes.map((route, index) => <li key={index}><code>{route.method} {route.origin}{route.path}{route.query}</code></li>)}</ul>
+      {review.routes.map((route, index) => <li key={index}><code>{route.method} {route.origin}{route.path}{route.query === '*' ? '' : route.query}</code>
+        {route.query === '*' ? ' · Query parameters allowed on this read' : ''}</li>)}</ul>
     <details><summary>Same-origin assets and request limits</summary>
       <p>GET and HEAD for {review.staticReads.resourceTypes.join(', ')} resources under these URL prefixes and exact paths.</p>
       <ul>{[...review.staticReads.prefixes.map((prefix) => `${prefix}*`), ...review.staticReads.paths].map((path) =>
         <li key={path}><code>{origin}{path}</code></li>)}</ul>
       <p>Declared GET routes allow HEAD and OPTIONS. A trailing <code>/*</code> on an API route allows one path segment.
-        The submit opens a single POST permit. Redirects and WebSockets are blocked.</p>
+        The submit opens one permit for the declared write. Redirects and WebSockets are blocked.</p>
       <p>Journey {review.limits.journeyMs / 1000}s · Saved observer {review.limits.observerMs / 1000}s per source ·
         Submit {review.limits.submitMs / 1000}s · Visibility wait {review.limits.visibleMs / 1000}s</p>
     </details>
   </>;
 }
 
-export function Author({ connection, onReports, viewResults }: {
-  connection: Connection; onReports: (reports: unknown[], labels: unknown) => void; viewResults: () => void;
+export function Author({ connection, onReports, viewResults, projectEditor }: {
+  connection: Connection; onReports: (reports: unknown[], labels: unknown, diagnostics: unknown) => void;
+  viewResults: () => void; projectEditor?: ReactNode;
 }) {
   const { project } = connection;
   const [url, setUrl] = useState(project.url);
@@ -161,8 +196,11 @@ export function Author({ connection, onReports, viewResults }: {
   const [busy, setBusy] = useState('');
   const [progress, setProgress] = useState('IDLE');
   const [count, setCount] = useState(0);
+  const [journeys, setJourneys] = useState<Draft[]>([]);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [title, setTitle] = useState('Synthetic workflow');
   const [error, setError] = useState('');
-  const [newAction, setNewAction] = useState<Step['action']>('click');
+  const [newAction, setNewAction] = useState<Step['action']>(project.clicks.length ? 'click' : 'navigate');
 
   useEffect(() => {
     let alive = true;
@@ -170,7 +208,8 @@ export function Author({ connection, onReports, viewResults }: {
       if (!alive) return;
       setProgress(result.progress);
       setCount(result.reports.length);
-      onReports(result.reports, result.labels);
+      setJourneys(result.journeys);
+      onReports(result.reports, result.labels, result.diagnostics);
       if (result.error) setError(readable(result.error));
     }).catch(() => {});
     refresh();
@@ -186,6 +225,7 @@ export function Author({ connection, onReports, viewResults }: {
   }
   function resetDiscovery() {
     setInventory(undefined); setPlan(undefined); setPreview(undefined); setResolved(false); clearReview();
+    setDraftId(null);
   }
   async function act(label: string, action: () => Promise<void>) {
     setError(''); setBusy(label);
@@ -196,7 +236,7 @@ export function Author({ connection, onReports, viewResults }: {
     clearReview();
     return act('Generating', async () => {
       const generated = await command<{ provider: string; plan: Plan }>(connection, 'generate', { provider, revision, previewId });
-      setPlan(generated.plan); setDraftSource(generated.provider); setResolved(false); setPreview(undefined); clearReview();
+      setPlan(generated.plan); setDraftId(null); setDraftSource(generated.provider); setResolved(false); setPreview(undefined); clearReview();
     });
   }
   function reorder(index: number, offset: number) {
@@ -218,7 +258,7 @@ export function Author({ connection, onReports, viewResults }: {
     <fieldset className="author-layout" disabled={active}>
       <div className="author-context">
         <Card title="Application">
-          <label>Project<select value={project.id} onChange={() => resetDiscovery()}><option value={project.id}>{project.name}</option></select></label>
+          {projectEditor ?? <label>Project<select value={project.id} onChange={() => resetDiscovery()}><option value={project.id}>{project.name}</option></select></label>}
           <label>Application URL<input type="url" value={url} onChange={(event) => { setUrl(event.target.value); resetDiscovery(); }} /></label>
           <label>Testing objective<textarea maxLength={320} rows={3} value={objective} onChange={(event) => { setObjective(event.target.value); resetDiscovery(); }} /></label>
           <button className="primary-button dark" disabled={!url || !objective.trim()} onClick={() => void act('Discovering', async () => {
@@ -227,11 +267,21 @@ export function Author({ connection, onReports, viewResults }: {
             setInventory(result.inventory);
           })}>Discover application</button>
         </Card>
-        {inventory && <Card title="Discovered pages">{inventory.pages.map(({ path, controls, links, forms }) => <details key={path} open>
-          <summary>{path}</summary><ul>{controls.map((control, index) => <li key={index}>{control.kind === 'file' ? `File · ${control.id}` : `${readable(control.role)} · ${control.name}`}</li>)}</ul>
+        {inventory && inventory.pages.length > 0 && <Card title="Discovered pages">{inventory.pages.map(({ path, controls, links, forms }) => <details key={path} open>
+          <summary>{path}</summary><ul>{controls.map((control, index) => <li key={index}>{control.kind === 'control' ? `${readable(control.role)} · ${control.name}` : `${readable(control.kind)} · ${control.id}`}</li>)}</ul>
           {links.length > 0 && <p className="muted">Links to {links.join(', ')}</p>}
           {forms.length > 0 && <p className="muted">{forms.map(({ method, controls }) => `${method} form · ${controls} controls`).join(', ')}</p>}
         </details>)}</Card>}
+        {journeys.length > 0 && <Card title="Saved journeys">{journeys.map((draft) => <div className="author-inline" key={draft.id}>
+          <strong>{draft.title}</strong>{['Open', 'Duplicate'].map((action) => <button key={action} type="button" className="secondary-button"
+            aria-label={`${action} ${draft.title}`} onClick={() => void act('Opening journey', async () => {
+              const reopened = await command<{ plan: Plan; url: string; title: string }>(connection, 'openjourney', { id: draft.id });
+              setUrl(reopened.url); setObjective(reopened.plan.objective); setRevision(reopened.plan.contractRevision);
+              setPlan(reopened.plan); setInventory(undefined); setDraftSource('saved'); setResolved(false); clearReview();
+              setDraftId(action === 'Open' ? draft.id : null);
+              setTitle(action === 'Open' ? reopened.title : `${reopened.title.slice(0, 58)} copy`);
+            })}>{action}</button>)}
+        </div>)}</Card>}
       </div>
       <div className="author-editor">
         <Card title="Draft journey">
@@ -253,7 +303,7 @@ export function Author({ connection, onReports, viewResults }: {
         </Card>
         {plan && <>
           <Card title="Journey steps">
-            <p className="muted">{draftSource === 'deterministic' ? 'Deterministic draft' : 'Anthropic draft'} · Supports one approved submit, synthetic attachment, navigation and visible waits.</p>
+            <p className="muted">{draftSource === 'deterministic' ? 'Deterministic draft' : draftSource === 'saved' ? 'Saved draft' : 'Anthropic draft'} · Uses registered actions and at most one approved submit.</p>
             <ol className="step-list">{plan.steps.map((step, index) => <li key={index}>
               <div className="step-fields"><StepEditor step={step} project={project} update={(updated) => changePlan({ steps: plan.steps.map((entry, i) => i === index ? updated : entry) })} /></div>
               <div className="step-buttons">
@@ -263,13 +313,20 @@ export function Author({ connection, onReports, viewResults }: {
               </div>
             </li>)}</ol>
             <div className="author-inline"><label>New action<select value={newAction} onChange={(event) => setNewAction(event.target.value as Step['action'])}>
-              {Object.entries(actions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+              {available(project).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
               <button className="secondary-button" disabled={plan.steps.length >= 16} onClick={() => changePlan({ steps: [...plan.steps, newStep(newAction, project)] })}>Add step</button>
             </div>
             <details><summary>Draft requirements</summary><ul>{[...plan.preconditions, ...plan.uiOutcomes, ...plan.savedEvidence, ...plan.unknowns].map((item, index) => <li key={index}>{item}</li>)}</ul></details>
           </Card>
           <Card title="Evidence contract">
             <EvidenceEditor project={project} expected={plan.expected} update={(expected) => changePlan({ expected })} />
+          </Card>
+          <Card title="Save journey">
+            <label>Journey name<input value={title} maxLength={64} onChange={(event) => setTitle(event.target.value)} /></label>
+            <button className="secondary-button" disabled={!title.trim()} onClick={() => void act('Saving journey', async () => {
+              const result = await command<{ id: string }>(connection, 'savejourney', { id: draftId, title, plan });
+              setDraftId(result.id); clearReview();
+            })}>Save journey</button>
           </Card>
           <Card title="Review and execute">
             <label className="checkbox"><input type="checkbox" checked={resolved} onChange={(event) => { setResolved(event.target.checked); clearReview(); }} />

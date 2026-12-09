@@ -6,6 +6,12 @@ on:
       - '.github/workflows/real-app-vikunja.yml'
       - 'experiments/real-app-vikunja/**'
       - 'tests/real-app-vikunja/**'
+      - 'tests/local-dashboard/vikunja-onboarding.spec.mjs'
+      - 'examples/local-projects/**'
+      - 'packages/local-product/**'
+      - 'packages/assisted-journey/**'
+      - 'apps/local-dashboard/**'
+      - 'playwright.dashboard.config.mjs'
       - 'tests/outcome-core/**'
       - 'packages/outcome-core/package.json'
       - 'playwright.vikunja.config.ts'
@@ -73,6 +79,13 @@ jobs:
         run: npm run validate:vikunja
       - name: Verify controlled real-app missing and duplicate saved-state defects
         run: npm run validate:vikunja:faults
+      - name: Verify reusable dashboard onboarding and persisted recovery on the real app
+        env:
+          USERX_VIKUNJA_FIXTURE: '1'
+        run: |
+          npm --prefix apps/local-dashboard ci --ignore-scripts --no-audit --no-fund
+          npm --prefix apps/local-dashboard run build
+          npx playwright test --config playwright.dashboard.config.mjs
       - name: Remove synthetic database and container
         if: always()
         run: |
