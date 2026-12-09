@@ -10,6 +10,8 @@ Independent developer validation and comparative effort remain open under Issue 
 
 After accepting the multi-source change, the Trace benchmark exercised a small callback-based runner against partial observer failure. The next step is a second local workflow using real Playwright callbacks to check that deadline handling and diagnostics transfer without adding application-specific logic to UserX. [Workflow evidence](development.md#workflow-execution-experiment)
 
+The private local CLI milestone is accepted. It runs registered workflows through the SDK and reports redacted JSON and stable exit codes. The reviewed revision passed 14 jobs across seven workflows, with Trace founder comparisons covering processing, deduplication, deletion, partial reads, a retained hash entry and a fresh recovery. [PR #34](https://github.com/harshjohiya/userx/pull/34)
+
 ## 1. Vision and scope
 
 Help developers verify that important SaaS user journeys produce their intended business outcomes, with inspectable evidence and repeatable checks. Start with solo developers and small teams already using Playwright, authorized local/staging access and synthetic fixtures.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -127,4 +127,28 @@ test('SIGINT handling aborts the journey and emits an inconclusive report', asyn
   assert.equal(result.journey, 'CANCELLED');
   assert.deepEqual(result.collection, [{ ref: 'source-1', status: 'NOT_RUN' }]);
   assert.equal(result.decision.journey, 'UNTESTED');
+});
+
+test('--report saves distinct CLI and SDK versions without changing stdout or the exit code', async (t) => {
+  const cwd = await fixture(t, definition(observed, 'async () => false'));
+  const result = readReport(run(cwd, 'run', 'verify-fixture', '--report', 'report.json'), 1);
+  const { metadata, ...saved } = JSON.parse(await readFile(join(cwd, 'report.json'), 'utf8'));
+  assert.deepEqual(saved, result);
+  assert.match(metadata.runId, /^[0-9a-f-]{36}$/u);
+  assert.equal(new Date(metadata.recordedAt).toISOString(), metadata.recordedAt);
+  assert.equal(metadata.cliVersion, run(cwd, '--version').stdout.trim());
+  const sdk = JSON.parse(await readFile(new URL('../outcome-core/package.json', import.meta.url), 'utf8'));
+  assert.equal(metadata.sdkVersion, sdk.version);
+  assert.doesNotMatch(JSON.stringify(saved), /SENSITIVE_/);
+});
+
+test('an existing report is preserved and blocks the journey', async (t) => {
+  const cwd = await fixture(t, definition(observed,
+    `async () => { const { writeFileSync } = await import('node:fs'); writeFileSync('mutation', 'yes'); }`));
+  await writeFile(join(cwd, 'report.json'), 'original report');
+  const result = run(cwd, 'run', 'verify-fixture', '--report', 'report.json');
+  assert.equal(result.status, 3);
+  assert.equal(result.stderr, 'userx: REPORT_UNWRITABLE\n');
+  assert.equal(await readFile(join(cwd, 'report.json'), 'utf8'), 'original report');
+  await assert.rejects(readFile(join(cwd, 'mutation')), { code: 'ENOENT' });
 });

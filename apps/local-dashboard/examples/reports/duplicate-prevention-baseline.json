@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "workflowId": "duplicate-prevention",
+  "configuration": "VALID",
+  "journey": "COMPLETED",
+  "collection": [
+    {
+      "ref": "source-1",
+      "status": "COLLECTED"
+    },
+    {
+      "ref": "source-2",
+      "status": "COLLECTED"
+    }
+  ],
+  "decision": {
+    "verdict": "PASS",
+    "journey": "EXECUTED",
+    "reason": "ALL_REQUIRED_EVIDENCE_MATCHED",
+    "source": null,
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      }
+    ]
+  },
+  "metadata": {
+    "runId": "76e6b3fe-a6cc-48f5-a3f1-78af00ed046e",
+    "recordedAt": "2026-12-09T09:36:21.050Z",
+    "cliVersion": "0.1.0-alpha.2",
+    "sdkVersion": "0.1.0-alpha.3"
+  }
+}
