@@ -4,6 +4,8 @@ UserX investigates whether reusable outcome checks make important SaaS workflows
 
 **Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** No public package, CLI, dashboard or hosted service.
 
+Try the [private local CLI](packages/cli/README.md) from this checkout to list registered workflows and run one with a redacted JSON report.
+
 ## What works today
 
 TypeScript/Node research tests sign in, create a project and task, refresh, and compare UI with a separate authorized state read. Main includes a task-specific classifier, native Playwright comparison, Vikunja controls, and a prepared participant study kit. Controlled missing/duplicate records are injected research conditions, not discovered Vikunja bugs.

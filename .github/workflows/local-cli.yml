@@ -1,0 +1,33 @@
+name: Local UserX CLI
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/local-cli.yml'
+      - 'packages/cli/**'
+      - 'packages/outcome-core/src/**'
+      - 'examples/local-cli/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  terminal:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.12.0'
+      - run: npm run test:cli
+      - run: npm run --silent userx -- --config examples/local-cli/userx.config.json run verify-fixture
