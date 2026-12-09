@@ -130,7 +130,7 @@ jobs:
           for (const file of ['LICENSE', 'README.md']) {
             assert.ok(readFileSync(new URL(file, installed), 'utf8').trim(), file);
           }
-          assert.deepEqual(Object.keys(api), ['classifyEvidence', 'classifyOutcome']);
+          assert.deepEqual(Object.keys(api), ['classifyEvidence', 'classifyOutcome', 'runWorkflow']);
           assert.equal(typeof api.classifyOutcome, 'function');
           assert.equal(typeof api.classifyEvidence, 'function');
           const expected = [{ id: 'registry', role: 'saved', count: 0 }];
@@ -140,6 +140,12 @@ jobs:
             observations: [{ ...attestations, records }] });
           assert.equal(classify([]).verdict, 'PASS');
           assert.equal(classify([{}]).assessments[0].reason, 'SOURCE_COUNT_MISMATCH');
+          const workflow = await api.runWorkflow({ expected, journey: async () => 1,
+            observers: [{ id: 'registry', observe: (count) => ({ ...attestations, records: Array.from({ length: count }, () => ({})) }) }],
+            timeouts: { journeyMs: 1000, observerMs: 1000 } });
+          assert.equal(workflow.journey, 'COMPLETED');
+          assert.equal(workflow.collection[0].status, 'COLLECTED');
+          assert.equal(workflow.decision.verdict, 'FAIL');
           assert.equal(import.meta.resolve('@userx/outcome-core'),
             new URL('./node_modules/@userx/outcome-core/dist/public.js', import.meta.url).href);
           assert.throws(() => import.meta.resolve('@userx/outcome-core/dist/index.js'),

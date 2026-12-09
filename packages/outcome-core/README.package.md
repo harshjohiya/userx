@@ -4,11 +4,11 @@
 
 ## Install
 
-Obtain the `userx-outcome-core-0.1.0-alpha.2.tgz` archive and its expected SHA-512 integrity from the maintainer. In your Playwright project, compare the printed digest before installing the local file.
+Obtain the `userx-outcome-core-0.1.0-alpha.3.tgz` archive and its expected SHA-512 integrity from the maintainer. In your Playwright project, compare the printed digest before installing the local file.
 
 ```sh
-node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.2.tgz
-npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.2.tgz
+node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64'))" ./userx-outcome-core-0.1.0-alpha.3.tgz
+npm install --ignore-scripts ./userx-outcome-core-0.1.0-alpha.3.tgz
 ```
 
 The Node.js engine floor is 24. The candidate verification matrix is Ubuntu x64 on Node 24.0.0 and 24.12.0, Windows x64 on Node 24.12.0, and macOS arm64 on Node 24.12.0. The consumer uses Playwright 1.65.1 and TypeScript 5.9.3.
@@ -83,5 +83,30 @@ The result reports every declared source in declaration order, regardless of obs
 Invalid journeys or declarations are inconclusive. An unexecuted journey retains `UNTESTED`. For valid declarations, the first trusted saved mismatch takes precedence, even with other unavailable sources. Invalid observation envelopes and unexpected observations then prevent a conclusive outcome. Otherwise the first unknown saved source, the first unknown UI source, and the first UI mismatch take precedence in that order. Duplicate observations make the affected source unknown. Within a valid observation, the function checks status, authorization, independence, scope, freshness, completeness, UI refresh and row validity in that order. Missing required fields make the source unknown. For valid rows a count mismatch precedes a field mismatch. Only all matches give `PASS`.
 
 The single-source API retains its shared count and reason codes. `classifyEvidence` adds explicit per-source trust and completeness, separate counts, and source-specific reasons. Browser steps, polling, data normalization, evidence collection and semantic evaluation belong in the caller.
+
+## Run a workflow with required observers
+
+```ts
+import { runWorkflow } from '@userx/outcome-core';
+
+const result = await runWorkflow({
+  expected: [
+    { id: 'list', role: 'ui', count: 0 },
+    { id: 'registry', role: 'saved', count: 0 },
+  ],
+  journey: (signal) => deleteFixtureThroughPlaywright(page, fixture, signal),
+  observers: [
+    { id: 'list', observe: (deleted, signal) => readRefreshedList(page, deleted, signal) },
+    { id: 'registry', observe: (deleted, signal) => readAuthorizedRegistry(deleted, signal) },
+  ],
+  timeouts: { journeyMs: 20_000, observerMs: 5_000 },
+});
+```
+
+The callbacks are application code. Each observer returns `{ status: 'ok', records, authorized, independentOfAction, scoped, fresh, complete }`, plus `refreshed` for UI, or declares `unavailable`, `unauthorized`, or `malformed`. Handle known transport failures in the observer and return `unavailable`; unexpected thrown errors are reported as `ERROR` without including the exception. The runner supplies identities and roles from the declaration and leaves all trust attestations to the observer.
+
+The runner invokes the journey once, then collects registered observations concurrently with separate deadlines. Missing registrations remain unknown. Duplicate or unexpected registrations reject the configuration before the journey starts. Pass an optional parent `AbortSignal` to cancel the workflow. Expired or cancelled calls get an abort signal and their late results are ignored. Callbacks must cooperate to stop external work. A failed or timed-out mutation may have taken effect, so the runner emits `UNTESTED` for the business decision and leaves recovery to the test. It never retries actions.
+
+`result.journey` reports execution, `result.collection` reports the state of each declared source, and `result.decision` is the redacted `classifyEvidence` result. A UI-only `PASS` applies to the declared refreshed UI checks. A test of persistence must declare an independent saved-state source.
 
 [MIT License](LICENSE)

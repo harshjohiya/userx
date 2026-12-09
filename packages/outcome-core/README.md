@@ -82,7 +82,7 @@ The browser example in `tests/outcome-core/compare.spec.ts` compares native Play
 
 ## Install the private tarball
 
-Build with Node 24, npm, and `tar` from an authorized checkout. The build uses the pinned TypeScript toolchain and checks every archived file before writing `.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.2.tgz`. It preserves the separately accepted alpha.1 archive.
+Build with Node 24, npm, and `tar` from an authorized checkout. The build uses the pinned TypeScript toolchain and checks every archived file before writing `.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.3.tgz`. It preserves the separately accepted alpha.1 and alpha.2 archives.
 
 ```sh
 npm ci
@@ -102,7 +102,7 @@ Treat the input types, verdicts, reasons and decision shape as experimental publ
 The staging script copies the pinned preview's fixture and tests to a fresh temporary project and rewrites the imports to the public package entry. It reuses the consumer's own lockfile. Run from the UserX checkout after building the archive.
 
 ```sh
-archive="$PWD/.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.2.tgz"
+archive="$PWD/.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.3.tgz"
 consumer="$(node scripts/stage-private-alpha-consumer.mjs)"
 cd "$consumer"
 npm ci --ignore-scripts
@@ -113,7 +113,7 @@ npm test
 ```
 
 ```powershell
-$archive = (Resolve-Path '.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.2.tgz').Path
+$archive = (Resolve-Path '.artifacts/private-alpha/userx-outcome-core-0.1.0-alpha.3.tgz').Path
 $consumer = node scripts/stage-private-alpha-consumer.mjs
 Set-Location -LiteralPath $consumer
 npm.cmd ci --ignore-scripts
