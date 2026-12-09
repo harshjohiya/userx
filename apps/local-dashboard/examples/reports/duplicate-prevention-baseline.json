@@ -34,9 +34,10 @@
     ]
   },
   "metadata": {
-    "runId": "76e6b3fe-a6cc-48f5-a3f1-78af00ed046e",
-    "recordedAt": "2026-12-09T09:36:21.050Z",
-    "cliVersion": "0.1.0-alpha.2",
-    "sdkVersion": "0.1.0-alpha.3"
+    "runId": "8c442396-178a-4e1e-9f87-f8fb7e16a86b",
+    "recordedAt": "2026-12-09T12:53:41.311Z",
+    "cliVersion": "0.1.0-alpha.3",
+    "sdkVersion": "0.1.0-alpha.3",
+    "contractRevision": "r1"
   }
 }

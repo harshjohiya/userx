@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
+import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
 const emptyLabels: Labels = { project: 'Local project', workflows: new Map() };
@@ -8,7 +8,8 @@ const runLimit = 250;
 
 const readable = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./u, (first) => first.toUpperCase());
 const workflowName = (id: string) => readable(id.replaceAll('-', ' '));
-const labelFor = (labels: Labels, workflowId: string, ref: SourceRef) => labels.workflows.get(workflowId)?.get(ref) ?? ref;
+const labelFor = (labels: Labels, report: Report, ref: SourceRef) =>
+  labels.workflows.get(report.workflowId)?.get(report.metadata?.contractRevision ?? '')?.get(ref) ?? ref;
 const dateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' });
 const timeFor = ({ index, report }: Run) => report.metadata ? `${dateTime.format(new Date(report.metadata.recordedAt))} UTC` : `Import ${index}`;
 const runLabel = (run: Run) => `Run ${run.index}`;
@@ -33,10 +34,11 @@ function RunDetails({ run, labels }: { run: Run; labels: Labels }) {
       <div><dt>Business journey</dt><dd>{readable(report.decision.journey)}</dd></div>
       <div><dt>CLI</dt><dd>{report.metadata?.cliVersion ?? 'Unrecorded'}</dd></div>
       <div><dt>SDK</dt><dd>{report.metadata?.sdkVersion ?? 'Unrecorded'}</dd></div>
+      <div><dt>Contract revision</dt><dd>{report.metadata?.contractRevision ?? 'Unknown'}</dd></div>
       {report.configuration !== 'VALID' && <div><dt>Configuration</dt><dd>{readable(report.configuration)}</dd></div>}
     </dl>
     <div className="diagnosis" data-tone={report.decision.verdict.toLowerCase()}>
-      <h3>{report.decision.source ? labelFor(labels, report.workflowId, report.decision.source) : 'Diagnostic'}</h3>
+      <h3>{report.decision.source ? labelFor(labels, report, report.decision.source) : 'Diagnostic'}</h3>
       <p>{reasons[report.decision.reason]}</p>
       <code>{report.decision.reason}</code>
     </div>
@@ -46,7 +48,7 @@ function RunDetails({ run, labels }: { run: Run; labels: Labels }) {
       <tbody>{report.collection.map(({ ref, status }) => {
         const assessment = assessments.get(ref);
         return <tr key={ref}>
-          <td><strong>{labelFor(labels, report.workflowId, ref)}</strong><small>{ref}{assessment ? ` · ${assessment.role === 'ui' ? 'UI' : 'Saved state'}` : ''}</small></td>
+          <td><strong>{labelFor(labels, report, ref)}</strong><small>{ref}{assessment ? ` · ${assessment.role === 'ui' ? 'UI' : 'Saved state'}` : ''}</small></td>
           <td className="collection-status">{readable(status)}</td>
           <td>{assessment ? <><Badge value={assessment.check} /><code className="source-reason" title={reasons[assessment.reason]}>{assessment.reason}</code></> : <span className="muted">—</span>}</td>
         </tr>;
@@ -76,10 +78,13 @@ function Comparison({ runs, labels }: { runs: Run[]; labels: Labels }) {
   const first = runs.find((candidate) => candidate.index === firstId) ?? defaultFirst;
   const matches = runs.filter((candidate) => candidate.report.workflowId === first?.report.workflowId && candidate !== first);
   const second = matches.find((candidate) => candidate.index === secondId)
+    ?? matches.find((candidate) => first && comparisonIdentity(first.report, candidate.report) === 'compatible' &&
+      laterThan(candidate, first) && candidate.report.decision.verdict === 'PASS')
     ?? matches.find((candidate) => first && laterThan(candidate, first) && candidate.report.decision.verdict === 'PASS') ?? matches[0];
   if (!first || !second) return <section className="panel empty-state"><h2>Compare outcomes</h2><p>Import at least two reports for the same workflow.</p></section>;
 
   const sources = [...new Set([...first.report.collection, ...second.report.collection].map(({ ref }) => ref))];
+  const identity = comparisonIdentity(first.report, second.report);
   const option = (run: Run) => `${runLabel(run)} · ${workflowName(run.report.workflowId)} · ${run.report.decision.verdict}`;
   return <section className="panel comparison" aria-labelledby="compare-title">
     <div className="panel-heading"><div><h2 id="compare-title">Compare outcomes</h2><p className="muted">{workflowName(first.report.workflowId)}</p></div></div>
@@ -91,14 +96,16 @@ function Comparison({ runs, labels }: { runs: Run[]; labels: Labels }) {
         {matches.map((run) => <option key={run.index} value={run.index}>{option(run)}</option>)}
       </select><Badge value={second.report.decision.verdict} /><span className="muted">{readable(second.report.journey)} · {timeFor(second)}</span></div>
     </div>
-    <p className="comparison-hint">Sources align by declaration position. Compare runs that used the same evidence contract.</p>
-    <div className="scroll-table"><table className="comparison-table">
+    <p className="comparison-hint" role="note">{identity === 'compatible' ? `Declared revision ${first.report.metadata?.contractRevision} matches. Sources align by declaration position.`
+      : identity === 'different' ? 'Different evidence contracts. Source alignment is unavailable.'
+        : 'Unknown contract identity. Source alignment is unavailable.'}</p>
+    {identity === 'compatible' && <div className="scroll-table"><table className="comparison-table">
       <thead><tr><th>Evidence source</th><th>{runLabel(first)}</th><th>{runLabel(second)}</th></tr></thead>
       <tbody>{sources.map((ref) => <tr key={ref}>
-        <td><strong>{labelFor(labels, first.report.workflowId, ref)}</strong><small>{ref}</small></td>
+        <td><strong>{labelFor(labels, first.report, ref)}</strong><small>{ref}</small></td>
         <td><ComparisonValue run={first} id={ref} /></td><td><ComparisonValue run={second} id={ref} /></td>
       </tr>)}</tbody>
-    </table></div>
+    </table></div>}
   </section>;
 }
 

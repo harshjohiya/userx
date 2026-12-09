@@ -5,7 +5,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runWorkflow } from '../outcome-core/src/workflow.ts';
 
-const version = '0.1.0-alpha.2';
+const version = '0.1.0-alpha.3';
 const help = `UserX local workflow runner
 
   userx --help
@@ -56,7 +56,9 @@ async function registry(file) {
     }
     const candidate = resolve(root, specifier);
     if (!inside(root, candidate)) fail('MODULE_OUTSIDE_REGISTRY');
-    workflows.set(entry.id, candidate);
+    if (Object.hasOwn(entry, 'contractRevision') &&
+        (typeof entry.contractRevision !== 'string' || !/^r[1-9]\d{0,5}$/u.test(entry.contractRevision))) fail('REGISTRY_INVALID');
+    workflows.set(entry.id, { candidate, contractRevision: entry.contractRevision });
   }
   return { root, workflows };
 }
@@ -111,7 +113,8 @@ async function run(args) {
   process.on('SIGINT', cancel);
   process.on('SIGTERM', cancel);
   try {
-    const options = await loadWorkflow(root, workflows.get(workflowId));
+    const { candidate, contractRevision } = workflows.get(workflowId);
+    const options = await loadWorkflow(root, candidate);
     if (!options || !Array.isArray(options.expected) || !Array.isArray(options.observers)) fail('WORKFLOW_INVALID');
     // A CLI registration must cover every required source before its mutation starts.
     // runWorkflow validates the contract, deadlines, callbacks and extra or duplicate registrations.
@@ -138,6 +141,7 @@ async function run(args) {
       try {
         await report.writeFile(`${JSON.stringify({ ...stdoutReport, metadata: {
           runId: randomUUID(), recordedAt: new Date().toISOString(), cliVersion: version, sdkVersion,
+          ...(contractRevision === undefined ? {} : { contractRevision }),
         } }, null, 2)}\n`, 'utf8');
         await report.close();
         report = undefined;

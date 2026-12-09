@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_REPORT_BYTES, parseLabels, parseReport } from './report.ts';
+import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport } from './report.ts';
 
 const report = {
   schemaVersion: 1, workflowId: 'meeting-deletion', configuration: 'VALID', journey: 'COMPLETED',
@@ -64,8 +64,36 @@ test('privacy sentinels in extra root, source, decision and metadata fields neve
 
 test('labels live in a separate explicit mapping and require bounded text and valid reference keys', () => {
   const mapping = parseLabels(JSON.stringify({ schemaVersion: 1, project: 'Trace',
+    workflows: { 'meeting-deletion': { r1: { 'source-3': 'Audio hash registry' } } } }));
+  assert.equal(mapping.workflows.get('meeting-deletion').get('r1').get('source-3'), 'Audio hash registry');
+  const legacy = parseLabels(JSON.stringify({ schemaVersion: 1, project: 'Trace',
     workflows: { 'meeting-deletion': { 'source-3': 'Audio hash registry' } } }));
-  assert.equal(mapping.workflows.get('meeting-deletion').get('source-3'), 'Audio hash registry');
+  assert.equal(legacy.workflows.get('meeting-deletion').size, 0);
   assert.throws(() => parseLabels(JSON.stringify({ schemaVersion: 1, project: '<img src=private>', workflows: {} })), /INVALID_REPORT/u);
   assert.throws(() => parseLabels(JSON.stringify({ schemaVersion: 1, project: 'Trace', workflows: { 'meeting-deletion': { name: 'Registry' } } })), /INVALID_REPORT/u);
+});
+
+test('rejects contradictory decisions, source checks, and collection statuses', () => {
+  for (const change of [
+    (value) => { value.decision.verdict = 'PASS'; },
+    (value) => { value.decision.verdict = 'INCONCLUSIVE'; value.decision.source = 'source-2'; value.decision.reason = 'SOURCE_UNAVAILABLE'; },
+    (value) => { value.decision.assessments[2].check = 'MATCH'; },
+    (value) => { value.collection[2].status = 'UNAVAILABLE'; },
+    (value) => { value.decision.source = 'source-1'; },
+  ]) {
+    const candidate = structuredClone(report);
+    change(candidate);
+    assert.throws(() => parseReport(encoded(candidate)), /INVALID_REPORT/u);
+  }
+});
+
+test('known revisions align only within the same workflow and source shape', () => {
+  const declared = (contractRevision) => parseReport(encoded({ ...report, metadata: { ...metadata, contractRevision } }));
+  assert.equal(comparisonIdentity(declared('r1'), declared('r1')), 'compatible');
+  assert.equal(comparisonIdentity(declared('r1'), declared('r2')), 'different');
+  assert.equal(comparisonIdentity(declared('r1'), parseReport(encoded(report))), 'unknown');
+  const otherRole = declared('r1');
+  otherRole.decision.assessments[0].role = 'saved';
+  assert.equal(comparisonIdentity(declared('r1'), otherRole), 'different');
+  assert.throws(() => declared('credential-sentinel'), /INVALID_REPORT/u);
 });

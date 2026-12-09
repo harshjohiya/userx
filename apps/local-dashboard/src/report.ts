@@ -54,10 +54,10 @@ export type Report = {
     source: SourceRef | null;
     assessments: Assessment[];
   };
-  metadata?: { runId: string; recordedAt: string; cliVersion: string; sdkVersion: string };
+  metadata?: { runId: string; recordedAt: string; cliVersion: string; sdkVersion: string; contractRevision?: string };
 };
 
-export type Labels = { project: string; workflows: Map<string, Map<SourceRef, string>> };
+export type Labels = { project: string; workflows: Map<string, Map<string, Map<SourceRef, string>>> };
 type JsonRecord = Record<string, unknown>;
 
 function invalid(): never {
@@ -94,6 +94,7 @@ function matching(value: unknown, pattern: RegExp): string {
 const workflowId = (value: unknown) => matching(value, /^[a-z][a-z0-9-]{0,63}$/u);
 const version = (value: unknown) => matching(value, /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:alpha|beta|rc)\.\d{1,5})?$/u);
 const reference = (value: unknown) => matching(value, /^source-[1-9]\d{0,2}$/u) as SourceRef;
+const revision = (value: unknown) => matching(value, /^r[1-9]\d{0,5}$/u);
 const label = (value: unknown) => matching(value, /^[\p{L}\p{N}][\p{L}\p{N} &'().-]{0,63}$/u);
 
 function array(value: unknown): unknown[] {
@@ -111,12 +112,41 @@ function readJson(text: string): unknown {
 }
 
 function parseMetadata(value: unknown): NonNullable<Report['metadata']> {
-  const data = shape(value, ['runId', 'recordedAt', 'cliVersion', 'sdkVersion']);
+  const data = shape(value, ['runId', 'recordedAt', 'cliVersion', 'sdkVersion'], ['contractRevision']);
   const runId = matching(data.runId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
   const recordedAt = matching(data.recordedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
   const date = new Date(recordedAt);
   if (!Number.isFinite(date.valueOf()) || date.toISOString() !== recordedAt) invalid();
-  return { runId, recordedAt, cliVersion: version(data.cliVersion), sdkVersion: version(data.sdkVersion) };
+  return { runId, recordedAt, cliVersion: version(data.cliVersion), sdkVersion: version(data.sdkVersion),
+    ...(Object.hasOwn(data, 'contractRevision') ? { contractRevision: revision(data.contractRevision) } : {}) };
+}
+
+const collectionReasons: Partial<Record<Collection['status'], readonly Assessment['reason'][]>> = {
+  UNAVAILABLE: ['SOURCE_UNAVAILABLE'], UNAUTHORIZED: ['SOURCE_UNAUTHORIZED'],
+  MALFORMED: ['SOURCE_INVALID', 'SOURCE_FIELD_MISSING'], INCOMPLETE: ['SOURCE_INCOMPLETE'],
+  MISSING: ['SOURCE_MISSING'], ERROR: ['SOURCE_UNAVAILABLE'], TIMED_OUT: ['SOURCE_UNAVAILABLE'],
+  CANCELLED: ['SOURCE_UNAVAILABLE'],
+};
+
+function validateDecision(decision: Report['decision'], collection: Collection[]) {
+  const { assessments, reason, verdict, source } = decision;
+  for (const [index, assessment] of assessments.entries()) {
+    const mismatch = assessment.reason === 'SOURCE_COUNT_MISMATCH' || assessment.reason === 'SOURCE_FIELD_MISMATCH';
+    const expectedCheck = mismatch ? 'MISMATCH' : assessment.reason === 'SOURCE_MATCHED' ? 'MATCH' : 'UNKNOWN';
+    const status = collection[index].status;
+    if (assessment.check !== expectedCheck || (assessment.reason === 'UI_NOT_REFRESHED' && assessment.role !== 'ui')) invalid();
+    if (status === 'COLLECTED') {
+      if (assessment.check === 'UNKNOWN' && !['SOURCE_NOT_INDEPENDENT', 'SOURCE_UNSCOPED', 'SOURCE_STALE', 'UI_NOT_REFRESHED'].includes(assessment.reason)) invalid();
+    } else if (assessment.check !== 'UNKNOWN' || !collectionReasons[status]?.includes(assessment.reason)) invalid();
+  }
+  const primary = assessments.find(({ ref }) => ref === source);
+  const hasUnknown = assessments.some(({ check }) => check === 'UNKNOWN');
+  const hasSavedMismatch = assessments.some(({ check, role }) => check === 'MISMATCH' && role === 'saved');
+  if (verdict === 'PASS') {
+    if (source !== null || reason !== 'ALL_REQUIRED_EVIDENCE_MATCHED' || assessments.some(({ check }) => check !== 'MATCH')) invalid();
+  } else if (verdict === 'FAIL') {
+    if (primary?.check !== 'MISMATCH' || primary.reason !== reason || (primary.role === 'ui' && (hasUnknown || hasSavedMismatch))) invalid();
+  } else if (hasSavedMismatch || primary?.check !== 'UNKNOWN' || primary.reason !== reason) invalid();
 }
 
 export function parseReport(text: string): Report {
@@ -145,6 +175,7 @@ export function parseReport(text: string): Report {
   if (journey === 'COMPLETED') {
     if (configuration !== 'VALID' || decision.journey !== 'EXECUTED' || !assessments.length ||
         assessments.length !== collection.length || collection.some(({ status }) => status === 'NOT_RUN')) invalid();
+    validateDecision(decision, collection);
   } else if (decision.journey !== 'UNTESTED' || decision.verdict !== 'INCONCLUSIVE' || decision.reason !== 'JOURNEY_UNTESTED' ||
       assessments.length || collection.some(({ status }) => status !== 'NOT_RUN') ||
       ((configuration === 'VALID') === (journey === 'NOT_RUN'))) invalid();
@@ -156,11 +187,26 @@ export function parseReport(text: string): Report {
 export function parseLabels(text: string): Labels {
   const root = shape(readJson(text), ['schemaVersion', 'project', 'workflows']);
   if (root.schemaVersion !== 1) invalid();
-  const workflows = new Map<string, Map<SourceRef, string>>();
+  const workflows: Labels['workflows'] = new Map();
   for (const [id, entries] of Object.entries(object(root.workflows))) {
-    const mapping = new Map<SourceRef, string>();
-    for (const [ref, name] of Object.entries(object(entries))) mapping.set(reference(ref), label(name));
-    workflows.set(workflowId(id), mapping);
+    const contracts = new Map<string, Map<SourceRef, string>>();
+    const input = Object.entries(object(entries));
+    // Validate legacy mappings but do not bind their labels to an unidentified contract.
+    const labelsFor = (values: unknown) => new Map(Object.entries(object(values)).map(([ref, name]) => [reference(ref), label(name)]));
+    if (input.every(([key]) => key.startsWith('source-'))) labelsFor(entries);
+    else for (const [key, values] of input) contracts.set(revision(key), labelsFor(values));
+    workflows.set(workflowId(id), contracts);
   }
   return { project: label(root.project), workflows };
+}
+
+export function comparisonIdentity(first: Report, second: Report): 'compatible' | 'different' | 'unknown' {
+  if (first.workflowId !== second.workflowId) return 'different';
+  const a = first.metadata?.contractRevision;
+  const b = second.metadata?.contractRevision;
+  if (!a || !b) return 'unknown';
+  // For untested runs the API does not emit role assessments, so do not align their rows.
+  if (a !== b || first.collection.length !== second.collection.length) return 'different';
+  if (!first.decision.assessments.length || !second.decision.assessments.length) return 'unknown';
+  return first.decision.assessments.every(({ role }, i) => role === second.decision.assessments[i].role) ? 'compatible' : 'different';
 }

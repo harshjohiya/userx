@@ -21,7 +21,7 @@ node /path/to/userx/packages/cli/userx.mjs run meeting-deletion --report deletio
 
 The CLI keeps stdout and verdict exit codes intact. Saved files add a run ID, timestamp, CLI version and SDK version. Existing schema-version-1 stdout reports can also be imported. Their timestamps and versions are displayed as unrecorded or by import position.
 
-The importer validates known JSON fields and fixed values before display. Source labels come from the separate local mapping file. Imported files remain unverified evidence, and run history exists only in the current tab. A comparison aligns source positions for the same workflow ID. Select runs whose evidence declarations match.
+The importer rejects contradictory verdicts, collection statuses and source assessments before display. Source labels come from the separate local mapping file keyed by workflow, contract revision and source position. Imported files remain unverified evidence, and run history exists only in the current tab. Source alignment requires the same workflow and explicit contract revision, with matching source counts and roles. Legacy reports retain their verdicts and positional references, with unknown contract identity.
 
 ## Rerun the isolated Trace workflow
 

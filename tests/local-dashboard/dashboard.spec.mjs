@@ -35,8 +35,8 @@ test('imports six actual Trace reports and compares the retained registry to a f
   const details = page.getByRole('region', { name: 'Meeting deletion' });
   await expect(details.getByText('Completed', { exact: true })).toBeVisible();
   await expect(details.getByText('Executed', { exact: true })).toBeVisible();
-  await expect(details.getByText('0.1.0-alpha.2')).toBeVisible();
-  await expect(details.getByText('0.1.0-alpha.3')).toBeVisible();
+  await expect(details.getByText('0.1.0-alpha.3', { exact: true })).toHaveCount(2);
+  await expect(details.getByText('r1', { exact: true })).toBeVisible();
   await expect(details.getByRole('row', { name: /Transcript file/ })).toContainText('Unavailable');
   await expect(details.getByRole('row', { name: /Transcript file/ })).toContainText('UNKNOWN');
   await expect(details.getByRole('row', { name: /Audio hash registry/ })).toContainText('MISMATCH');
@@ -54,6 +54,26 @@ test('imports six actual Trace reports and compares the retained registry to a f
   await page.getByTestId('report-input').setInputFiles(paths[5]);
   await expect(page.getByRole('status')).toHaveText('Imported 0 reports. 1 already imported.');
   await expect(page.getByTestId('count-PASS')).toHaveText('4');
+});
+
+test('mismatched or unidentified contracts show verdicts without aligning sources', async ({ page }) => {
+  const original = JSON.parse(await readFile(paths[4], 'utf8'));
+  const recovery = JSON.parse(await readFile(paths[5], 'utf8'));
+  const different = { ...recovery, metadata: { ...recovery.metadata, contractRevision: 'r2' } };
+  const { metadata, ...legacy } = recovery;
+  await page.goto('/');
+  await page.getByTestId('labels-input').setInputFiles(labels);
+  await page.getByTestId('report-input').setInputFiles([file(original), file(different), file(legacy)]);
+  await expect(page.getByRole('status')).toHaveText('Imported 3 reports.');
+  await expect(page.getByRole('region', { name: 'Meeting deletion' }).getByText('Audio hash registry')).toHaveCount(0);
+  await page.getByRole('button', { name: /Compare runs/ }).click();
+  await page.getByLabel('Reference run').selectOption('1');
+  await page.getByLabel('Comparison run').selectOption('2');
+  await expect(page.getByRole('note')).toContainText('Different evidence contracts');
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await page.getByLabel('Comparison run').selectOption('3');
+  await expect(page.getByRole('note')).toContainText('Unknown contract identity');
+  await expect(page.getByRole('table')).toHaveCount(0);
 });
 
 test('rejects malicious content and renders untested execution without leaking unknown fields', async ({ page }) => {

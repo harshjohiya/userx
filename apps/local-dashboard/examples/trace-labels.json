@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "project": "Trace",
   "workflows": {
-    "meeting-processing": { "source-1": "Refreshed meeting list", "source-2": "Saved meeting and artifacts" },
-    "duplicate-prevention": { "source-1": "Refreshed meeting list", "source-2": "Saved meeting and artifacts" },
-    "meeting-deletion": {
+    "meeting-processing": { "r1": { "source-1": "Refreshed meeting list", "source-2": "Saved meeting and artifacts" } },
+    "duplicate-prevention": { "r1": { "source-1": "Refreshed meeting list", "source-2": "Saved meeting and artifacts" } },
+    "meeting-deletion": { "r1": {
       "source-1": "Refreshed meeting list",
       "source-2": "Extraction file",
       "source-3": "Transcript file",
@@ -12,6 +12,6 @@
       "source-5": "Extraction vectors",
       "source-6": "Audio files",
       "source-7": "Audio hash registry"
-    }
+    } }
   }
 }
