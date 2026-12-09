@@ -90,6 +90,19 @@ test('missing registrations and malformed SDK options stop before the journey', 
   assert(!existsSync(join(cwd, 'mutated')));
 });
 
+test('an approved journey cannot run with a different workflow or report contract revision', async (t) => {
+  const mutate = `async () => { const { writeFileSync } = await import('node:fs'); writeFileSync('mutated', 'yes'); }`;
+  const cwd = await fixture(t, definition(observed, mutate,
+    "approvedIdentity: { workflowId: 'verify-fixture', contractRevision: 'r2' }"),
+  [{ id: 'verify-fixture', module: './fixture.mjs', contractRevision: 'r1' }]);
+  const mismatched = run(cwd, 'run', 'verify-fixture', '--report', 'report.json');
+  assert.equal(mismatched.status, 3);
+  assert.equal(mismatched.stdout, '');
+  assert.equal(mismatched.stderr, 'userx: APPROVAL_IDENTITY_MISMATCH\n');
+  await assert.rejects(readFile(join(cwd, 'mutated')), { code: 'ENOENT' });
+  await assert.rejects(readFile(join(cwd, 'report.json')), { code: 'ENOENT' });
+});
+
 test('registry rejects malformed JSON, duplicate IDs, remote URLs and paths outside the registry', async (t) => {
   const cwd = await fixture(t, 'throw Error("should not run")');
   assert.equal(run(cwd, '--config', 'https://example.invalid/userx.config.json', 'list').stderr, 'userx: REGISTRY_INVALID\n');

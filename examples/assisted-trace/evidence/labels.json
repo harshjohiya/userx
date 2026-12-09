@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "project": "Trace assisted authoring",
+  "workflows": {
+    "assisted-meeting-processing": {
+      "r1": {
+        "source-1": "Refreshed meeting list",
+        "source-2": "Saved meeting and artifacts"
+      }
+    }
+  }
+}

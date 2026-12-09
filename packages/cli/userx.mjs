@@ -5,13 +5,15 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runWorkflow } from '../outcome-core/src/workflow.ts';
 
-const version = '0.1.0-alpha.3';
+const version = '0.1.0-alpha.4';
 const help = `UserX local workflow runner
 
   userx --help
   userx --version
   userx [--config <file>] list
   userx [--config <file>] run <workflow-id> [--report <new-file>]
+  userx propose <session.json> <candidate.json>
+  userx approve <session.json> <reviewed.json> <approval.json>
 
 Default registry: userx.config.json in the working directory.
 Runs print a redacted JSON report. Exit codes: 0 PASS, 1 FAIL, 2 INCONCLUSIVE, 3 configuration error.
@@ -88,6 +90,10 @@ async function run(args) {
     process.stdout.write(`${version}\n`);
     return 0;
   }
+  if (args[0] === 'propose' || args[0] === 'approve') {
+    const { runAuthoring } = await import('../assisted-journey/author.mjs');
+    return runAuthoring(args);
+  }
   let config = 'userx.config.json';
   if (args[0] === '--config') {
     if (!args[1] || args[1].startsWith('-')) fail('ARGUMENTS_INVALID');
@@ -116,6 +122,10 @@ async function run(args) {
     const { candidate, contractRevision } = workflows.get(workflowId);
     const options = await loadWorkflow(root, candidate);
     if (!options || !Array.isArray(options.expected) || !Array.isArray(options.observers)) fail('WORKFLOW_INVALID');
+    if (options.approvedIdentity !== undefined &&
+        (options.approvedIdentity?.workflowId !== workflowId || options.approvedIdentity?.contractRevision !== contractRevision)) {
+      fail('APPROVAL_IDENTITY_MISMATCH');
+    }
     // A CLI registration must cover every required source before its mutation starts.
     // runWorkflow validates the contract, deadlines, callbacks and extra or duplicate registrations.
     const registered = new Set(options.observers.map((observer) => observer?.id));

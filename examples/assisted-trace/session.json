@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "authorized": true,
+  "staging": false,
+  "url": "http://localhost:5173/dashboard",
+  "workflowId": "assisted-meeting-processing",
+  "contractRevision": "r1",
+  "objective": "Upload a synthetic audio recording and verify that a processed meeting and its saved artifacts appear.",
+  "pages": ["/dashboard", "/meetings"],
+  "requests": [
+    { "origin": "http://127.0.0.1:18771", "method": "GET", "path": "/health" },
+    { "origin": "http://127.0.0.1:18771", "method": "GET", "path": "/meetings" },
+    { "origin": "http://127.0.0.1:18771", "method": "GET", "path": "/jobs/*" },
+    { "origin": "http://127.0.0.1:18771", "method": "OPTIONS", "path": "/meetings/upload", "query": "?diarization_enabled=false" },
+    { "origin": "http://127.0.0.1:18771", "method": "POST", "path": "/meetings/upload", "query": "?diarization_enabled=false" }
+  ],
+  "labels": ["Upload a meeting recording", "Process with Trace", "Processing complete", "Meetings"],
+  "clicks": ["Process with Trace"],
+  "fileInputs": [{ "id": "meeting-upload", "fixture": "sample-audio" }],
+  "fixtureModule": "./fixture.mjs"
+}
