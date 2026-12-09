@@ -7,6 +7,7 @@ on:
       - 'apps/local-dashboard/**'
       - 'packages/cli/**'
       - 'packages/assisted-journey/**'
+      - 'packages/local-product/**'
       - 'examples/assisted-trace/**'
       - 'packages/outcome-core/src/**'
       - 'playwright.dashboard.config.mjs'
@@ -37,5 +38,6 @@ jobs:
       - run: npm run test:outcome-core
       - run: npx playwright install --with-deps chromium
       - run: npm run test:authoring
+      - run: npm run test:local-product
       - run: npx playwright test --config playwright.dashboard.config.mjs
       - run: npm run example:outcome-core

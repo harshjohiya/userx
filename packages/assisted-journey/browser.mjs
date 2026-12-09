@@ -80,14 +80,15 @@ async function navigate(page, scope, path) {
   if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
 }
 
-export async function discover(scope, seed = {}, signal) {
-  return withPage(scope, seed, true, signal, async (page) => {
-    await navigate(page, scope, new URL(scope.url).pathname);
-    // A trusted fixture can identify a ready synthetic UI using a reviewed heading name.
-    if (scope.labels.includes(seed.readyHeading)) await page.getByRole('heading', { name: seed.readyHeading, exact: true }).waitFor({ state: 'visible' });
-    const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
+async function inventory(page, scope) {
+  const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
       const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
-      const nameOf = (node) => (node.getAttribute('aria-label') ?? node.textContent ?? '').trim().replace(/\s+/gu, ' ');
+      const nameOf = (node) => {
+        const references = node.getAttribute('aria-labelledby')?.split(/\s+/u);
+        const named = references?.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+        const labeled = node.labels ? [...node.labels].map((label) => label.textContent).join(' ') : '';
+        return (named || node.getAttribute('aria-label') || labeled || node.textContent || '').trim().replace(/\s+/gu, ' ');
+      };
       const controls = [];
       for (const node of document.querySelectorAll('button,a[href],h1,h2,h3,[role],input,select')) {
         if (node instanceof HTMLInputElement && node.type === 'file') {
@@ -111,7 +112,24 @@ export async function discover(scope, seed = {}, signal) {
       const forms = [...document.forms].filter(visible).map((form) => ({ method: form.method.toUpperCase() === 'POST' ? 'POST' : 'GET', controls: form.elements.length }));
       return { controls: controls.slice(0, 40), links: [...new Set(links)].slice(0, 12), forms: forms.slice(0, 12) };
     }, { labels: scope.labels, pages: scope.pages, fileInputs: scope.fileInputs });
-    return reviewedDiscovery(scope, collected);
+  return reviewedDiscovery(scope, collected);
+}
+
+export async function discover(scope, seed = {}, signal, { multiple = false } = {}) {
+  return withPage(scope, seed, true, signal, async (page) => {
+    const first = new URL(scope.url).pathname;
+    const paths = multiple ? [first, ...scope.pages.filter((path) => path !== first)].slice(0, 4) : [first];
+    const pages = [];
+    for (const path of paths) {
+      await navigate(page, scope, path);
+      const heading = seed.readyHeadings?.[path] ?? (path === first && seed.readyHeading);
+      if (scope.labels.includes(heading)) await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
+      pages.push({ path, ...await inventory(page, scope) });
+    }
+    if (!multiple) return reviewedDiscovery(scope, pages[0]);
+    return { ...reviewedDiscovery(scope, {
+      controls: pages.flatMap(({ controls }) => controls), links: pages.flatMap(({ links }) => links), forms: pages.flatMap(({ forms }) => forms),
+    }), pages };
   });
 }
 

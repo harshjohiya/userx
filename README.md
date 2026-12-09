@@ -10,6 +10,8 @@ Open the [local dashboard](apps/local-dashboard/README.md) to import saved CLI r
 
 Try the [private assisted-authoring experiment](examples/assisted-trace/README.md) to draft a Trace journey from an objective, review it, and view the resulting CLI reports.
 
+Start the [unified local product](apps/local-dashboard/README.md#unified-local-product) to discover, draft, edit, approve and run an isolated Trace journey in one interface.
+
 ## What works today
 
 TypeScript/Node research tests sign in, create a project and task, refresh, and compare UI with a separate authorized state read. Main includes a task-specific classifier, native Playwright comparison, Vikunja controls, and a prepared participant study kit. Controlled missing/duplicate records are injected research conditions, not discovered Vikunja bugs.

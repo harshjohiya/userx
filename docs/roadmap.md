@@ -16,6 +16,8 @@ The local dashboard is accepted for inspecting redacted CLI reports. It aligns s
 
 The maintainer authorized a private assisted-authoring experiment for one synthetic Trace workflow. It covers read-only discovery, a structured draft, human approval and execution with developer-supplied observers. The comparison is with deterministic drafting and manual Playwright. Independent usefulness and the broader product decision remain open. [UX-041](task.md#ux-041)
 
+The maintainer authorized one private unified-product experiment using the same Trace fixture, planner, CLI report and decision SDK. It adds a loopback execution service and dashboard authoring to test the complete founder workflow. Independent usefulness, the product decision and publication remain separate gates. [UX-042](task.md#ux-042)
+
 ## 1. Vision and scope
 
 Help developers verify that important SaaS user journeys produce their intended business outcomes, with inspectable evidence and repeatable checks. Start with solo developers and small teams already using Playwright, authorized local/staging access and synthetic fixtures.
