@@ -38,6 +38,8 @@ flowchart TD
 
 The package entry re-exports the frozen `classifyOutcome` and the additive `classifyEvidence`. The latter joins independent declarations and observations by exact caller IDs, validates envelopes and trust flags, and delegates scalar and row validation to the existing classifier. The frozen study source stays at its original path and bytes. The new result retains all required assessments using declaration positions such as `source-7`. Tests own the local label mapping and collection of evidence. See the [package contract and precedence](../packages/outcome-core/README.package.md#multiple-required-sources).
 
+`runWorkflow` is an additive async layer over `classifyEvidence`. It accepts caller-owned browser and observer callbacks, starts read deadlines after the journey completes, and preserves successful reads alongside failed ones. It keeps execution and collection statuses separate from the classifier verdict. Network requests, authorization and application-specific polling remain in the callbacks. [Workflow API](../packages/outcome-core/README.package.md#run-a-workflow-with-required-observers)
+
 ## Execution and rerun
 
 ```mermaid

@@ -25,9 +25,9 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 
 | Task | Status | Acceptance evidence |
 | --- | --- | --- |
-| <a id="ux-036"></a>UX-036 Add a pure multi-source classifier | In Progress | Separate declarations, fail-closed aggregation and redacted per-source diagnostics with the frozen single-source API intact. |
-| <a id="ux-037"></a>UX-037 Verify storage diagnostics in Trace | In Progress | Re-run the six founder cases, preserve native and alpha.1 comparisons, and prove the hash-registry fault and fresh recovery across all storage surfaces. |
-| <a id="ux-038"></a>UX-038 Prepare the private alpha.2 package | In Progress | Reproduce the archive, test the legacy and added exports and verify the isolated consumer and compatibility matrix. Maintainer review precedes acceptance. |
+| <a id="ux-036"></a>UX-036 Add a pure multi-source classifier | Done | Reviewed head `4bd0a2c` passed checks and merged as `17871c4`. Separate declarations and redacted diagnoses preserve the frozen single-source API. [PR #32](https://github.com/harshjohiya/userx/pull/32) |
+| <a id="ux-037"></a>UX-037 Verify storage diagnostics in Trace | Done | Six founder cases agreed across native, alpha.1 and alpha.2. The hash-registry fault identified `source-7`, and all seven assessments matched after the fresh rerun. [Founder evidence](development.md#trace-founder-evaluation) |
+| <a id="ux-038"></a>UX-038 Prepare the private alpha.2 package | Done | Four compatibility lanes matched SHA-256 `27347545f341b723e24418c3a16174cbad11d9d5a6db0ae902599160414e6189`. The accepted alpha.1 digest was verified after merge. [Package CI](https://github.com/harshjohiya/userx/actions/runs/48258293042) |
 
 ## Phase 0 / M0
 

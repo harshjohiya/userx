@@ -1,4 +1,5 @@
-import { classifyEvidence, type EvidenceDeclaration, type EvidenceInput, type EvidenceObservation } from '../../packages/outcome-core/src/public.js';
+import { classifyEvidence, runWorkflow, type EvidenceDeclaration, type EvidenceInput, type EvidenceObservation,
+  type WorkflowObservation, type WorkflowObserver } from '../../packages/outcome-core/src/public.js';
 
 const expected = [{ id: 'registry', role: 'saved', count: 0 }] satisfies readonly EvidenceDeclaration[];
 const registry = { id: 'registry', role: 'saved', status: 'ok', authorized: true,
@@ -20,3 +21,12 @@ const nestedRecord: EvidenceObservation = { ...registry, records: [{ nested: ['v
 const badStatus: EvidenceObservation = { ...registry, status: 'pending' };
 // @ts-expect-error observations cannot replace the declaration
 const noContract: EvidenceInput = { journey: 'EXECUTED', observations: [registry] };
+
+void runWorkflow({ expected, journey: async (signal) => ({ active: !signal.aborted }),
+  observers: [{ id: 'registry', observe: ({ active }) => ({ ...registry, complete: active }) }],
+  timeouts: { journeyMs: 100, observerMs: 50 } });
+// @ts-expect-error returned evidence must explicitly attest scope
+const missingScope: WorkflowObservation = { status: 'ok', records: [], authorized: true,
+  independentOfAction: true, fresh: true, complete: true };
+// @ts-expect-error observers receive the journey context type
+const incompatible: WorkflowObserver<number> = { id: 'registry', observe: (value: string) => registry };

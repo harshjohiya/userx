@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = join(root, 'packages', 'outcome-core');
 const output = join(root, '.artifacts', 'private-alpha');
 const packageFiles = ['LICENSE', 'README.md', 'dist/evidence.d.ts', 'dist/evidence.js',
-  'dist/index.d.ts', 'dist/index.js', 'dist/public.d.ts', 'dist/public.js'];
+  'dist/index.d.ts', 'dist/index.js', 'dist/public.d.ts', 'dist/public.js', 'dist/workflow.d.ts', 'dist/workflow.js'];
 const allowed = [...packageFiles, 'package.json'];
 const npm = process.env.npm_execpath;
 ok(npm, 'Run npm run pack:private-alpha');

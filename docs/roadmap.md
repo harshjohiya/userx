@@ -8,6 +8,8 @@ The maintainer authorized a private multi-source evidence experiment after the T
 
 Independent developer validation and comparative effort remain open under Issue #17. RiskLens stays blocked on the actual backend. Product scope remains **NEEDS CLARIFICATION**.
 
+After accepting the multi-source change, the Trace benchmark exercised a small callback-based runner against partial observer failure. The next step is a second local workflow using real Playwright callbacks to check that deadline handling and diagnostics transfer without adding application-specific logic to UserX. [Workflow evidence](development.md#workflow-execution-experiment)
+
 ## 1. Vision and scope
 
 Help developers verify that important SaaS user journeys produce their intended business outcomes, with inspectable evidence and repeatable checks. Start with solo developers and small teams already using Playwright, authorized local/staging access and synthetic fixtures.
