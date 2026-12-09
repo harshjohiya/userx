@@ -1,4 +1,5 @@
 import { classifyEvidence } from '../outcome-core/src/evidence.ts';
+import { createHash } from 'node:crypto';
 
 export const roles = ['button', 'link', 'heading', 'textbox', 'checkbox', 'combobox'];
 const slug = /^[a-z][a-z0-9-]{0,63}$/u;
@@ -170,11 +171,19 @@ export async function propose(scope, discovery, provider = deterministicPlanner)
 
 export function approve(raw, scope, confirmation) {
   if (confirmation !== `approve ${scope.workflowId} ${scope.contractRevision}`) reject('PLAN_REVIEW_REQUIRED');
-  return { schemaVersion: 1, scope, plan: validatePlan(raw, scope, { approved: true }) };
+  const reviewedScope = validateSession(scope);
+  const plan = validatePlan(raw, reviewedScope, { approved: true });
+  return { schemaVersion: 2, scope: reviewedScope, plan, checksum: approvalChecksum(reviewedScope, plan) };
+}
+
+function approvalChecksum(scope, plan) {
+  return createHash('sha256').update(JSON.stringify({ scope, plan })).digest('hex');
 }
 
 export function readApproval(raw, scope) {
-  const approval = shape(raw, ['schemaVersion', 'scope', 'plan'], 'PLAN_REVIEW_REQUIRED');
-  if (approval.schemaVersion !== 1 || JSON.stringify(validateSession(approval.scope)) !== JSON.stringify(scope)) reject('PLAN_REVIEW_REQUIRED');
-  return validatePlan(approval.plan, scope, { approved: true });
+  const approval = shape(raw, ['schemaVersion', 'scope', 'plan', 'checksum'], 'PLAN_REVIEW_REQUIRED');
+  if (approval.schemaVersion !== 2 || JSON.stringify(validateSession(approval.scope)) !== JSON.stringify(scope)) reject('PLAN_REVIEW_REQUIRED');
+  const plan = validatePlan(approval.plan, scope, { approved: true });
+  if (approval.checksum !== approvalChecksum(scope, plan)) reject('PLAN_REVIEW_REQUIRED');
+  return plan;
 }

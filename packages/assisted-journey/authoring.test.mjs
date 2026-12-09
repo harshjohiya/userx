@@ -74,6 +74,46 @@ test('requires a reviewed draft, two independent source roles and an exact confi
   const approved = approve(reviewed, scope, phrase);
   assert.deepEqual(readApproval(approved, scope), reviewed);
   assert.throws(() => readApproval(approved, { ...scope, pages: [...scope.pages, '/more'] }), /PLAN_REVIEW_REQUIRED/u);
+  const changed = structuredClone(approved);
+  changed.plan.expected[1].fields.title = 'Different synthetic title';
+  assert.throws(() => readApproval(changed, scope), /PLAN_REVIEW_REQUIRED/u);
+  changed.plan = { ...approved.plan, steps: [...approved.plan.steps, click] };
+  assert.throws(() => readApproval(changed, scope), /PLAN_REVIEW_REQUIRED/u);
+});
+
+test('delayed, absent and competing submits produce distinct execution results', async () => {
+  let browserMode;
+  let writes = 0;
+  const server = createServer((req, response) => {
+    if (req.method === 'POST') {
+      writes++;
+      setTimeout(() => response.writeHead(200).end('ok'), 50);
+      return;
+    }
+    const submit = "fetch('/upload',{method:'POST'}).catch(()=>{})";
+    const script = { delayed: `setTimeout(()=>${submit},100)`, absent: '', competing: `${submit};${submit}` };
+    response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<button onclick="${script[browserMode]}">Submit</button>`);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const scope = validateSession({ ...raw, url: origin + '/start', requests: [{ origin, method: 'POST', path: '/upload' }] });
+    const plan = approve({ ...reviewed, steps: [{ action: 'navigate', path: '/start' }, click] },
+      scope, 'approve test-meeting r1').plan;
+    for (const mode of ['delayed', 'absent', 'competing']) {
+      browserMode = mode;
+      const before = writes;
+      const result = await runWorkflow(workflowFromApproval(scope, plan, { setup: async () => ({}) }, { submitMs: 600 }));
+      assert.equal(result.journey, mode === 'delayed' ? 'COMPLETED' : 'FAILED');
+      assert.equal(result.decision.journey, mode === 'delayed' ? 'EXECUTED' : 'UNTESTED');
+      assert.ok(writes - before <= 1);
+      if (mode === 'delayed') assert.equal(writes - before, 1);
+      if (mode === 'absent') assert.equal(writes - before, 0);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('enforces document, origin, wildcard and single-write boundaries', () => {

@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { reviewedDiscovery } from './plan.mjs';
 
 const assets = new Set(['script', 'stylesheet', 'image', 'font']);
@@ -35,26 +36,39 @@ async function withPage(scope, seed, discovery, signal, body) {
     const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState });
     const page = await context.newPage();
     page.setDefaultTimeout(7_000);
-    const controls = { permitWrite: false };
+    const write = { armed: false, started: false, finished: false, accepted: false, competing: false };
     await context.routeWebSocket('**/*', (socket) => socket.close());
     await context.route('**/*', async (route) => {
       const req = route.request();
+      let isWrite = false;
       try {
-        if (!allowsRequest(scope, { url: req.url(), method: req.method(), resourceType: req.resourceType(),
-          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() }, { discovery, permitWrite: controls.permitWrite })) {
+        const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
+          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
+        const isCandidate = request.method === 'POST' && allowsRequest(scope, request, { discovery, permitWrite: true });
+        const fromPage = !isCandidate || req.frame() === page.mainFrame();
+        if (write.armed && isCandidate && write.started) write.competing = true;
+        if (!fromPage || !allowsRequest(scope, request, { discovery, permitWrite: write.armed && !write.started })) {
           await route.abort('blockedbyclient');
           return;
         }
-        if (req.method() === 'POST') controls.permitWrite = false;
+        if (isCandidate) {
+          write.started = true;
+          isWrite = true;
+        }
         // Playwright normally follows redirects without applying this route to each hop.
         const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 7_000 });
         if (response.status() >= 300 && response.status() < 400) await route.abort('blockedbyclient');
-        else await route.fulfill({ response });
+        else {
+          await route.fulfill({ response });
+          if (isWrite) write.accepted = response.ok();
+        }
       } catch {
         await route.abort('failed').catch(() => {});
+      } finally {
+        if (isWrite) write.finished = true;
       }
     });
-    return await body(page, controls);
+    return await body(page, write);
   } finally {
     signal?.removeEventListener('abort', cancel);
     await browser.close().catch(() => {});
@@ -101,13 +115,13 @@ export async function discover(scope, seed = {}, signal) {
   });
 }
 
-export function workflowFromApproval(scope, plan, fixture) {
+export function workflowFromApproval(scope, plan, fixture, { submitMs = 8_000 } = {}) {
   return {
     expected: plan.expected,
     timeouts: { journeyMs: 45_000, observerMs: 8_000 },
     async journey(signal) {
       const seed = await fixture.setup('execution', signal);
-      return withPage(scope, seed, false, signal, async (page, controls) => {
+      return withPage(scope, seed, false, signal, async (page, write) => {
         for (const step of plan.steps) {
           if (signal.aborted) throw new Error('BROWSER_CANCELLED');
           if (step.action === 'navigate') await navigate(page, scope, step.path);
@@ -118,17 +132,23 @@ export function workflowFromApproval(scope, plan, fixture) {
           } else {
             const target = page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
             if (step.action === 'click') {
-              controls.permitWrite = true;
+              await target.click({ trial: true });
+              write.armed = true;
               await target.click();
+              const deadline = performance.now() + submitMs;
+              while (!write.finished && !write.competing && performance.now() < deadline) {
+                await delay(20, undefined, { signal });
+              }
+              if (!write.finished || !write.accepted || write.competing) throw new Error('SUBMIT_NOT_VERIFIED');
             } else await target.waitFor({ state: 'visible', timeout: 25_000 });
           }
         }
-        controls.permitWrite = false;
         const ui = new Map();
         for (const source of plan.expected.filter(({ role }) => role === 'ui')) {
           const observer = fixture.ui?.[source.id];
           try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
         }
+        if (write.competing) throw new Error('COMPETING_SUBMIT');
         return { seed, ui };
       });
     },
