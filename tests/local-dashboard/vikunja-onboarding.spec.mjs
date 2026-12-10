@@ -18,7 +18,8 @@ test('real Vikunja dashboard authoring, workspace reopen, field diagnosis and re
   if (evidence) await mkdir(evidence, { recursive: true });
   const modes = [['baseline', 'PASS'], ['fault', 'FAIL'], ['recovery', 'PASS'], ['diagnostic', 'INCONCLUSIVE']];
   for (const [index, [mode, verdict]] of modes.entries()) {
-    const server = localServer({ profiles: buildRegistry([traceProject(), vikunjaProject(mode)]), workspace: await openWorkspace(file),
+    const workspace = await openWorkspace(file);
+    const server = localServer({ profiles: buildRegistry([traceProject(), vikunjaProject(mode)]), workspace,
       dist: new URL('../../apps/local-dashboard/dist/', import.meta.url) });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -98,8 +99,8 @@ test('real Vikunja dashboard authoring, workspace reopen, field diagnosis and re
         await expect(page.getByRole('combobox', { name: 'Project', exact: true }).locator('option:checked')).toHaveText('Vikunja review');
       }
     } finally {
-      server.close();
-      server.closeAllConnections();
+      await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+      await workspace.close();
     }
   }
   const workspace = await readFile(file, 'utf8');

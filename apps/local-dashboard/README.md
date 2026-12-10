@@ -152,6 +152,7 @@ The default [registry](../../examples/local-projects/registry.mjs) contains Trac
 | Property | Purpose |
 | --- | --- |
 | `id`, `name` | Stable project identity and visible name |
+| `integrationRevision` | Operator-assigned revision of the trusted fixture and evidence readers, such as `r1` |
 | `scope` | Authorized starting URL, exact pages, request method/origin/path/query rules, available controls and contract revision |
 | `scope.fileInputs`, `scope.inputs`, `scope.selects` | Synthetic fixture IDs and registered input selectors or option mappings |
 | `fixture` | Developer-owned setup and independent UI or saved-state readers |
@@ -159,42 +160,38 @@ The default [registry](../../examples/local-projects/registry.mjs) contains Trac
 
 Use [the Vikunja registration](../../examples/local-projects/vikunja.mjs) as a complete example. Only trusted fixture setup can bind declared route placeholders to the current synthetic project and view. Browser project configuration selects an existing profile and an already permitted start URL. Register new adapters and authorized observers in local code before configuring that application in the dashboard.
 
-In **Author a workflow**, use **Add project** or **Edit project** to configure the project name and approved start URL. Use **Save journey** after configuring the draft. **Open** restores a saved draft, while **Duplicate** creates a copy that can be edited and saved under a new name. Reopened drafts require fresh approval for each execution. Run history and diagnostic references are kept per project in `.artifacts/userx-workspace/workspace.json` by default. `USERX_WORKSPACE` selects another server-local file. Use one UserX process per workspace. Reports keep positional source references and fixed reason codes. Local run details can show registered field references without displaying or exporting observed values.
+In **Author a workflow**, use **Add project** or **Edit project** to configure the project name and approved start URL. Use **Save journey** after configuring the draft. **Open** restores a saved draft, while **Duplicate** creates a copy that can be edited and saved under a new name. Reopened drafts require fresh approval for each execution. Run history and diagnostic references are kept per project in `.artifacts/userx-workspace/workspace.json` by default. `USERX_WORKSPACE` selects another server-local file. Only one UserX process can open a workspace at a time. A second process exits with `WORKSPACE_LOCKED`. Reports keep positional source references and fixed reason codes. Local run details can show registered field references without displaying or exporting observed values.
 
-The default revision is pinned to each profile’s evidence template. Set a new revision when changing the evidence declaration. The workspace checks previously used revisions after a restart. Keep the saved workspace private because drafts contain the synthetic objectives and expected values you enter.
+Change the journey's contract revision when its expected sources, counts, or fields change. Increase the trusted profile's `integrationRevision` whenever fixture or observer semantics change, even when all declared expectations stay the same. A workspace assigns an opaque ID to each combination of project, integration revision and contract revision. Reports from the same binding can align across restarts. Reports from a different binding keep their verdicts but cannot align source rows. Older workspace reports without a trusted binding keep their verdicts with unknown contract identity. Exports carry the opaque ID alongside the declared revision. The integration revision, reader names, field names and expected or observed values stay local. Keep workspace and backup files private because saved drafts hold the objectives and expectations you entered.
+
+An orderly shutdown releases the workspace lock. After a forced stop, read the PID in `<workspace>.lock` and verify that its UserX process has exited before removing that lock file. Keep the workspace JSON. If the PID has been reused, check the process's identity before removing the lock. Start UserX again with the same workspace to recover the last saved data.
 
 ### Run the isolated Vikunja example on Windows
 
-Use Node.js 24, install the dependencies and Chromium shown above, and unpack the official **Vikunja 2.8.0 Windows amd64** archive into `.artifacts/vikunja-onboarding/release`. Verify the archive SHA-256 before extraction. The published SHA-256 is `a65637c960b5c88fc3be3fa26a1a96626285e32a0d6abdefb869c8e3c26096db`. [Official Vikunja 2.8.0 release](https://github.com/go-vikunja/vikunja/releases/tag/v2.8.0)
-
-In the first PowerShell terminal, start Vikunja with a new disposable SQLite directory.
-
-```powershell
-Set-Location 'H:\my_project\userx\.cleanup-work'
-$root = (Resolve-Path .artifacts/vikunja-onboarding).Path
-$db = Join-Path $root ('manual-' + [guid]::NewGuid())
-New-Item -ItemType Directory $db | Out-Null
-$env:VIKUNJA_SERVICE_INTERFACE = '127.0.0.1:3456'
-$env:VIKUNJA_SERVICE_PUBLICURL = 'http://127.0.0.1:3456/'
-$env:VIKUNJA_SERVICE_ENABLEREGISTRATION = 'true'
-$env:VIKUNJA_SERVICE_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-$env:VIKUNJA_DATABASE_TYPE = 'sqlite'
-$env:VIKUNJA_RATELIMIT_NOAUTHLIMIT = '1000'
-Set-Location -LiteralPath $db
-& (Join-Path $root 'release/vikunja-v2.8.0-windows-4.0-amd64.exe')
-```
-
-In a second terminal, build and start UserX. The fixture flag authorizes the trusted adapter to provision synthetic accounts and projects on the disposable instance at port 3456.
+From the existing Windows worktree, build the dashboard once. If dependencies are missing, follow the installation commands at the top of this README.
 
 ```powershell
 Set-Location 'H:\my_project\userx\.cleanup-work'
 npm.cmd --prefix apps/local-dashboard run build
-$env:USERX_VIKUNJA_FIXTURE = '1'
-$env:USERX_VIKUNJA_MODE = 'baseline'
-node packages/local-product/server.mjs
 ```
 
-Open `http://127.0.0.1:4179` and select **Vikunja (Synthetic)**. Discover and generate a deterministic draft. Keep the proposed navigation and title fill, add the **Add** submit, then add a wait for the **Synthetic application task** link. Apply **Use Vikunja evidence template**, save the journey, and explicitly approve the run. Stop UserX with **Ctrl+C** before changing `USERX_VIKUNJA_MODE` to `fault`, `recovery`, or `diagnostic`. Restart the service, reopen the saved journey and approve again. Each run uses a fresh account and project. Select **Compare runs** to view the failed and recovered reports retained across restarts.
+In a PowerShell terminal, run the already installed Vikunja release. The launcher checks the executable hash and starts a fresh, disposable SQLite database at `127.0.0.1:3456`. If your disposable Vikunja is already listening there, use it or stop it first to start a fresh instance. [Official Vikunja 2.8.0 release](https://github.com/go-vikunja/vikunja/releases/tag/v2.8.0)
+
+```powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-vikunja.ps1 -Service Vikunja
+```
+
+Start UserX in a second terminal. The launcher selects the Vikunja profile, enables its trusted synthetic fixture and uses a dedicated personal workspace.
+
+```powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-vikunja.ps1 -Service UserX
+```
+
+Open `http://127.0.0.1:4180` and select **Vikunja (Synthetic)**. Discover and generate a deterministic draft. Keep the proposed navigation and title fill, add the **Add** submit, then add a wait for the **Synthetic application task** link. Apply **Use Vikunja evidence template**, save the journey, and explicitly approve the run. Expect **PASS**.
+
+Keep Vikunja running. Stop UserX with **Ctrl+C**, relaunch it with `-Service UserX -Mode fault`, reopen the saved journey and approve it again. Expect **FAIL** with **Saved project task ? Field title (field-3)**. Repeat with `-Mode recovery` for **PASS** and compare the failed run with the recovery run. Use `-Mode diagnostic` to exercise **INCONCLUSIVE** when the independent read is unavailable. Each run provisions a fresh synthetic account and project. Switching to Trace or adding a new project shows separate journeys and run history.
 
 ### Vikunja automated evidence
 

@@ -14,7 +14,7 @@ const exact = (value, keys) => {
 };
 
 export function createSession(project, model, hooks = {}, storage) {
-  const { id, name, scope: base, defaults, observers, fixture } = project;
+  const { id, name, integrationRevision, scope: base, defaults, observers, fixture } = project;
   const { fixtureModule: _module, ...publicScope } = base;
   const capabilities = { project: { id, name, ...publicScope, defaults, observers, templateLabel: project.templateLabel,
     fixtureNote: project.fixtureNote },
@@ -23,8 +23,10 @@ export function createSession(project, model, hooks = {}, storage) {
     [id, role, count, Object.keys(fields).sort().map((key) => [key, fields[key]])]));
   const stored = storage?.workspace.read(id);
   const revisions = new Map(stored?.revisions ?? []);
-  if (revisions.has(base.contractRevision) && revisions.get(base.contractRevision) !== contractKey(defaults)) fail('CONTRACT_REVISION_CONFLICT');
-  revisions.set(base.contractRevision, contractKey(defaults));
+  const revisionKey = (revision) => integrationRevision + '/' + revision;
+  const declaredSignature = (revision) => revisions.get(revisionKey(revision))?.signature ??
+    (revision === base.contractRevision ? contractKey(defaults) : undefined);
+  if (declaredSignature(base.contractRevision) !== contractKey(defaults)) fail('CONTRACT_REVISION_CONFLICT');
   const persist = (operation) => storage?.workspace.update(id, storage.settings, operation);
   let discovered;
   let preview;
@@ -34,8 +36,11 @@ export function createSession(project, model, hooks = {}, storage) {
     try {
       const report = parseReport(JSON.stringify(entry.report));
       if (!report.metadata?.contractRevision || report.workflowId !== base.workflowId) return [];
-      const revision = report.metadata.contractRevision;
-      parseLabels(JSON.stringify({ schemaVersion: 1, project: name, workflows: { [base.workflowId]: { [revision]: entry.sourceMap } } }));
+      const { contractRevision, contractBinding } = report.metadata;
+      if (contractBinding && ![...revisions].some(([key, binding]) =>
+        key.endsWith('/' + contractRevision) && binding?.id === contractBinding)) return [];
+      const labelKey = contractBinding ?? contractRevision;
+      parseLabels(JSON.stringify({ schemaVersion: 1, project: name, workflows: { [base.workflowId]: { [labelKey]: entry.sourceMap } } }));
       const details = (Array.isArray(entry.details) ? entry.details : []).flatMap((item) =>
         report.collection.some(({ ref }) => ref === item?.ref) && /^field-\d{1,2}$/u.test(item.field) &&
           observers.some(({ fields }) => fields.includes(item.label)) ? [{ ref: item.ref, field: item.field, label: item.label }] : []);
@@ -44,8 +49,15 @@ export function createSession(project, model, hooks = {}, storage) {
   });
   const journeys = stored?.journeys ?? [];
   const sourceLabels = Object.create(null);
-  for (const { report, sourceMap } of reports) if (report.metadata?.contractRevision && sourceMap) sourceLabels[report.metadata.contractRevision] = sourceMap;
-  const state = () => ({ progress: active?.stage ?? 'IDLE', reports: reports.map(({ report }) => report),
+  for (const { report, sourceMap } of reports) {
+    if (report.metadata.contractBinding) sourceLabels[report.metadata.contractBinding] = sourceMap;
+  }
+  const state = () => ({ progress: active?.stage ?? 'IDLE', reports: reports.map(({ report }) => {
+    if (!storage || report.metadata.contractBinding) return report;
+    // Legacy workspace reports have no trusted observer binding.
+    const { contractRevision: _revision, ...metadata } = report.metadata;
+    return { ...report, metadata };
+  }),
     diagnostics: reports.flatMap(({ report, details }) => details?.length ? [{ runId: report.metadata.runId, fields: details }] : []),
     journeys: journeys.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
     labels: { schemaVersion: 1, project: name, workflows: { [base.workflowId]: sourceLabels } } });
@@ -159,8 +171,9 @@ export function createSession(project, model, hooks = {}, storage) {
       const scope = scopeFor(payload.plan?.contractRevision);
       const plan = validEvidence(validatePlan({ ...payload.plan, unknowns: [] }, scope, { approved: true }));
       const signature = contractKey(plan.expected);
-      if (revisions.has(scope.contractRevision) && revisions.get(scope.contractRevision) !== signature) fail('CONTRACT_REVISION_CONFLICT');
-      if (!revisions.has(scope.contractRevision) && revisions.size >= 100) fail('REVISION_LIMIT');
+      const previous = declaredSignature(scope.contractRevision);
+      if (previous !== undefined && previous !== signature) fail('CONTRACT_REVISION_CONFLICT');
+      if (!revisions.has(revisionKey(scope.contractRevision)) && revisions.size >= 100) fail('REVISION_LIMIT');
       const snapshot = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`);
       review = { id: randomUUID(), snapshot, signature };
       return structuredClone({ id: review.id, plan: snapshot.plan, url: snapshot.scope.url,
@@ -173,14 +186,17 @@ export function createSession(project, model, hooks = {}, storage) {
       review = undefined;
       const scope = snapshot.scope;
       const plan = readApproval(snapshot, scope);
-      const nextRevisions = new Map(revisions).set(scope.contractRevision, signature);
+      const key = revisionKey(scope.contractRevision);
+      const binding = revisions.get(key) ?? { signature, id: randomUUID() };
+      const nextRevisions = new Map(revisions).set(key, binding);
+      const labelKey = storage ? binding.id : scope.contractRevision;
       const sourceMap = Object.fromEntries(plan.expected.map(({ id }, index) =>
         [`source-${index + 1}`, observers.find((observer) => observer.id === id).label]));
       const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture);
       void task('RUNNING_JOURNEY', async (signal) => {
         await persist((entry) => { entry.revisions = [...nextRevisions]; });
-        revisions.set(scope.contractRevision, signature);
-        sourceLabels[scope.contractRevision] = sourceMap;
+        revisions.set(key, binding);
+        sourceLabels[labelKey] = sourceMap;
         const sdk = await sdkVersion();
         const diagnosticCandidates = new Map();
         const wrapped = options.observers.map(({ id, observe }) => ({ id, async observe(context, observerSignal) {
@@ -199,6 +215,7 @@ export function createSession(project, model, hooks = {}, storage) {
           return result;
         } });
         const report = savedReport(workflowReport(scope.workflowId, outcome), sdk, scope.contractRevision);
+        if (storage) report.metadata.contractBinding = binding.id;
         const details = outcome.decision.assessments.flatMap(({ ref, reason }) =>
           reason === 'SOURCE_FIELD_MISMATCH' ? diagnosticCandidates.get(ref) ?? [] : []);
         const next = [...reports, { report, sourceMap, details }].slice(-60);

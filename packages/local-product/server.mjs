@@ -150,12 +150,28 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ? pathToFileURL(resolve(process.env.USERX_PROJECT_REGISTRY)) : new URL('../../examples/local-projects/registry.mjs', import.meta.url);
   const profiles = buildRegistry((await import(registry.href)).default);
   const workspace = await openWorkspace(resolve(process.env.USERX_WORKSPACE ?? '.artifacts/userx-workspace/workspace.json'));
-  const server = localServer({ profiles, workspace,
-    model: { key: process.env.ANTHROPIC_API_KEY, model: process.env.USERX_ANTHROPIC_MODEL }, dist });
-  server.listen(port, '127.0.0.1', () => process.stdout.write(`UserX is ready at http://127.0.0.1:${port}\n`));
+  let server;
+  try {
+    server = localServer({ profiles, workspace,
+      model: { key: process.env.ANTHROPIC_API_KEY, model: process.env.USERX_ANTHROPIC_MODEL }, dist });
+    await new Promise((ready, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', ready);
+    });
+  } catch (error) {
+    await workspace.close();
+    throw error;
+  }
+  server.once('close', () => {
+    workspace.close().catch(() => {
+      process.stderr.write('Could not release the UserX workspace lock.\n');
+      process.exitCode = 1;
+    });
+  });
   for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => {
     server.emit('userx-shutdown');
     server.close();
     server.closeAllConnections();
   });
+  process.stdout.write(`UserX is ready at http://127.0.0.1:${port}\n`);
 }

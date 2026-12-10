@@ -3,6 +3,7 @@ name: UserX experimental outcome core
 on:
   pull_request:
     paths:
+      - 'packages/local-product/**'
       - '.github/workflows/outcome-core.yml'
       - 'packages/outcome-core/**'
       - 'tests/outcome-core/**'

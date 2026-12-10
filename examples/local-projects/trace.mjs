@@ -6,7 +6,7 @@ const { expected } = JSON.parse(await readFile(new URL('../assisted-trace/eviden
 
 export function traceProject({ unavailable = false } = {}) {
   return {
-    id: 'trace', name: 'Trace (Synthetic)', scope, defaults: expected, templateLabel: 'Use Trace evidence template',
+    id: 'trace', name: 'Trace (Synthetic)', integrationRevision: 'r1', scope, defaults: expected, templateLabel: 'Use Trace evidence template',
     fixtureNote: 'The trusted fixture provisions a fresh synthetic Trace account before discovery and each run.',
     observers: [
       { id: 'meeting-list', role: 'ui', label: 'Refreshed meeting list', fields: ['title'] },

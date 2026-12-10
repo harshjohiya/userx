@@ -11,7 +11,7 @@ const runLimit = 250;
 const readable = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./u, (first) => first.toUpperCase());
 const workflowName = (id: string) => readable(id.replaceAll('-', ' '));
 const labelFor = (labels: Labels, report: Report, ref: SourceRef) =>
-  labels.workflows.get(report.workflowId)?.get(report.metadata?.contractRevision ?? '')?.get(ref) ?? ref;
+  labels.workflows.get(report.workflowId)?.get(report.metadata?.contractBinding ?? report.metadata?.contractRevision ?? '')?.get(ref) ?? ref;
 const dateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' });
 const timeFor = ({ index, report }: Run) => report.metadata ? `${dateTime.format(new Date(report.metadata.recordedAt))} UTC` : `Import ${index}`;
 const runLabel = (run: Run) => `Run ${run.index}`;
@@ -156,7 +156,7 @@ function Comparison({ runs, labels }: { runs: Run[]; labels: Labels }) {
         {matches.map((run) => <option key={run.index} value={run.index}>{option(run)}</option>)}
       </select><Badge value={second.report.decision.verdict} /><span className="muted">{readable(second.report.journey)} · {timeFor(second)}</span></div>
     </div>
-    <p className="comparison-hint" role="note">{identity === 'compatible' ? `Declared revision ${first.report.metadata?.contractRevision} matches. Sources align by declaration position.`
+    <p className="comparison-hint" role="note">{identity === 'compatible' ? `Contract revision ${first.report.metadata?.contractRevision} matches. Sources align by declaration position.`
       : identity === 'different' ? 'Different evidence contracts. Source alignment is unavailable.'
         : 'Unknown contract identity. Source alignment is unavailable.'}</p>
     {identity === 'compatible' && <div className="scroll-table"><table className="comparison-table">

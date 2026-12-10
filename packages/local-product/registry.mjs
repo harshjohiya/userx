@@ -12,6 +12,7 @@ export function buildRegistry(entries) {
   const workflows = new Set();
   for (const entry of entries) {
     if (!entry || typeof entry.id !== 'string' || !identity.test(entry.id) || typeof entry.name !== 'string' || !label.test(entry.name) || profiles.has(entry.id) ||
+        typeof entry.integrationRevision !== 'string' || !/^r[1-9]\d{0,5}$/u.test(entry.integrationRevision) ||
         typeof entry.fixture?.setup !== 'function' || !Array.isArray(entry.observers)) bad();
     const scope = validateSession(entry.scope);
     if (workflows.has(scope.workflowId)) bad();
