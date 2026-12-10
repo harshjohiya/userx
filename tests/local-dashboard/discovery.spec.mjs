@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -121,7 +122,7 @@ test('bounds read-only exploration, masks untrusted content, and rejects stale a
   } finally { await close(service); await close(app); await close(outsider); }
 });
 
-test('discovers unregistered Baseline Tasks and detects a hidden duplicate after trusted registration', async ({ page }) => {
+test('discovers unregistered Baseline Tasks and detects a hidden duplicate after trusted registration', async ({ page, request }) => {
   test.setTimeout(75_000);
   const port = Number(process.env.USERX_BASELINE_EVALUATION_PORT ?? 4188);
   const origin = 'http://127.0.0.1:' + port;
@@ -136,9 +137,15 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
   const record = [];
   try {
     await expect.poll(async () => (await fetch(origin + '/health').catch(() => null))?.status).toBe(200);
-    const integration = baselineTasksProject({ port, mode: () => mode });
-    const discoverySeed = await integration.fixture.setup('discovery');
-    process.env.USERX_DISCOVERY_BASELINE_SESSION = JSON.stringify({ origin, name: 'baseline_session', value: discoverySeed.cookie });
+    const seeded = await request.post(origin + '/__fixture', { data: { runId: randomUUID(), mode: 'correct' } });
+    expect(seeded.status()).toBe(201);
+    const { email, password } = await seeded.json();
+    expect((await request.post(origin + '/api/login', { data: { email, password } })).ok()).toBe(true);
+    expect((await request.post(origin + '/api/projects', { data: { name: 'Synthetic project' } })).status()).toBe(201);
+    const { cookies } = await request.storageState();
+    const cookie = cookies.find(({ name }) => name === 'baseline_session');
+    expect(cookie?.value).toBeTruthy();
+    process.env.USERX_DISCOVERY_BASELINE_SESSION = JSON.stringify({ origin, name: cookie.name, value: cookie.value });
     service = localServer({ profiles: buildRegistry([traceProject()]), workspace, dist });
     let local = await listen(service);
     await page.goto(local);
@@ -170,6 +177,7 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
       await page.screenshot({ path: resolve(output, 'application-map.png'), fullPage: true });
     }
     await close(service);
+    const integration = baselineTasksProject({ port, mode: () => mode });
     service = localServer({ profiles: buildRegistry([traceProject(), integration]), workspace, dist });
     local = await listen(service);
     await page.goto(local);

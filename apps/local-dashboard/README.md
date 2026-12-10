@@ -247,7 +247,7 @@ $env:BASELINE_PORT = '4188'
 npm.cmd run demo
 ~~~
 
-In the second terminal provision an isolated synthetic discovery session and launch UserX with its default registry. The command retains the synthetic session in the service environment.
+In the second terminal provision a synthetic session using the application's fixture and login endpoints. Then launch UserX with its default registry.
 
 ~~~powershell
 Set-Location 'H:\my_project\userx\.cleanup-work'
@@ -255,7 +255,12 @@ $env:BASELINE_PORT = '4188'
 $env:USERX_PORT = '4281'
 $env:USERX_WORKSPACE = '.artifacts/discovery-demo/workspace.json'
 Remove-Item Env:USERX_PROJECT_REGISTRY -ErrorAction SilentlyContinue
-$env:USERX_DISCOVERY_BASELINE_SESSION = node --input-type=module -e "import { baselineTasksProject } from './examples/local-projects/baseline-tasks.mjs'; const seed = await baselineTasksProject().fixture.setup('discovery'); console.log(JSON.stringify({ origin: 'http://127.0.0.1:4188', name: 'baseline_session', value: seed.cookie }));"
+$baselineOrigin = 'http://127.0.0.1:4188'
+$seed = Invoke-RestMethod "$baselineOrigin/__fixture" -Method Post -ContentType 'application/json' -Body (@{ runId = [guid]::NewGuid().ToString(); mode = 'correct' } | ConvertTo-Json -Compress)
+Invoke-RestMethod "$baselineOrigin/api/login" -Method Post -ContentType 'application/json' -Body (@{ email = $seed.email; password = $seed.password } | ConvertTo-Json -Compress) -SessionVariable discoverySession | Out-Null
+Invoke-RestMethod "$baselineOrigin/api/projects" -Method Post -ContentType 'application/json' -Body '{"name":"Synthetic project"}' -WebSession $discoverySession | Out-Null
+$sessionCookie = $discoverySession.Cookies.GetCookies([Uri]$baselineOrigin)['baseline_session']
+$env:USERX_DISCOVERY_BASELINE_SESSION = @{ origin = $baselineOrigin; name = $sessionCookie.Name; value = $sessionCookie.Value } | ConvertTo-Json -Compress
 npm.cmd run userx:local
 ~~~
 
