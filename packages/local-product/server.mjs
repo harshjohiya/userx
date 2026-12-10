@@ -6,12 +6,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSession } from './session.mjs';
 import { buildRegistry, projectSettings } from './registry.mjs';
 import { openWorkspace } from './workspace.mjs';
+import { discoverySettings, onboardingSession, transferCandidate } from './onboarding.mjs';
 
 const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION', 'INVALID_PLAN', 'INVALID_STEP',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL']);
+  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED']);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -56,6 +57,19 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     for (const config of settings.values()) register(config);
   }
   function register(config) {
+    if (Object.hasOwn(config, 'boundaries') && config.profileId === null) {
+      const discovery = discoverySettings(config);
+      settings.set(config.id, discovery.settings);
+      sessions.set(config.id, onboardingSession(discovery, model, hooks));
+      return;
+    }
+    if (Object.hasOwn(config, 'boundaries')) {
+      const discovery = discoverySettings(config);
+      const { definition } = projectSettings({ id: config.id, name: config.name, profileId: config.profileId, url: config.url }, profiles);
+      settings.set(config.id, discovery.settings);
+      sessions.set(config.id, createSession(definition, model, hooks, { workspace, settings: discovery.settings }));
+      return;
+    }
     const { settings: validated, definition } = projectSettings(config, profiles);
     settings.set(validated.id, validated);
     sessions.set(validated.id, createSession(definition, model, hooks, { workspace, settings: validated }));
@@ -68,6 +82,34 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
   });
   async function command(action, payload, requested) {
+    if (action === 'connect' && profiles) {
+      const { settings: next } = discoverySettings(payload);
+      if (next.profileId !== null || settings.has(next.id) || profiles.has(next.id) ||
+          [...profiles.values()].some(({ scope }) => scope.workflowId === next.id)) throw new Error('INVALID_PROJECT');
+      if (configuring.has(next.id)) throw new Error('BUSY');
+      configuring.add(next.id);
+      try {
+        await workspace.update(next.id, next, () => {});
+        register(next);
+      } finally { configuring.delete(next.id); }
+      return capabilities();
+    }
+    if (action === 'register' && profiles) {
+      const previous = settings.get(requested);
+      if (!previous || previous.profileId !== null || Object.keys(payload ?? {}).length !== 1 || typeof payload.profileId !== 'string') {
+        throw new Error('INVALID_PROJECT');
+      }
+      if (configuring.has(requested) || sessions.get(requested)?.busy()) throw new Error('BUSY');
+      const next = { ...previous, profileId: payload.profileId };
+      const { definition } = projectSettings({ id: next.id, name: next.name, profileId: next.profileId, url: next.url }, profiles);
+      const draft = transferCandidate(sessions.get(requested).transfer(), definition.scope);
+      configuring.add(requested);
+      try {
+        await workspace.update(requested, next, (entry) => { if (draft) entry.journeys.push(draft); });
+        register(next);
+      } finally { configuring.delete(requested); }
+      return capabilities();
+    }
     if (action === 'projects' && profiles) {
       if (payload && Object.keys(payload).length === 0) return capabilities();
       throw new Error('INVALID_COMMAND');
@@ -75,6 +117,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     if (action === 'configure' && profiles) {
       const { settings: next } = projectSettings(payload, profiles);
       const previous = settings.get(next.id);
+      if (previous && Object.hasOwn(previous, 'boundaries')) throw new Error('INVALID_PROJECT');
       if ((previous && previous.profileId !== next.profileId) || (profiles.has(next.id) && next.id !== next.profileId)) {
         throw new Error('INVALID_PROJECT');
       }
