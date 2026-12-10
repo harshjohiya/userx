@@ -6,10 +6,12 @@ type Step = { action: 'navigate'; path: string } | { action: 'attach' | 'fill' |
   | { action: 'click' | 'wait-visible'; locator: { name: string; role: string } };
 type Plan = { schemaVersion: 1; workflowId: string; contractRevision: string; objective: string; steps: Step[];
   preconditions: string[]; uiOutcomes: string[]; savedEvidence: string[]; unknowns: string[]; expected: Source[] };
+type Locator = { name: string; role: string };
 type Binding = { id: string; selector: string; entries: { id: string; value: string }[] };
 type Project = { id: string; name: string; url: string; objective: string; contractRevision: string; workflowId: string;
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
   inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
+  completionTarget?: Locator;
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
 export type ProjectSettings = { id: string; name: string; url: string; profileId: string };
 export type Connection = { project: Project; token: string; model: boolean; projects?: ProjectSettings[];
@@ -35,13 +37,14 @@ const available = (project: Project) => Object.entries(actions).filter(([action]
 const errors: Record<string, string> = {
   INVALID_PLAN: 'Check the plan and evidence fields. Start with a navigation step.',
   INVALID_STEP: 'Choose a registered locator, fixture or page.',
+  INVALID_WAIT_TARGET: 'Choose the registered completion control for the wait step before approving.',
   CONTRACT_REVISION_CONFLICT: 'Choose a new contract revision for this change to the evidence declaration.',
   PLAN_REVIEW_REQUIRED: 'Review the complete plan and confirm its requirements.',
   MODEL_INVALID_OUTPUT: 'The model returned an unsupported plan. Review the input or choose deterministic drafting.',
   MODEL_REQUEST_FAILED: 'The model request failed. Check the server-side provider settings or choose deterministic drafting.',
   MODEL_TIMEOUT: 'The model request timed out. You can choose deterministic drafting.',
   LOCAL_OPERATION_FAILED: 'The local operation failed. Check that the isolated fixture is running.',
-  LOCAL_FIXTURE_REQUIRED: 'Start the isolated Trace fixture before discovering the project.',
+  LOCAL_FIXTURE_REQUIRED: 'Start the isolated application fixture before discovering the project.',
 };
 
 export async function command<T>(connection: Connection, action: string, data: object, projectId = connection.project.id): Promise<T> {
@@ -63,6 +66,7 @@ function newStep(action: Step['action'], project: Project): Step {
     const field = (action === 'fill' ? project.inputs : project.selects)![0];
     return { action, inputId: field.id, fixture: field.entries[0].id };
   }
+  if (action === 'wait-visible' && project.completionTarget) return { action, locator: project.completionTarget };
   return { action, locator: action === 'click' ? { role: 'button', name: project.clicks[0] } : { role: 'heading', name: project.labels[0] } };
 }
 
@@ -88,7 +92,14 @@ function StepEditor({ step, project, update }: { step: Step; project: Project; u
           {fields.find(({ id }) => id === step.inputId)?.entries.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
       </>;
     })()}
-    {(step.action === 'click' || step.action === 'wait-visible') && <>
+    {step.action === 'wait-visible' && project.completionTarget ? (() => {
+      const target = project.completionTarget;
+      const selected = step.locator.role === target.role && step.locator.name === target.name;
+      return <label>Completion control<select value={selected ? 'registered' : ''} onChange={() => update({ ...step, locator: target })}>
+        {!selected && <option value="" disabled>Choose the registered control</option>}
+        <option value="registered">{target.name} ({target.role})</option>
+      </select></label>;
+    })() : (step.action === 'click' || step.action === 'wait-visible') && <>
       {step.action === 'wait-visible' && <label>Role<select value={step.locator.role} onChange={(event) => update({ ...step,
         locator: { ...step.locator, role: event.target.value } })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>}
       <label>Control<select value={step.locator.name} onChange={(event) => update({ ...step, locator: { ...step.locator, name: event.target.value } })}>

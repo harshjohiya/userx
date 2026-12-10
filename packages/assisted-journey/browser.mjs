@@ -1,4 +1,4 @@
-import { chromium } from '@playwright/test';
+import { chromium, errors } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bindFixturePath, reviewedDiscovery } from './plan.mjs';
 
@@ -161,52 +161,83 @@ export async function discover(scope, seed = {}, signal, { multiple = false } = 
   });
 }
 
-export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs } = {}) {
+const handledFailures = new Set(['NAVIGATION_BLOCKED', 'INVALID_SYNTHETIC_ASSET',
+  'COMPETING_SUBMIT', 'SUBMIT_NOT_OBSERVED', 'SUBMIT_REJECTED']);
+
+function executionReason(action, error) {
+  if (handledFailures.has(error?.message)) return error.message;
+  if (action === 'fixture-setup') return 'FIXTURE_SETUP_FAILED';
+  if (action === 'browser-setup') return 'BROWSER_SETUP_FAILED';
+  if (action === 'post-submit-fixture') return 'POST_SUBMIT_FIXTURE_FAILED';
+  if (error instanceof errors.TimeoutError) return 'ACTION_TIMEOUT';
+  return 'OPERATION_FAILED';
+}
+
+export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs, onExecution } = {}) {
   return {
     expected: plan.expected,
     timeouts: { journeyMs: workflowLimits.journeyMs, observerMs: workflowLimits.observerMs },
     async journey(signal) {
-      const seed = await fixture.setup('execution', signal);
-      const bound = boundScope(scope, seed);
-      return withPage(bound.active, seed, false, signal, async (page, write) => {
-        for (const step of plan.steps) {
-          if (signal.aborted) throw new Error('BROWSER_CANCELLED');
-          if (step.action === 'navigate') await navigate(page, bound.active, bound.bind(step.path));
-          else if (step.action === 'attach') {
-            const asset = seed.assets?.[step.fixture];
-            if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
-            await page.locator(`#${step.inputId}`).setInputFiles(asset);
-          } else if (step.action === 'fill' || step.action === 'select') {
-            const fields = step.action === 'fill' ? scope.inputs : scope.selects;
-            const field = fields.find(({ id }) => id === step.inputId);
-            const value = field.entries.find(({ id }) => id === step.fixture).value;
-            const target = page.locator(field.selector);
-            if (step.action === 'fill') await target.fill(value);
-            else await target.selectOption({ value });
-          } else {
-            const control = step.action === 'click' && scope.controls?.find(({ name }) => name === step.locator.name);
-            const target = control ? page.locator(control.selector) : page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
-            if (step.action === 'click') {
-              await target.click({ trial: true });
-              write.armed = true;
-              await target.click();
-              const deadline = performance.now() + submitMs;
-              while (!write.finished && !write.competing && performance.now() < deadline) {
-                await delay(20, undefined, { signal });
-              }
-              if (!write.finished || !write.accepted || write.competing) throw new Error('SUBMIT_NOT_VERIFIED');
-            } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
+      let operation;
+      const begin = (action, step = null) => {
+        operation = { step, action };
+        onExecution?.(operation);
+      };
+      begin('fixture-setup');
+      try {
+        const seed = await fixture.setup('execution', signal);
+        begin('browser-setup');
+        const bound = boundScope(scope, seed);
+        return await withPage(bound.active, seed, false, signal, async (page, write) => {
+          for (const [index, step] of plan.steps.entries()) {
+            begin(step.action, index + 1);
+            if (signal.aborted) throw new Error('BROWSER_CANCELLED');
+            if (step.action === 'navigate') await navigate(page, bound.active, bound.bind(step.path));
+            else if (step.action === 'attach') {
+              const asset = seed.assets?.[step.fixture];
+              if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
+              await page.locator(`#${step.inputId}`).setInputFiles(asset);
+            } else if (step.action === 'fill' || step.action === 'select') {
+              const fields = step.action === 'fill' ? scope.inputs : scope.selects;
+              const field = fields.find(({ id }) => id === step.inputId);
+              const value = field.entries.find(({ id }) => id === step.fixture).value;
+              const target = page.locator(field.selector);
+              if (step.action === 'fill') await target.fill(value);
+              else await target.selectOption({ value });
+            } else {
+              const control = step.action === 'click' && scope.controls?.find(({ name }) => name === step.locator.name);
+              const target = control ? page.locator(control.selector) : page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
+              if (step.action === 'click') {
+                await target.click({ trial: true });
+                write.armed = true;
+                await target.click();
+                const deadline = performance.now() + submitMs;
+                while (!write.finished && !write.competing && performance.now() < deadline) {
+                  await delay(20, undefined, { signal });
+                }
+                if (write.competing) throw new Error('COMPETING_SUBMIT');
+                if (!write.finished) throw new Error('SUBMIT_NOT_OBSERVED');
+                if (!write.accepted) throw new Error('SUBMIT_REJECTED');
+              } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
+            }
           }
-        }
-        if (write.accepted) await fixture.afterJourney?.(seed, signal);
-        const ui = new Map();
-        for (const source of plan.expected.filter(({ role }) => role === 'ui')) {
-          const observer = fixture.ui?.[source.id];
-          try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
-        }
-        if (write.competing) throw new Error('COMPETING_SUBMIT');
-        return { seed, ui };
-      });
+          if (write.accepted && fixture.afterJourney) {
+            begin('post-submit-fixture');
+            await fixture.afterJourney(seed, signal);
+          }
+          begin('journey');
+          const ui = new Map();
+          for (const source of plan.expected.filter(({ role }) => role === 'ui')) {
+            const observer = fixture.ui?.[source.id];
+            try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
+          }
+          if (write.competing) throw new Error('COMPETING_SUBMIT');
+          return { seed, ui };
+        });
+      } catch (error) {
+        onExecution?.({ ...operation, reason: executionReason(operation.action, error) });
+        throw error;
+      }
     },
     observers: plan.expected.map(({ id, role }) => ({ id,
       observe: ({ seed, ui }, signal) => {

@@ -189,9 +189,11 @@ Set-Location 'H:\my_project\userx\.cleanup-work'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-vikunja.ps1 -Service UserX
 ```
 
-Open `http://127.0.0.1:4180` and select **Vikunja (Synthetic)**. Discover and generate a deterministic draft. Keep the proposed navigation and title fill, add the **Add** submit, then add a wait for the **Synthetic application task** link. Apply **Use Vikunja evidence template**, save the journey, and explicitly approve the run. Expect **PASS**.
+Open `http://127.0.0.1:4180` and select **Vikunja (Synthetic)**. Discover and generate a deterministic draft. Keep the proposed navigation and title fill, add the **Add** submit, then add **Wait for visible control**. The default completion control is **Synthetic application task (link)**. Apply **Use Vikunja evidence template**, save the journey, and explicitly approve the run. Expect **PASS**.
 
 Keep Vikunja running. Stop UserX with **Ctrl+C**, relaunch it with `-Service UserX -Mode fault`, reopen the saved journey and approve it again. Expect **FAIL** with **Saved project task ? Field title (field-3)**. Repeat with `-Mode recovery` for **PASS** and compare the failed run with the recovery run. Use `-Mode diagnostic` to exercise **INCONCLUSIVE** when the independent read is unavailable. Each run provisions a fresh synthetic account and project. Switching to Trace or adding a new project shows separate journeys and run history.
+
+If execution fails, **View results** shows the failed step and action or the fixture stage, with a fixed reason code. A failed execution keeps the business journey **Untested** and marks the evidence sources **Not run**. The local diagnostic is kept with the workspace. Exported report JSON contains the execution status and verdict.
 
 ### Vikunja automated evidence
 

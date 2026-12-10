@@ -39,8 +39,9 @@ test('real Vikunja dashboard authoring, workspace reopen, field diagnosis and re
         await page.getByRole('button', { name: 'Add step' }).click();
         await page.getByRole('combobox', { name: 'New action', exact: true }).selectOption('wait-visible');
         await page.getByRole('button', { name: 'Add step' }).click();
-        await steps.getByRole('combobox', { name: 'Role', exact: true }).last().selectOption('link');
-        await steps.getByRole('combobox', { name: 'Control', exact: true }).last().selectOption('Synthetic application task');
+        // Use the default completion control from the manual flow.
+        const target = steps.getByRole('combobox', { name: 'Completion control', exact: true });
+        await expect(target.locator('option:checked')).toHaveText('Synthetic application task (link)');
         await page.getByRole('button', { name: 'Use Vikunja evidence template' }).click();
         await page.getByLabel('Journey name', { exact: true }).fill('Create a synthetic task');
         await page.getByRole('button', { name: 'Save journey', exact: true }).click();
@@ -48,6 +49,8 @@ test('real Vikunja dashboard authoring, workspace reopen, field diagnosis and re
       } else {
         await page.getByRole('button', { name: 'Open Create a synthetic task' }).click();
         await expect(page.locator('.step-list').getByRole('listitem')).toHaveCount(4);
+        await expect(page.getByRole('combobox', { name: 'Completion control', exact: true })
+          .locator('option:checked')).toHaveText('Synthetic application task (link)');
       }
       await expect(page.getByRole('button', { name: 'Approve and execute' })).toHaveCount(0);
       await page.getByRole('checkbox', { name: /I resolved the draft requirements/u }).check();
