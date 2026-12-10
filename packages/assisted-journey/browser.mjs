@@ -60,20 +60,18 @@ export async function withPage(scope, seed, discovery, signal, body, exploration
           mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
         if (exploration) {
           if (!exploration.allow(request)) return await route.abort('blockedbyclient');
-          const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: exploration.remaining() });
-          try {
-            if (response.status() >= 300 && response.status() < 400) {
-              exploration.redirects++;
-              return await route.abort('blockedbyclient');
-            }
-            const headers = response.headers();
-            // Suppress application-controlled reporting and out-of-band navigation.
-            for (const name of ['refresh', 'link', 'reporting-endpoints', 'report-to', 'nel', 'content-security-policy-report-only']) delete headers[name];
-            const discoveryCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'";
-            headers['content-security-policy'] = [headers['content-security-policy'], discoveryCsp].filter(Boolean).join(', ');
-            if (response.ok() && /\bapplication\/(?:[^;]+\+)?json\b/iu.test(headers['content-type'] ?? '')) exploration.observed(request);
-            await route.fulfill({ response, headers });
-          } finally { await response.dispose(); }
+          const { status, headers, body } = await exploration.read(request);
+          if (status >= 300 && status < 400) {
+            exploration.redirects++;
+            return await route.abort('blockedbyclient');
+          }
+          // Suppress application-controlled reporting and out-of-band navigation.
+          for (const name of ['refresh', 'link', 'reporting-endpoints', 'report-to', 'nel', 'content-security-policy-report-only',
+            'set-cookie', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade']) delete headers[name];
+          const discoveryCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'";
+          headers['content-security-policy'] = [headers['content-security-policy'], discoveryCsp].filter(Boolean).join(', ');
+          if (status >= 200 && status < 300 && /\bapplication\/(?:[^;]+\+)?json\b/iu.test(headers['content-type'] ?? '')) exploration.observed(request);
+          await route.fulfill({ status, headers, body });
           return;
         }
         const isCandidate = request.method === 'POST' && allowsRequest(scope, request, { discovery, permitWrite: true });

@@ -193,7 +193,7 @@ export function onboardingSession({ scope, settings }, model, hooks = {}) {
     },
   };
 }
-export function transferCandidate(draft, scope) {
+export function transferCandidate(draft, scope, completionTargets = []) {
   if (!draft) return undefined;
   const steps = [];
   for (const step of draft.steps) {
@@ -202,6 +202,8 @@ export function transferCandidate(draft, scope) {
       steps.push({ action: step.action, path: step.path });
     } else if (step.action === 'click' || step.action === 'wait-visible') {
       if (!step.locator || !scope.labels.includes(step.locator.name) ||
+          (step.action === 'wait-visible' && !completionTargets.some(({ role, name }) =>
+            role === step.locator.role && name === step.locator.name)) ||
           (step.action === 'click' && (!scope.clicks.includes(step.locator.name) || !scope.requests.some(({ method }) => method === 'POST')))) break;
       steps.push({ action: step.action, locator: step.locator });
     } else {

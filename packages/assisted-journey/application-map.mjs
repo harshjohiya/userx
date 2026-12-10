@@ -1,20 +1,18 @@
 import { navigate, withPage } from './browser.mjs';
 import { roles } from './plan.mjs';
+import { discoveryTransport } from './discovery-transport.mjs';
 
 export const discoveryLimits = Object.freeze({ pages: 8, requests: 80, depth: 3, seconds: 20 });
 export const simplePath = /^\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._~-]*(?:\/[a-zA-Z0-9_-][a-zA-Z0-9._~-]*)*)?$/u;
 
 function discoverySeed(config, origin) {
-  if (!config.auth) return {};
+  if (!config.auth) return undefined;
   let credentials;
   try { credentials = JSON.parse(process.env[config.auth.environment]); } catch { throw new Error('LOCAL_FIXTURE_REQUIRED'); }
   const value = credentials?.value;
   if (credentials?.origin !== origin.origin || credentials.name !== config.auth.cookie || typeof value !== 'string' ||
       !/^[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]{1,2048}$/u.test(value)) throw new Error('LOCAL_FIXTURE_REQUIRED');
-  return { storageState: { origins: [], cookies: [{
-    name: config.auth.cookie, value, domain: origin.hostname, path: '/', expires: -1,
-    httpOnly: true, secure: origin.protocol === 'https:', sameSite: 'Strict',
-  }] } };
+  return config.auth.cookie + '=' + value;
 }
 
 async function mapPage(page, allowedPages) {
@@ -76,6 +74,7 @@ export async function discoverApplication(scope, config, signal) {
   const timeout = AbortSignal.timeout(duration);
   const bounded = AbortSignal.any([timeout, signal]);
   const started = performance.now();
+  const transport = discoveryTransport(origin, discoverySeed(config, origin), bounded);
   const reads = new Set(config.reads);
   let expectedPath;
   let pendingDocument = false;
@@ -84,12 +83,13 @@ export async function discoverApplication(scope, config, signal) {
   const observedReads = new Set();
   const policy = {
     scripts: config.scripts, redirects: 0,
+    read: (request) => transport.read(request.url, request.method, policy.remaining()),
     observed(request) {
       if (request.resourceType === 'fetch' || request.resourceType === 'xhr') observedReads.add(new URL(request.url).pathname);
     },
     remaining: () => Math.max(1, Math.min(7_000, duration - (performance.now() - started))),
     allow(request) {
-      if (bounded.aborted || requests >= config.requests) { blocked.budget++; return false; }
+      if (bounded.aborted || transport.exhausted || requests >= config.requests) { blocked.budget++; return false; }
       requests++;
       const url = new URL(request.url);
       if (url.origin !== origin.origin || url.username || url.password) { blocked.origin++; return false; }
@@ -110,9 +110,9 @@ export async function discoverApplication(scope, config, signal) {
   const queue = [{ path: origin.pathname, depth: 0 }];
   const queued = new Set([origin.pathname]);
   try {
-    await withPage(scope, discoverySeed(config, origin), true, bounded, async (page) => {
+    await withPage(scope, {}, true, bounded, async (page) => {
       for (const { path, depth } of queue) {
-        if (bounded.aborted || requests >= config.requests || pages.length + unavailable.length >= config.pages) break;
+        if (bounded.aborted || transport.exhausted || requests >= config.requests || pages.length + unavailable.length >= config.pages) break;
         expectedPath = path;
         pendingDocument = true;
         try {
@@ -136,6 +136,6 @@ export async function discoverApplication(scope, config, signal) {
   }
   if (signal.aborted) throw new Error('CANCELLED');
   const timedOut = timeout.aborted || performance.now() - started >= duration;
-  return { pages, unavailable, requests, blocked, observedReads: [...observedReads], redirects: policy.redirects, timedOut,
-    limited: requests >= config.requests || pages.length + unavailable.length < queue.length };
+  return { pages, unavailable, requests, blocked, responses: transport.status(), observedReads: [...observedReads], redirects: policy.redirects, timedOut,
+    limited: transport.exhausted || requests >= config.requests || pages.length + unavailable.length < queue.length };
 }

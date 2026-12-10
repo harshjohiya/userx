@@ -7,8 +7,12 @@ type Control = { role: string | null; name: string; type: string; field: boolean
   options: { label: string; disabled: boolean }[] };
 type MapResult = { mapId: string; map: { pages: { path: string; title: string; depth: number; landmarks: { element: string; name: string }[];
   controls: Control[]; links: string[]; validation: string[]; forms: { path: string | null; method: string; controls: number }[] }[];
-  unavailable: string[]; blocked: Record<string, number>; requests: number; redirects: number; timedOut: boolean; limited: boolean } };
+  unavailable: string[]; blocked: Record<string, number>; responses: { bytes: number; rejected: number; exhausted: boolean };
+  requests: number; redirects: number; timedOut: boolean; limited: boolean } };
 type Preview = { id: string; model: string; instruction: string; input: unknown };
+type Registration = { id: string; url: string; pages: string[]; requests: { origin: string; path: string; method: string; query?: string }[];
+  staticReads: { resourceTypes: string[]; paths: string[]; prefixes: string[] };
+  clicks: string[]; completionTargets: { role: string; name: string }[]; observers: { id: string; role: string; label: string }[] };
 type Draft = { steps: { action: string; path: string; name?: string; role?: string; type?: string }[];
   preconditions: string[]; uiOutcomes: string[]; savedEvidence: string[]; unknowns: string[];
   evidence: { records: string; countsAndFields: string; readCandidates: string[];
@@ -60,6 +64,7 @@ export function ConnectApplication({ connection, select }: { connection: Connect
         <label>Server environment variable<input name="environment" placeholder="USERX_DISCOVERY_SESSION" autoComplete="off" /></label>
         <p className="muted">Use a server-side JSON value with the authorized origin, cookie name and synthetic session value.</p>
       </details>
+      <p className="muted">An authorized GET or HEAD can still have side effects in the application.</p>
       <label className="checkbox"><input name="authorized" type="checkbox" required />I authorize these reads on an isolated local or staging application</label>
       <button className="primary-button dark" disabled={pending}>Create discovery project</button>
       {error && <p className="author-error" role="alert">{error}</p>}
@@ -81,6 +86,7 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
   const [provider, setProvider] = useState('deterministic');
   const [draftProvider, setDraftProvider] = useState('');
   const [profileId, setProfileId] = useState('');
+  const [registration, setRegistration] = useState<Registration>();
   const [busy, setBusy] = useState('');
   const [canCancel, setCanCancel] = useState(false);
   const [error, setError] = useState('');
@@ -93,7 +99,7 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
     finally { setBusy(''); setCanCancel(false); }
   }
   function generate(previewId: string | null) {
-    setDraft(undefined); setPreview(undefined);
+    setDraft(undefined); setPreview(undefined); setRegistration(undefined);
     void work('Generating candidate', async () => {
       const response = await command<{ provider: string; draft: Draft }>(connection, 'generate', { provider, previewId });
       setDraft(response.draft); setDraftProvider(response.provider);
@@ -111,12 +117,14 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
           {projectEditor}<p className="muted">{project.url}</p>
           <p>Allowed pages {project.pages.join(', ')}</p>
           <button className="primary-button dark" onClick={() => {
-            setResult(undefined); setReviewed(false); setDraft(undefined); setPreview(undefined);
+            setResult(undefined); setReviewed(false); setDraft(undefined); setPreview(undefined); setRegistration(undefined);
             void work('Discovering application', async () => setResult(await command<MapResult>(connection, 'applicationmap', {})), true);
           }}>Discover application</button>
         </Panel>
         {map && <Panel title="Application map">
           <p>{map.pages.length} {map.pages.length === 1 ? 'page' : 'pages'} · {map.requests} requests · {map.redirects} blocked redirects</p>
+          {map.responses.rejected > 0 && <p>Response limits blocked {map.responses.rejected} responses.
+            {map.responses.exhausted ? ' Total response budget exhausted.' : ''}</p>}
           {Object.values(map.blocked).some(Boolean) && <p className="muted">Blocked requests {Object.entries(map.blocked)
             .filter(([, count]) => count).map(([reason, count]) => reason + ' ' + count).join(', ')}</p>}
           {(map.limited || map.timedOut || map.unavailable.length > 0) &&
@@ -173,13 +181,30 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
           <p>{draft.evidence.configuration}</p>
           {draft.evidence.readCandidates.length > 0 && <p>Observed JSON reads for developer investigation {draft.evidence.readCandidates.join(', ')}.</p>}
           <p className="muted">Determine the actual read endpoint from application documentation or source and register it explicitly.</p>
-          {profiles.length ? <><label>Trusted local registration<select value={profileId} onChange={(event) => setProfileId(event.target.value)}>
+          {profiles.length ? <><label>Trusted local registration<select value={profileId} onChange={(event) => {
+            setProfileId(event.target.value); setRegistration(undefined);
+          }}>
             <option value="">Select registration</option>{profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select></label>
-            <button className="secondary-button" disabled={!profileId} onClick={() => void work('Registering', async () => {
-              const next = await command<Connection>(connection, 'register', { profileId });
-              await select(project.id, next);
-            })}>Attach registration and transfer draft</button></> :
+            <button className="secondary-button" disabled={!profileId} onClick={() => void work('Reviewing registration', async () =>
+              setRegistration(await command<Registration>(connection, 'reviewregistration', { profileId })))}>Review registration permissions</button>
+            {registration && <div className="review-box">
+              <strong>{registration.url}</strong>
+              <p>Allowed pages {registration.pages.join(', ')}</p>
+              <ul>{registration.requests.map(({ origin, path, method, query }, index) =>
+                <li key={index}>{method} {origin}{path}{query ? (query === '*' ? ' (any approved query)' : query) : ''}</li>)}</ul>
+              <details><summary>Same-origin static resource reads</summary>
+                <p>{registration.staticReads.resourceTypes.join(', ')}</p>
+                <p>{[...registration.staticReads.paths, ...registration.staticReads.prefixes.map((prefix) => prefix + '*')].join(', ')}</p>
+              </details>
+              <p>Submit controls {registration.clicks.join(', ') || 'none'}</p>
+              <p>Completion controls {registration.completionTargets.map(({ name, role }) => name + ' (' + role + ')').join(', ') || 'none'}</p>
+              <p>Evidence observers {registration.observers.map(({ label, role }) => label + ' (' + role + ')').join(', ')}</p>
+              <button className="primary-button dark" onClick={() => void work('Registering', async () => {
+                const next = await command<Connection>(connection, 'register', { profileId, reviewId: registration.id });
+                await select(project.id, next);
+              })}>Attach registration and transfer draft</button>
+            </div>}</> :
             <p className="muted">No local registration matches this start URL. Add a trusted profile to the local registry and restart the service.</p>}
         </Panel>}
       </div>

@@ -222,7 +222,7 @@ The founder’s two npm audit findings were the dashboard’s development-only V
 
 ## Discover a previously unregistered application
 
-**Connect application** saves a discovery project from a URL, objective and explicit boundaries. Discovery follows visible links to declared document paths on one origin. It performs GET and HEAD reads only, rejects redirects, and applies page, request, link-depth and time limits. JavaScript rendering is optional and uses the same explicit read rules. Confirm that every authorized read is safe on the isolated application.
+**Connect application** saves a discovery project from a URL, objective and explicit boundaries. Discovery follows visible links to declared document paths on one origin. It performs GET and HEAD requests only and rejects redirects before contacting the destination. **Authorized GET and HEAD requests are not guaranteed to be side-effect-free.** Confirm that the declared routes are safe on the isolated application. The browser stays offline and the discovery transport streams authorized responses with a 2 MiB limit per body, an 8 MiB total body budget and a 16 KiB header limit per response. The transport requests uncompressed bodies and rejects encodings other than identity. Cancellation aborts the transport and closes the browser. Local discovery permits loopback origins. Staging discovery requires HTTPS with a publicly routable IPv4 DNS resolution; the validated address is used for the connection. JavaScript rendering is optional and uses the same explicit read rules.
 
 Review the application map before generating a candidate. Drafts identify observed controls, possible actions, and unresolved verification requirements. Attach a matching trusted local registry profile to transfer compatible steps into a saved draft. The developer reviews the route, supplies synthetic data and independently authorized observers, resolves the contract and approves execution. Observed JSON reads are leads for investigation. A separate trusted observer must establish the persisted result.
 
@@ -283,7 +283,7 @@ $env:USERX_BASELINE_MODE = 'correct'
 npm.cmd run userx:local
 ~~~
 
-Choose **Discovered Tasks**, rediscover, review and generate again. Attach **Baseline Tasks (Synthetic)**, open **Discovered journey**, and review the transferred navigation, title, marker and submit steps. Add a **Wait for visible control** step for **Tasks (heading)** and apply **Use Baseline Tasks evidence template**. Save the journey, review and approve it, and view the outcome. For the subsequent runs, stop UserX, set `USERX_BASELINE_MODE` to the listed value, and run the same startup command. Open the saved journey and approve each run anew.
+Choose **Discovered Tasks**, rediscover, review and generate again. Select **Baseline Tasks (Synthetic)** and review its registration permissions before attaching it. Open **Discovered journey** and review the transferred navigation, title, marker and submit steps. Add a **Wait for visible control** step for **Tasks (heading)** and apply **Use Baseline Tasks evidence template**. Save the journey, review and approve it, and view the outcome. For the subsequent runs, stop UserX, set `USERX_BASELINE_MODE` to the listed value, and run the same startup command. Open the saved journey and approve each run anew.
 
 | Mode | Expected SDK verdict | Independent observation |
 | --- | --- | --- |

@@ -10,6 +10,7 @@ import { traceProject } from '../../examples/local-projects/trace.mjs';
 import { buildRegistry } from '../../packages/local-product/registry.mjs';
 import { localServer } from '../../packages/local-product/server.mjs';
 import { openWorkspace } from '../../packages/local-product/workspace.mjs';
+import { discoveryBytes, discoveryTransport, publicIpv4 } from '../../packages/assisted-journey/discovery-transport.mjs';
 
 const dist = new URL('../../apps/local-dashboard/dist/', import.meta.url);
 async function listen(server) {
@@ -39,6 +40,41 @@ async function client(origin) {
     return res.json();
   };
 }
+
+test('streams only bounded discovery bodies and blocks nonpublic staging destinations', async () => {
+  const chunk = Buffer.alloc(64 * 1024, 42);
+  const app = createServer((req, res) => {
+    if (req.url === '/declared') {
+      res.writeHead(200, { 'content-length': discoveryBytes.response + 1 });
+      return res.end();
+    }
+    if (req.url === '/encoded') {
+      res.writeHead(200, { 'content-encoding': 'gzip' });
+      return res.end('compressed');
+    }
+    const length = req.url === '/oversize' ? 33 : 32;
+    for (let i = 0; i < length; i++) res.write(chunk);
+    res.end();
+  });
+  const origin = new URL(await listen(app));
+  const transport = () => discoveryTransport(origin, undefined, new AbortController().signal);
+  try {
+    for (const path of ['/declared', '/encoded', '/oversize']) {
+      const network = transport();
+      await expect(network.read(origin + path.slice(1), 'GET', 5000)).rejects.toThrow('DISCOVERY_RESPONSE_LIMIT');
+      expect(network.status()).toMatchObject({ rejected: 1, exhausted: false });
+    }
+    const network = transport();
+    for (let index = 0; index < 4; index++) {
+      expect((await network.read(origin + 'bounded', 'GET', 5000)).body.length).toBe(discoveryBytes.response);
+    }
+    await expect(network.read(origin + 'bounded', 'GET', 5000)).rejects.toThrow('DISCOVERY_RESPONSE_LIMIT');
+    expect(network.status()).toMatchObject({ bytes: discoveryBytes.total, exhausted: true });
+    await expect(network.read(origin + 'bounded', 'GET', 5000)).rejects.toThrow('CANCELLED');
+    expect(['10.0.0.1', '100.100.0.1', '127.0.0.1', '169.254.169.254', '172.16.0.1', '192.168.2.1', '224.0.0.1']
+      .every((address) => !publicIpv4(address))).toBe(true);
+  } finally { await close(app); }
+});
 
 test('bounds read-only exploration, masks untrusted content, and rejects stale approvals and invalid model plans', async () => {
   const traffic = [];
@@ -184,6 +220,10 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
     await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption('new-tasks');
     await makeDraft();
     await page.getByRole('combobox', { name: 'Trusted local registration' }).selectOption('baseline-tasks');
+    const attachedClient = await client(local);
+    expect(await attachedClient('register', { profileId: 'baseline-tasks', reviewId: 'stale' })).toEqual({ error: 'PLAN_REVIEW_REQUIRED' });
+    await page.getByRole('button', { name: 'Review registration permissions' }).click();
+    await expect(page.getByText('POST ' + origin + '/api/tasks', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Attach registration and transfer draft' }).click();
     await page.getByRole('button', { name: 'Open Discovered journey' }).click();
     await expect(page.getByText('Saved draft', { exact: false })).toBeVisible();
