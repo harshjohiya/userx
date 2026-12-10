@@ -1,7 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { discoverApplication, discoveryLimits, simplePath } from '../assisted-journey/application-map.mjs';
+import { goalExplorer, persona, redactAgent } from '../assisted-journey/agent.mjs';
 import { deterministicPlanner, validatePlan, validateSession } from '../assisted-journey/plan.mjs';
 import { anthropicPlan, instruction, modelDraft } from './anthropic.mjs';
+import { reviewedInput } from './model-context.mjs';
 
 const fail = (code) => { throw new Error(code); };
 const exact = (value, keys) => {
@@ -48,10 +50,11 @@ const intent = (text) => operations.filter((word) => new RegExp('\\b' + word + '
 const fillable = ['text', 'email', 'tel', 'url', 'search', 'textarea', 'number', 'date', 'time', 'datetime-local', 'month', 'week'];
 const words = (text) => new Set(text.toLowerCase().match(/[a-z0-9]+/gu) ?? []);
 
-function planningContext(scope, map) {
+export function planningContext(scope, map) {
   const refs = new Map();
+  const pageRefs = new Map(map.pages.map(({ path }, index) => [path, '/page-' + (index + 1)]));
   const pages = map.pages.map((page, index) => {
-    const path = '/page-' + (index + 1);
+    const path = pageRefs.get(page.path);
     refs.set(path, { action: 'navigate', path: page.path });
     const controls = page.controls.flatMap((control, position) => {
       if (control.disabled) return [];
@@ -73,16 +76,17 @@ function planningContext(scope, map) {
       unresolved: page.controls.filter((control) => control.form === formIndex && control.required &&
         !controls.some(({ id }) => refs.get(id).name === control.name && refs.get(id).path === page.path &&
           refs.get(id).type === control.type && ['fill', 'select', 'attach'].includes(refs.get(id).action))).length }));
-    return { path, controls, forms };
+    return { path, controls, forms, links: (page.links ?? []).flatMap((next) => pageRefs.has(next) ? [pageRefs.get(next)] : []) };
   });
   // The provider receives no application strings, request paths, objective text, field values or environment data.
   const input = { workflowId: 'discovery', contractRevision: 'r1', objective: 'Draft a synthetic journey', applicationMap: pages,
-    intent: intent(scope.objective), requiredEvidence: ['refreshed-ui', 'independent-saved-state'] };
+    intent: intent(scope.objective), ...(map.exploration && { persona: map.exploration.persona, progress: map.exploration.status }),
+    requiredEvidence: ['refreshed-ui', 'independent-saved-state'] };
   return { input, refs };
 }
 
 
-function candidate(context, raw, scope, map) {
+export function candidate(context, raw, scope, map) {
   const plan = modelDraft(context.input, raw);
   const aliases = [...context.refs.values()];
   const entries = [{ id: 'synthetic', value: 'synthetic' }];
@@ -125,66 +129,101 @@ function candidate(context, raw, scope, map) {
       disabled || (!locator && (field || role === 'button')) ? [{ path, name, issue: disabled ? 'Disabled or read-only' : 'Missing or ambiguous accessible locator' }] : [])).slice(0, 20) };
 }
 
-export function onboardingSession({ scope, settings }, model, hooks = {}) {
-  let active, map, review, preview, draft;
+export function onboardingSession({ scope, settings }, model, hooks = {}, workspace) {
+  let active, map, mapId, review, preview, draft;
+  let currentScope = scope;
+  let saved = workspace?.read(settings.id).agent;
+  const persist = async (value) => {
+    await workspace?.update(settings.id, settings, (entry) => { entry.agent = value; });
+    saved = value;
+  };
   const { fixtureModule: _module, ...caps } = scope;
-  const state = () => ({ progress: active ? 'DISCOVERING' : 'IDLE', reports: [], journeys: [], diagnostics: [],
+  const { auth: _auth, authorized: _authorized, ...explorationBounds } = settings.boundaries;
+  const state = () => ({ progress: active?.stage ?? 'IDLE', reports: [], journeys: [], diagnostics: [],
     labels: { schemaVersion: 1, project: settings.name, workflows: { [scope.workflowId]: {} } } });
-  const task = async (work) => {
+  const task = async (stage, work) => {
     if (active) fail('BUSY');
-    active = new AbortController();
-    try { return await work(active.signal); } finally { active = undefined; }
+    const controller = new AbortController();
+    active = { stage, controller };
+    try { return await work(controller.signal); } finally { active = undefined; }
   };
   return {
     capabilities: { model: Boolean(model.key && model.model), project: { ...caps, id: settings.id, name: settings.name,
-      discovery: true, defaults: [], observers: [] } },
+      discovery: true, explorationBounds, defaults: [], observers: [] } },
     busy: () => Boolean(active),
-    cancel: () => active?.abort(),
+    cancel: () => active?.controller.abort(),
     transfer: () => draft,
     async command(action, payload) {
       if (action === 'state' || action === 'cancel') {
         exact(payload, []);
-        if (action === 'cancel') active?.abort();
+        if (action === 'cancel') active?.controller.abort();
         return state();
+      }
+      if (action === 'agentstate') {
+        exact(payload, []);
+        return { session: saved ?? null, findings: [] };
       }
       if (active) fail('BUSY');
       if (action === 'applicationmap') {
-        exact(payload, []);
-        map = review = preview = draft = undefined;
-        return task(async (signal) => {
-          map = await discoverApplication(scope, settings.boundaries, signal);
-          const mapId = createHash('sha256').update(JSON.stringify(map)).digest('hex');
+        const guided = Object.hasOwn(payload, 'persona');
+        exact(payload, guided ? ['persona', 'objective'] : []);
+        const profile = guided ? persona(payload.persona) : null;
+        currentScope = guided ? validateSession({ ...scope, objective: payload.objective }) : scope;
+        map = mapId = review = preview = draft = undefined;
+        return task('DISCOVERING', async (signal) => {
+          map = await discoverApplication(currentScope, settings.boundaries, signal,
+            profile && goalExplorer(currentScope.objective, profile));
+          mapId = randomUUID();
+          if (map.exploration) await persist({ ...redactAgent(map.exploration), candidates: [],
+            responses: map.responses, requests: map.requests, calls: [], observations: map.pages.map((page, index) => ({
+              ref: 'page-' + (index + 1), controls: page.controls.length, forms: page.forms.length,
+              links: page.links.length, validation: page.validation.length,
+            })) });
           return { map, mapId };
         });
       }
       if (action === 'reviewmap') {
         exact(payload, ['mapId']);
-        if (!map?.pages.length || createHash('sha256').update(JSON.stringify(map)).digest('hex') !== payload.mapId) fail('MAP_REVIEW_REQUIRED');
-        review = planningContext(scope, map);
+        if (!map?.pages.length || mapId !== payload.mapId) fail('MAP_REVIEW_REQUIRED');
+        review = planningContext(currentScope, map);
         preview = draft = undefined;
-        return { reviewed: true };
+        return { reviewed: true, references: [...review.refs].map(([ref, { action, name, path }]) => ({ ref, action, name, path })) };
       }
       if (action === 'preview' || action === 'generate') {
         if (!review) fail('MAP_REVIEW_REQUIRED');
         if (action === 'preview') {
-          exact(payload, []);
+          const selectedMode = Object.hasOwn(payload, 'mode');
+          exact(payload, selectedMode ? ['mode', 'semantic'] : []);
+          preview = undefined;
           if (!model.key || !model.model) fail('MODEL_UNAVAILABLE');
-          preview = { id: randomUUID(), input: review.input, model: model.model, instruction };
+          const mode = payload.mode ?? 'structural';
+          preview = { id: randomUUID(), input: reviewedInput(review, mode, payload.semantic ?? null), mode, model: model.model, instruction };
           return preview;
         }
         exact(payload, ['provider', 'previewId']);
         draft = undefined;
         if (payload.provider === 'deterministic' && payload.previewId === null) {
           preview = undefined;
-          draft = candidate(review, deterministicPlanner(review.input), scope, map);
+          await task('GENERATING', async () => {
+            draft = candidate(review, deterministicPlanner(review.input), currentScope, map);
+            if (map.exploration) await saveCandidate('deterministic', null);
+          });
         } else {
           if (payload.provider !== 'anthropic' || !preview || payload.previewId !== preview.id) fail('PREVIEW_REQUIRED');
-          const { input } = preview;
+          const { input, mode } = preview;
           preview = undefined;
-          draft = await task(async (signal) => {
-            const output = await (hooks.model ?? anthropicPlan)(input, { ...model, signal });
-            if (signal.aborted) fail('CANCELLED');
-            try { return candidate(review, output, scope, map); } catch { fail('MODEL_INVALID_OUTPUT'); }
+          await task('GENERATING', async (signal) => {
+            let metrics, validationError;
+            try {
+              const output = await (hooks.model ?? anthropicPlan)(input, { ...model, signal, onUsage: (usage) => { metrics = usage; } });
+              if (signal.aborted) fail('CANCELLED');
+              try { draft = candidate(review, output, currentScope, map); }
+              catch { validationError = 'MODEL_INVALID_OUTPUT'; fail(validationError); }
+            } finally {
+              if (map.exploration && (draft || metrics)) {
+                await saveCandidate(hooks.model ? 'fixture' : 'anthropic', mode, metrics && { ...metrics, validationError });
+              }
+            }
           });
         }
         return { provider: payload.provider, draft };
@@ -192,6 +231,14 @@ export function onboardingSession({ scope, settings }, model, hooks = {}) {
       fail('PLAN_REVIEW_REQUIRED');
     },
   };
+
+  async function saveCandidate(provider, mode, metrics) {
+    const aliases = new Map([...review.refs].map(([alias, step]) => [step, alias]));
+    const entry = draft && { provider, mode, actions: draft.steps.map((step) => ({ action: step.action, ref: aliases.get(step) })),
+      unresolved: draft.unknowns.length, incomplete: true };
+    await persist({ ...saved, candidates: entry ? [...saved.candidates, entry].slice(-8) : saved.candidates,
+      calls: metrics ? [...saved.calls, { mode, ...metrics }].slice(-12) : saved.calls });
+  }
 }
 export function transferCandidate(draft, scope, completionTargets = []) {
   if (!draft) return undefined;

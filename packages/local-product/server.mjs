@@ -16,7 +16,7 @@ const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED']);
+  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT']);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -65,7 +65,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     if (Object.hasOwn(config, 'boundaries') && config.profileId === null) {
       const discovery = discoverySettings(config);
       settings.set(config.id, discovery.settings);
-      sessions.set(config.id, onboardingSession(discovery, model, hooks));
+      sessions.set(config.id, onboardingSession(discovery, model, hooks, workspace));
       return;
     }
     if (Object.hasOwn(config, 'boundaries')) {

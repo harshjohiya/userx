@@ -12,6 +12,7 @@ type Project = { id: string; name: string; url: string; objective: string; contr
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
   inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
   completionTargets?: Locator[]; discovery?: boolean;
+  explorationBounds?: { pages: number; depth: number; seconds: number; requests: number; scripts: boolean; reads: string[] };
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
 export type ProjectSettings = { id: string; name: string; url: string; profileId: string | null; boundaries?: object };
 export type Connection = { project: Project; token: string; model: boolean; projects?: ProjectSettings[];

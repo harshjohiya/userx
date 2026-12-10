@@ -133,7 +133,9 @@ test('Claude adapter sends bounded structured requests and rejects failed or inc
   const value = { steps: [], preconditions: [], uiOutcomes: [], savedEvidence: [], unknowns: [], expected: [] };
   const input = { objective: 'Upload synthetic audio', workflowId: 'synthetic', contractRevision: 'r1' };
   const settings = { key: sentinel, model: 'fixture-model' };
-  const plan = await anthropicPlan(input, { ...settings, request: async (url, options) => {
+  const calls = [];
+  const onUsage = (usage) => calls.push(usage);
+  const plan = await anthropicPlan(input, { ...settings, onUsage, request: async (url, options) => {
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     assert.equal(options.redirect, 'error');
     assert.equal(options.headers['x-api-key'], sentinel);
@@ -142,15 +144,24 @@ test('Claude adapter sends bounded structured requests and rejects failed or inc
     assert.equal(body.output_config.format.type, 'json_schema');
     assert.deepEqual(JSON.parse(body.messages[0].content), input);
     assert.doesNotMatch(options.body, /PRIVATE_SENTINEL/u);
-    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(value) }] });
+    return Response.json({ model: 'fixture-model-revision', usage: { input_tokens: 13, output_tokens: 7 },
+      stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(value) }] });
   } });
   assert.equal(modelDraft(input, plan).schemaVersion, 1);
-  await assert.rejects(anthropicPlan(input, { ...settings, request: async () => new Response('', { status: 403 }) }), /MODEL_REQUEST_FAILED/u);
+  await assert.rejects(anthropicPlan(input, { ...settings, onUsage, request: async () => new Response('', { status: 403 }) }), /MODEL_REQUEST_FAILED/u);
   await assert.rejects(anthropicPlan(input, { ...settings, request: async () => Response.json({ stop_reason: 'max_tokens' }) }), /MODEL_INVALID_OUTPUT/u);
   await assert.rejects(anthropicPlan(input, { ...settings, timeoutMs: 15,
     request: async (_url, { signal }) => delay(200, undefined, { signal }) }), /MODEL_TIMEOUT/u);
   await assert.rejects(anthropicPlan(input, { ...settings,
     request: async () => new Response('x'.repeat(70_000)) }), /MODEL_INVALID_OUTPUT/u);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(({ httpStatus, model, inputTokens, outputTokens, error }) =>
+    ({ httpStatus, model, inputTokens, outputTokens, error })), [
+    { httpStatus: 200, model: 'fixture-model-revision', inputTokens: 13, outputTokens: 7, error: null },
+    { httpStatus: 403, model: null, inputTokens: null, outputTokens: null, error: 'MODEL_REQUEST_FAILED' },
+  ]);
+  assert.ok(calls.every(({ durationMs }) => Number.isFinite(durationMs) && durationMs >= 0));
+  assert.doesNotMatch(JSON.stringify(calls), /PRIVATE_SENTINEL/u);
 });
 
 test('registered projects isolate plans and runs, retain revisions, and reopen without retaining approval', async (t) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { executionReasons, parseExecutionDiagnostic, type ExecutionDiagnostic } from './execution';
 import { Author, command, type Connection, type ProjectSettings } from './author';
-import { ConnectApplication, DiscoveryStudio } from './discovery';
+import { ConnectApplication, DiscoveryStudio, RegisteredAgent } from './discovery';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
@@ -186,7 +186,7 @@ export function Dashboard() {
   const [workflow, setWorkflow] = useState('');
   const [verdict, setVerdict] = useState<Verdict | ''>('');
   const [selected, setSelected] = useState<number>();
-  const [view, setView] = useState<'history' | 'compare' | 'author'>('history');
+  const [view, setView] = useState<'history' | 'compare' | 'author' | 'agent'>('history');
   const [connection, setConnection] = useState<Connection>();
   const [runDiagnostics, setRunDiagnostics] = useState(new Map<string, RunDiagnostic>());
   const [message, setMessage] = useState('');
@@ -246,7 +246,7 @@ export function Dashboard() {
     lastLabels.current = '';
     setLabels({ ...emptyLabels, project: selected.project.name });
     setConnection({ ...available, ...selected });
-    setView('author');
+    setView(selected.project.discovery ? 'agent' : 'author');
   }
 
   async function importReports(event: ChangeEvent<HTMLInputElement>) {
@@ -316,6 +316,8 @@ export function Dashboard() {
       <nav className="navigation" aria-label="Dashboard views">
         {connection && <button aria-current={view === 'author' ? 'page' : undefined} onClick={() => setView('author')}>
           <span className="nav-symbol">＋</span>Author a workflow</button>}
+        {connection && <button aria-current={view === 'agent' ? 'page' : undefined} onClick={() => setView('agent')}>
+          <span className="nav-symbol" aria-hidden="true">⌕</span>Testing agent</button>}
         <button aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}><span className="nav-symbol">▤</span>Run history</button>
         <button aria-current={view === 'compare' ? 'page' : undefined} onClick={() => setView('compare')}><span className="nav-symbol">⇄</span>Compare runs</button>
       </nav>
@@ -326,14 +328,17 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
-      {connection && <div hidden={view !== 'author'}>{connection.project.discovery ?
+      {connection && <div hidden={view !== 'author' && !(view === 'agent' && connection.project.discovery)}>{connection.project.discovery ?
         <DiscoveryStudio key={connection.project.id} connection={connection} select={selectProject}
           projectEditor={<Projects connection={connection} select={selectProject} />} /> :
         <Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
         connection={connection} onReports={receiveRuns}
         projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : undefined}
         viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} />}</div>}
-      <div hidden={view === 'author'}>
+      {connection && !connection.project.discovery && view === 'agent' && <RegisteredAgent key={connection.project.id} connection={connection}
+        active={view === 'agent'} author={() => setView('author')}
+        projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : null} />}
+      <div hidden={view === 'author' || view === 'agent'}>
       <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">
         {connection ? 'Local workspace history · Imported reports stay in this tab and are unverified' : 'Imported reports · Unverified · Kept in this tab'}
       </p></div></div>

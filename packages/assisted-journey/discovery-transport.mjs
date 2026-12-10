@@ -23,7 +23,10 @@ export function discoveryTransport(origin, cookie, signal) {
   const local = ['localhost', '127.0.0.1', '::1'].includes(hostname);
   const address = local ? (hostname === '::1' ? '::1' : '127.0.0.1') : null;
   // Use the validated result for the socket itself so the HTTP client cannot resolve a different address.
-  const resolve = (_host, _options, callback) => {
+  const resolve = (_host, options, callback) => {
+    if (hostname === 'localhost' && options.all) {
+      return callback(null, [{ address: '127.0.0.1', family: 4 }, { address: '::1', family: 6 }]);
+    }
     if (address) return callback(null, address, address === '::1' ? 6 : 4);
     lookup(hostname, { family: 4, all: true }, (error, addresses) => {
       if (error || !addresses.length || !addresses.every((result) => publicIpv4(result.address))) {
@@ -54,7 +57,7 @@ export function discoveryTransport(origin, cookie, signal) {
       const request = origin.protocol === 'https:' ? httpsRequest : httpRequest;
       const response = await new Promise((ready, reject) => {
         const call = request(url, {
-          method, agent: false, lookup: resolve, autoSelectFamily: false, maxHeaderSize: discoveryBytes.headers,
+          method, agent: false, lookup: resolve, autoSelectFamily: hostname === 'localhost', maxHeaderSize: discoveryBytes.headers,
           signal: AbortSignal.any([cancel, AbortSignal.timeout(Math.ceil(timeoutMs))]),
           headers: { 'accept-encoding': 'identity', ...(cookie ? { cookie } : {}) },
         }, ready);

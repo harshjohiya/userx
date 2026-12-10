@@ -51,24 +51,27 @@ async function mapPage(page, allowedPages) {
         options: tag === 'SELECT' ? [...node.options].slice(0, 12).map((option) => ({ label: clean(option.label), disabled: option.matches(':disabled') })) : [],
       }];
     });
-    const links = [...new Set([...document.querySelectorAll('a[href]')].filter(visible)
-      .map((node) => target(node.href)).filter((path) => allowed.includes(path)))];
+    const navigation = [...document.querySelectorAll('a[href]')].filter(visible).flatMap((node) => {
+      const path = target(node.href);
+      return allowed.includes(path) ? [{ path, label: named(node) }] : [];
+    }).slice(0, 48);
+    const links = [...new Set(navigation.map(({ path }) => path))];
     const validation = [...document.querySelectorAll('[role="alert"],[aria-invalid="true"],[aria-live]')]
       .filter(visible).slice(0, 12).map((node) => clean(node.matches('input,textarea,select') ? node.validationMessage || named(node) : node.textContent, 140)).filter(Boolean);
     const landmarks = [...document.querySelectorAll('main,nav,header,footer,aside,[role="region"]')]
       .filter(visible).slice(0, 12).map((node) => ({ element: node.tagName.toLowerCase(), name: clean(node.getAttribute('aria-label')) }));
-    return { title: clean(document.title), landmarks, controls, links, validation,
+    return { title: clean(document.title), landmarks, controls, links, navigation, validation,
       forms: forms.map((form) => ({ method: form.method.toUpperCase(), path: target(form.action), controls: form.elements.length })) };
   }, allowedPages);
   for (const control of candidate.controls) {
-    control.locator = control.name && roles.includes(control.role) &&
-      await page.getByRole(control.role, { name: control.name, exact: true }).count() === 1
-      ? { role: control.role, name: control.name } : null;
+    control.locatorMatches = control.name && roles.includes(control.role)
+      ? await page.getByRole(control.role, { name: control.name, exact: true }).count() : 0;
+    control.locator = control.locatorMatches === 1 ? { role: control.role, name: control.name } : null;
   }
   return candidate;
 }
 
-export async function discoverApplication(scope, config, signal) {
+export async function discoverApplication(scope, config, signal, agent) {
   const origin = new URL(scope.url);
   const duration = config.seconds * 1_000;
   const timeout = AbortSignal.timeout(duration);
@@ -109,12 +112,15 @@ export async function discoverApplication(scope, config, signal) {
   const unavailable = [];
   const queue = [{ path: origin.pathname, depth: 0 }];
   const queued = new Set([origin.pathname]);
+  let depthLimited = false;
   try {
     await withPage(scope, {}, true, bounded, async (page) => {
-      for (const { path, depth } of queue) {
+      for (let index = 0; index < queue.length; index++) {
         if (bounded.aborted || transport.exhausted || requests >= config.requests || pages.length + unavailable.length >= config.pages) break;
+        const { path, depth } = queue[index];
         expectedPath = path;
         pendingDocument = true;
+        agent?.opened(path);
         try {
           await navigate(page, scope, path);
           if (config.scripts) await page.waitForLoadState('networkidle', { timeout: Math.min(900, policy.remaining()) }).catch(() => {});
@@ -122,12 +128,22 @@ export async function discoverApplication(scope, config, signal) {
           const mapped = await mapPage(page, scope.pages);
           if (new URL(page.url()).href !== new URL(path, origin).href) throw new Error('NAVIGATION_BLOCKED');
           pages.push({ path, depth, ...mapped });
-          if (depth >= config.depth) continue;
-          for (const next of mapped.links) {
-            if (!queued.has(next)) { queued.add(next); queue.push({ path: next, depth: depth + 1 }); }
+          const choices = agent ? agent.observe(mapped) : mapped.links;
+          if (agent?.stopped) break;
+          if (depth >= config.depth) {
+            depthLimited ||= choices.some((next) => !queued.has(next));
+            continue;
           }
+          const permitted = [];
+          for (const next of choices) {
+            if (!scope.pages.includes(next) || queued.has(next)) continue;
+            queued.add(next);
+            permitted.push({ path: next, depth: depth + 1 });
+          }
+          if (agent) queue.splice(index + 1, 0, ...permitted);
+          else queue.push(...permitted);
         } catch {
-          if (!bounded.aborted) unavailable.push(path);
+          if (!bounded.aborted) { unavailable.push(path); agent?.failure(); }
         } finally { pendingDocument = false; }
       }
     }, policy);
@@ -136,6 +152,8 @@ export async function discoverApplication(scope, config, signal) {
   }
   if (signal.aborted) throw new Error('CANCELLED');
   const timedOut = timeout.aborted || performance.now() - started >= duration;
+  const limited = !agent?.stopped && (timedOut || transport.exhausted || requests >= config.requests ||
+    pages.length + unavailable.length < queue.length || Boolean(agent && depthLimited));
   return { pages, unavailable, requests, blocked, responses: transport.status(), observedReads: [...observedReads], redirects: policy.redirects, timedOut,
-    limited: transport.exhausted || requests >= config.requests || pages.length + unavailable.length < queue.length };
+    limited, ...(agent && { exploration: agent.finish(limited) }) };
 }

@@ -158,7 +158,90 @@ test('bounds read-only exploration, masks untrusted content, and rejects stale a
   } finally { await close(service); await close(app); await close(outsider); }
 });
 
-test('discovers unregistered Baseline Tasks and detects a hidden duplicate after trusted registration', async ({ page, request }) => {
+test('prioritizes goal-relevant navigation, bounds loops, and keeps saved observations and model consent isolated', async ({}, info) => {
+  const traffic = [];
+  const app = createServer((req, res) => {
+    traffic.push(req.method + ' ' + req.url);
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/work') return res.end('<h1>Task editor</h1><form method="post"><label>Task title<input required></label>' +
+      '<button>Add task</button></form><a href="/">Home</a><p role="alert">PRIVATE_VALIDATION_SENTINEL</p>');
+    if (req.url === '/admin') return res.end('<h1>Administration</h1><button>Manage</button><button>Manage</button><a href="/">Home</a>');
+    res.end('<h1>Work hub</h1><a href="/admin">Task administration</a><a href="/work">New task</a>');
+  });
+  const origin = await listen(app);
+  const workspaceFile = info.outputPath('agent-workspace.json');
+  let workspace = await openWorkspace(workspaceFile);
+  let seenInput;
+  const model = { key: 'FIXTURE_KEY', model: 'fixture-model' };
+  const start = () => localServer({ profiles: buildRegistry([traceProject()]), workspace, dist, model, hooks: {
+    model(input) {
+      seenInput = input;
+      return { steps: [{ action: 'navigate', path: '/page-1' }], preconditions: [], uiOutcomes: [],
+        savedEvidence: [], unknowns: [], expected: [] };
+    },
+  } });
+  let service = start();
+  let run = await client(await listen(service));
+  const objective = 'Add a task';
+  const settings = project(origin + '/', { paths: ['/', '/admin', '/work'] });
+  const explore = (goal, kind = 'non-technical') => run('applicationmap', { persona: { kind }, objective: goal });
+  try {
+    await run('connect', settings);
+    const first = await explore(objective);
+    expect(traffic).toEqual(['GET /', 'GET /work']);
+    expect(first.map.exploration).toMatchObject({ persona: 'non-technical', status: 'workflow-entry-found',
+      findings: expect.arrayContaining([expect.objectContaining({ category: 'observed', code: 'VISIBLE_VALIDATION' })]) });
+    const second = await explore(objective);
+    expect(await run('reviewmap', { mapId: first.mapId })).toEqual({ error: 'MAP_REVIEW_REQUIRED' });
+    await run('reviewmap', { mapId: second.mapId });
+    const invalid = await run('preview', { mode: 'semantic', semantic: { objective, labels: [{ ref: '/page-1', label: 'private@example.test' }] } });
+    expect(invalid).toEqual({ error: 'INVALID_SEMANTIC_CONTEXT' });
+    expect(seenInput).toBeUndefined();
+    const preview = await run('preview', { mode: 'semantic', semantic: { objective, labels: [{ ref: '/page-2', label: 'Task editor' }] } });
+    expect(preview.input.syntheticContext).toMatchObject({ objective, labels: [{ ref: '/page-2', label: 'Task editor' }] });
+    expect(JSON.stringify(preview)).not.toMatch(/PRIVATE_|FIXTURE_KEY|127\.0\.0\.1/u);
+    expect(await run('generate', { provider: 'anthropic', previewId: preview.id })).toMatchObject({ provider: 'anthropic' });
+    expect(seenInput).toEqual(preview.input);
+    expect(await run('generate', { provider: 'anthropic', previewId: preview.id })).toEqual({ error: 'PREVIEW_REQUIRED' });
+    await run('generate', { provider: 'deterministic', previewId: null });
+    const saved = (await run('agentstate')).session;
+    expect(saved.candidates).toHaveLength(2);
+    expect(saved.calls).toEqual([]);
+    expect(JSON.stringify(saved)).not.toMatch(/PRIVATE_|Task editor|\/work|127\.0\.0\.1/u);
+    await close(service);
+    await workspace.close();
+    workspace = await openWorkspace(workspaceFile);
+    service = start();
+    run = await client(await listen(service));
+    expect((await run('agentstate')).session).toEqual(saved);
+    expect(await run('generate', { provider: 'deterministic', previewId: null })).toEqual({ error: 'MAP_REVIEW_REQUIRED' });
+    traffic.length = 0;
+    const unsupported = await explore('Add a task then delete a project');
+    expect(unsupported.map.exploration.status).toBe('unsupported-mutations');
+    expect(traffic).toEqual(['GET /']);
+    traffic.length = 0;
+    const blocked = await explore('Review billing controls', 'experienced');
+    expect(blocked.map.exploration.status).toBe('blocked');
+    expect(blocked.map.exploration.findings).toContainEqual(expect.objectContaining({ code: 'AMBIGUOUS_CONTROL' }));
+    expect(new Set(traffic)).toEqual(new Set(['GET /', 'GET /work', 'GET /admin']));
+    expect(traffic).toHaveLength(3);
+    await run('connect', { ...settings, id: 'restricted', boundaries: { ...settings.boundaries, depth: 0 } });
+    const budget = await run('applicationmap', { persona: { kind: 'first-time' }, objective }, 'restricted');
+    expect(budget.map.exploration.status).toBe('budget-exhausted');
+    const output = process.env.USERX_AGENT_EVIDENCE_DIR;
+    if (output) {
+      await mkdir(output, { recursive: true });
+      await writeFile(resolve(output, 'guided-navigation.json'), JSON.stringify({
+        goalDirected: saved,
+        unsupported: unsupported.map.exploration.status,
+        blocked: blocked.map.exploration.findings,
+        limit: budget.map.exploration.status,
+      }, null, 2) + '\n');
+    }
+  } finally { await close(service); await close(app); await workspace.close(); }
+});
+
+test('discovers unregistered Baseline Tasks and detects a hidden duplicate after trusted registration', async ({ page, request, browser }) => {
   test.setTimeout(75_000);
   const port = Number(process.env.USERX_BASELINE_EVALUATION_PORT ?? 4188);
   const origin = 'http://127.0.0.1:' + port;
@@ -169,7 +252,7 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
   let mode = 'correct';
   let service;
   const priorCookie = process.env.USERX_DISCOVERY_BASELINE_SESSION;
-  const output = process.env.USERX_ONBOARDING_EVIDENCE_DIR;
+  const output = process.env.USERX_AGENT_EVIDENCE_DIR;
   const record = [];
   try {
     await expect.poll(async () => (await fetch(origin + '/health').catch(() => null))?.status).toBe(200);
@@ -202,15 +285,21 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
     const makeDraft = async () => {
       await page.getByRole('button', { name: 'Discover application' }).click();
       await expect(page.getByRole('heading', { name: 'Application map' })).toBeVisible();
+      await expect(page.getByText('workflow entry found', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Confirm map reviewed' }).click();
+      const start = performance.now();
       await page.getByRole('button', { name: 'Generate candidate' }).click();
       await expect(page.getByText('click · Add task · button', { exact: true })).toBeVisible();
+      return Math.round(performance.now() - start);
     };
-    await makeDraft();
+    const draftingMs = await makeDraft();
+    const discoveryClient = await client(local);
+    const snapshot = (await discoveryClient('agentstate')).session;
     await expect(page.getByText(/No local registration matches/u)).toBeVisible();
     if (output) {
       await mkdir(output, { recursive: true });
       await page.screenshot({ path: resolve(output, 'application-map.png'), fullPage: true });
+      await writeFile(resolve(output, 'baseline-exploration.json'), JSON.stringify(snapshot, null, 2) + '\n');
     }
     await close(service);
     const integration = baselineTasksProject({ port, mode: () => mode });
@@ -240,6 +329,7 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
       await page.getByRole('checkbox', { name: /I resolved the draft requirements/u }).check();
       await page.getByRole('button', { name: 'Prepare approval' }).click();
       await page.getByRole('checkbox', { name: /I approve these actions/u }).check();
+      const started = performance.now();
       await page.getByRole('button', { name: 'Approve and execute' }).click();
       await expect.poll(async () => (await run('state')).reports?.length).toBe(index + 1);
       const state = await run('state');
@@ -247,18 +337,60 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
       expect(report.decision.verdict).toBe(['PASS', 'FAIL', 'PASS', 'INCONCLUSIVE'][index]);
       if (index === 1) expect(report.decision.assessments.map(({ reason }) => reason)).toContain('SOURCE_COUNT_MISMATCH');
       record.push({ case: ['baseline', 'duplicate-control', 'fresh-recovery', 'observer-unavailable'][index],
-        verdict: report.decision.verdict, journey: report.journey, assessments: report.decision.assessments });
+        verdict: report.decision.verdict, journey: report.journey, assessments: report.decision.assessments,
+        approvalToReportMs: Math.round(performance.now() - started) });
     }
     await page.getByRole('button', { name: 'View results' }).click();
     await expect(page.getByTestId('count-PASS')).toHaveText('2');
     await expect(page.getByTestId('count-FAIL')).toHaveText('1');
     await expect(page.getByTestId('count-INCONCLUSIVE')).toHaveText('1');
+    mode = 'correct';
+    const seed = await integration.fixture.setup('execution');
+    const manual = await browser.newContext({ storageState: seed.storageState });
+    let manualMs;
+    try {
+      const sample = await manual.newPage();
+      const marker = randomUUID();
+      const title = 'Manual Playwright synthetic task';
+      const start = performance.now();
+      await sample.goto(origin);
+      await sample.getByLabel('Task title').fill(title);
+      await sample.getByLabel('Task marker').fill(marker);
+      await Promise.all([sample.waitForResponse((response) => response.url() === origin + '/api/tasks' &&
+        response.request().method() === 'POST' && response.ok()), sample.getByRole('button', { name: 'Add task' }).click()]);
+      await sample.reload();
+      await expect(sample.getByText(title)).toBeVisible();
+      const url = new URL('/__observer/tasks', origin);
+      url.search = new URLSearchParams({ marker, runId: seed.runId });
+      const verified = await request.get(url.href, { headers: { 'x-observer-key': seed.observerKey } });
+      expect(verified.ok()).toBe(true);
+      const { tasks } = await verified.json();
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ title, marker, ownerId: seed.userId, projectId: seed.projectId });
+      manualMs = Math.round(performance.now() - start);
+    } finally { await manual.close(); }
     if (output) {
       await page.getByRole('button', { name: /New tasks.*FAIL/u }).click();
       await expect(page.getByRole('row', { name: /Saved task records/u })).toContainText('SOURCE_COUNT_MISMATCH');
       await page.screenshot({ path: resolve(output, 'outcomes.png'), fullPage: true });
-      await writeFile(resolve(output, 'results.json'), JSON.stringify(record, null, 2) + '\n');
+      await page.getByRole('button', { name: 'Testing agent' }).click();
+      await expect(page.getByText('Reproduced through approved execution')).toBeVisible();
+      await page.screenshot({ path: resolve(output, 'findings.png'), fullPage: true });
+      const evaluation = { application: 'Baseline Tasks', clock: 'Windows test driver wall time',
+        deterministic: { proposed: ['navigate', 'fill title', 'fill marker', 'submit'],
+          correctlyProposed: 4, missing: ['explicit terminal wait'], invalid: 0, draftClickToRenderedMs: draftingMs },
+        scriptedReviewCorrections: ['Add a visible wait', 'Apply the evidence template', 'Review the trusted registration', 'Approve each run'],
+        integration: ['Four read rules', 'Synthetic session', 'One write route', 'Two synthetic field bindings', 'Refreshed UI observer', 'Saved-state observer'],
+        manualPlaywright: { actions: ['navigate', 'fill title', 'fill marker', 'submit', 'refresh', 'confirm UI', 'read independent state'],
+          navigationToVerifiedStateMs: manualMs, observationsMatched: true }, runs: record };
+      await writeFile(resolve(output, 'results.json'), JSON.stringify(evaluation, null, 2) + '\n');
     }
+    await close(service);
+    integration.scope.requests.push({ origin, method: 'GET', path: '/health' });
+    service = localServer({ profiles: buildRegistry([traceProject(), integration]), workspace, dist });
+    const changed = await client(await listen(service));
+    expect(await changed('project')).toMatchObject({ project: { discovery: true } });
+    expect(await changed('execute', { id: 'old-approval', approved: true })).toEqual({ error: 'PLAN_REVIEW_REQUIRED' });
   } finally {
     if (priorCookie === undefined) delete process.env.USERX_DISCOVERY_BASELINE_SESSION;
     else process.env.USERX_DISCOVERY_BASELINE_SESSION = priorCookie;

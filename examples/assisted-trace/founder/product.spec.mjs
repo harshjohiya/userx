@@ -1,17 +1,38 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import fixture from '../fixture.mjs';
 import { cliVersion } from '../../../packages/cli/report.mjs';
+import { buildRegistry } from '../../../packages/local-product/registry.mjs';
+import { localServer } from '../../../packages/local-product/server.mjs';
+import { openWorkspace } from '../../../packages/local-product/workspace.mjs';
+import { traceProject } from '../../local-projects/trace.mjs';
 
 const mode = process.env.TRACE_FOUNDER_MODE;
 const expected = { baseline: 'PASS', fault: 'FAIL', recovery: 'PASS', diagnostic: 'INCONCLUSIVE' }[mode];
 const directory = new URL(`../../../${process.env.USERX_PRODUCT_EVIDENCE}/`, import.meta.url);
 const capture = (name) => fileURLToPath(new URL(name, directory));
 
-test('authors and runs the Trace journey through the unified dashboard', async ({ page, browser }) => {
+const founder = test.extend({ userx: async ({}, use) => {
+  const workspace = await openWorkspace(capture('workspace.json'));
+  const profiles = buildRegistry([traceProject({ unavailable: mode === 'diagnostic' })]);
+  const server = localServer({ profiles, workspace, dist: new URL('../../../apps/local-dashboard/dist/', import.meta.url) });
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    await use(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    if (server.listening) await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+    await workspace.close();
+  }
+} });
+
+founder('authors and runs the Trace journey through the unified dashboard', async ({ page, browser, userx }) => {
   await mkdir(directory, { recursive: true });
-  await page.goto('/');
+  const initial = page.waitForResponse((response) => response.url().endsWith('/api/state') && response.ok());
+  await page.goto(userx);
+  const previous = (await (await initial).json()).reports.length;
   await expect(page.getByRole('heading', { name: 'Author a workflow' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('trace');
   await page.getByLabel('Testing objective').fill('Upload a synthetic recording and verify the processed meeting and its persisted artifacts.');
@@ -39,10 +60,10 @@ test('authors and runs the Trace journey through the unified dashboard', async (
   if (mode === 'baseline') await page.screenshot({ path: capture('authoring.png'), fullPage: true });
   await page.getByRole('checkbox', { name: 'I approve these actions and this evidence contract for a synthetic run.' }).check();
   const finished = page.waitForResponse(async (response) => response.url().endsWith('/api/state') && response.ok() &&
-    (await response.json()).reports.length === 1, { timeout: 55_000 });
+    (await response.json()).reports.length === previous + 1, { timeout: 55_000 });
   await page.getByRole('button', { name: 'Approve and execute' }).click();
   const { reports } = await (await finished).json();
-  const [report] = reports;
+  const report = reports.at(-1);
   expect(report.journey, JSON.stringify(report)).toBe('COMPLETED');
   expect(report.decision.verdict).toBe(expected);
   expect(report.metadata).toMatchObject({ cliVersion, sdkVersion: '0.1.0-alpha.3', contractRevision: 'r1' });
@@ -56,10 +77,11 @@ test('authors and runs the Trace journey through the unified dashboard', async (
   await expect(result.getByRole('row', { name: /Saved meeting and artifacts/u })).toContainText(
     { PASS: 'MATCH', FAIL: 'MISMATCH', INCONCLUSIVE: 'UNKNOWN' }[expected]);
   if (mode === 'recovery') {
-    await page.getByTestId('report-input').setInputFiles(capture('fault.json'));
+    const failure = reports.findIndex((entry) => entry.decision.verdict === 'FAIL');
+    expect(failure).toBeGreaterThanOrEqual(0);
     await page.getByRole('button', { name: 'Compare runs' }).click();
-    await page.getByLabel('Reference run').selectOption('2');
-    await page.getByLabel('Comparison run').selectOption('1');
+    await page.getByLabel('Reference run').selectOption(String(failure + 1));
+    await page.getByLabel('Comparison run').selectOption(String(reports.length));
     const row = page.getByRole('row', { name: /Saved meeting and artifacts/u });
     await expect(row.getByRole('cell').nth(1)).toContainText('MISMATCH');
     await expect(row.getByRole('cell').nth(2)).toContainText('MATCH');

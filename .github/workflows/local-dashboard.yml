@@ -14,6 +14,7 @@ on:
       - 'packages/outcome-core/src/**'
       - 'playwright.dashboard.config.mjs'
       - 'tests/local-dashboard/**'
+      - 'scripts/evaluate-first-time-agent.mjs'
       - 'package.json'
       - 'package-lock.json'
 
@@ -42,5 +43,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:authoring
       - run: npm run test:local-product
+      - run: node scripts/evaluate-first-time-agent.mjs --fixture
       - run: npx playwright test --config playwright.dashboard.config.mjs
       - run: npm run example:outcome-core

@@ -303,3 +303,63 @@ npx.cmd playwright test --config playwright.dashboard.config.mjs discovery.spec.
 ~~~
 
 The discovery draft covers reachable, explicitly allowed pages and a single proposed write. Unmapped client states, unsupported controls, multiple writes and missing observer contracts need developer work. Reviewed maps and provider approvals live in the running service. Projects and registered journeys persist in the workspace. The Anthropic interface is exercised with fixtures and an exact input preview. Live model generation remains unverified. RiskLens remains blocked pending its actual backend.
+
+## First-time user testing agent
+
+Open **Testing agent** or connect a discovery project. Choose a persona, enter the exploration objective, and run the investigation. The agent ranks visible, allowed links by the objective and persona, rejects repeat visits, and stops when it finds a supported entry point, encounters a blocker or reaches a budget. Developer-defined personas accept assumed knowledge and an `Avoid …` constraint. Each navigation stays inside the declared read boundaries and uses the discovery transport above.
+
+The timeline identifies permitted navigation and observed page state. The findings panel groups direct observations, hypotheses to verify and findings reproduced by approved SDK runs. A reached entry point is an exploration result. Business verification requires the trusted observers and the separately reviewed single-write execution. Diagnosing a saved count mismatch still requires checking whether records are missing or duplicated.
+
+A local workspace retains the latest sanitized timeline, structural observations, candidate action references and available provider metrics. Raw page labels and developer-entered model context stay out of saved agent sessions. Re-discover and review the current map to transfer a proposal across a restart. Previously registered journeys remain available through the journey editor.
+
+### Windows startup
+
+~~~powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+npm.cmd ci --ignore-scripts
+npm.cmd --prefix apps/local-dashboard ci --ignore-scripts
+npx.cmd playwright install chromium
+$env:USERX_PORT = '4281'
+$env:USERX_WORKSPACE = '.artifacts/first-time-user-agent/workspace.json'
+npm.cmd run userx:local
+~~~
+
+For Baseline Tasks, start the separate target server and provision the isolated synthetic cookie using the [previous walkthrough](#windows-walkthrough-with-baseline-tasks). The complete dashboard check exercises persona guidance, ambiguous controls, stale observations, blocked and over-budget exploration, provider consent, registration and outcome evidence.
+
+~~~powershell
+npm.cmd --prefix apps/local-dashboard run build
+$env:USERX_DASHBOARD_TEST_PORT = '4282'
+npx.cmd playwright test --config playwright.dashboard.config.mjs discovery.spec.mjs
+~~~
+
+The Baseline Tasks evidence includes a separate hand-authored Playwright control against fresh backend fixtures. The measured draft-render, approved-run and manual verification intervals cover different work. Use the run records to compare observable stages, action coverage and corrections. They do not measure developer productivity or human usability. The Trace and Vikunja traces use anonymous document-only exploration against the existing local applications. A script- or auth-dependent surface can stop before the goal even when its separately registered regression is executable. [Sanitized exploration traces, screenshots and evaluation results](../../examples/local-projects/agent-evidence)
+
+If the private Trace fixture is installed, run its registered regression with a fresh evidence directory shared across the four modes. Each run creates fresh Trace data. The shared UserX workspace keeps failure and recovery under the same evidence contract.
+
+~~~powershell
+$env:TRACE_FOUNDER_PYTHON = 'H:/my_project/Trace/venv/Scripts/python.exe'
+$traceRun = 'product-agent-' + [guid]::NewGuid().ToString('N')
+foreach ($mode in @('baseline','fault','recovery','diagnostic')) {
+  node examples/assisted-trace/founder/product-run.mjs $mode $traceRun
+  if ($LASTEXITCODE -ne 0) { throw "Trace $mode regression failed" }
+}
+~~~
+
+### Live Anthropic comparison
+
+Use the PowerShell session where you have already configured the authorized `ANTHROPIC_API_KEY` and `USERX_ANTHROPIC_MODEL`.
+
+~~~powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+node scripts/evaluate-first-time-agent.mjs --live
+~~~
+
+Review the exact system instruction and all four payloads, then type `SEND SYNTHETIC EVALUATION` to send the two Baseline Tasks cases in both modes. Structural mode includes control and page references, progress, and permitted navigation relationships. Semantic mode adds manually curated synthetic labels and a synthetic objective. In the dashboard, provide that context explicitly and review the generated preview before sending.
+
+The evaluator writes a local report under `.artifacts/first-time-user-agent/`. The report records request attempts, requested and returned model identifiers, provider-reported input and output tokens, elapsed time, safe errors and ordered action coverage against a reviewed worksheet. Rejected whole proposals have no accepted action list. A comparison delta is available when both modes return valid proposals. The worksheet covers two synthetic forms, so the results describe those cases only.
+
+The fixture check below exercises the same plan validation without provider requests or credentials.
+
+~~~powershell
+node scripts/evaluate-first-time-agent.mjs --fixture
+~~~

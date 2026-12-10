@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { command, type Connection } from './author';
 
 type DiscoverySelect = (id: string, options?: Connection) => Promise<void>;
@@ -18,6 +18,17 @@ type Draft = { steps: { action: string; path: string; name?: string; role?: stri
   evidence: { records: string; countsAndFields: string; readCandidates: string[];
     ownership: string; freshness: string; configuration: string };
   usability: { path: string; name: string; issue: string }[] };
+type Finding = { category: 'observed' | 'reproduced' | 'hypothesis'; ref: string | null; code: string; detail: string; runId?: string };
+type AgentArchive = { session: null | { status: string; persona: string;
+  timeline: { event: string; ref?: string; controls?: number; choices?: number; reason?: string }[];
+  observations: { ref: string; controls: number; forms: number; links: number; validation: number }[];
+  findings: Finding[];
+  candidates: { provider: string; mode: string | null; actions: { action: string; ref: string }[]; unresolved: number }[];
+  calls: { mode: string; model: string | null; requestedModel: string; durationMs: number;
+    inputTokens: number | null; outputTokens: number | null; error: string | null; validationError?: string }[];
+}; findings: Finding[] };
+type Reference = { ref: string; action: string; name?: string; path: string };
+const label = (value: string) => value.replaceAll('-', ' ').replaceAll('_', ' ');
 
 export function ConnectApplication({ connection, select }: { connection: Connection; select: DiscoverySelect }) {
   const [open, setOpen] = useState(false);
@@ -76,6 +87,72 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel author-card"><h2>{title}</h2>{children}</section>;
 }
 
+function AgentActivity({ archive }: { archive?: AgentArchive }) {
+  const snapshot = archive?.session;
+  const findings = [...(snapshot?.findings ?? []), ...(archive?.findings ?? [])];
+  if (!snapshot && !findings.length) return null;
+  return <>
+    {snapshot && <Panel title="Agent activity">
+      <p><strong>{label(snapshot.status)}</strong> · {label(snapshot.persona)}</p>
+      <ol className="agent-timeline">{snapshot.timeline.map(({ event, ref, controls, choices, reason }, index) => <li key={index}>
+        {event === 'navigate' ? 'Proposed and permitted navigation to ' + ref :
+          event === 'observe' ? [ref, controls + ' controls observed', choices + ' goal-relevant choices'].join(' · ') :
+          event === 'unavailable' ? ref + ' could not be observed' : 'Stopped · ' + label(reason ?? snapshot.status)}
+      </li>)}</ol>
+      <details><summary>Saved observations and candidate actions</summary>
+        <ul>{snapshot.observations.map(({ ref, controls, forms, links, validation }) => <li key={ref}>
+          {ref} · {controls} controls · {forms} forms · {links} links · {validation} validation messages
+        </li>)}</ul>
+        {snapshot.candidates.map(({ provider, mode, actions, unresolved }, index) => <p key={index}>
+          {provider}{mode ? ' · ' + mode : ''} · {actions.map(({ action, ref }) => action + ' ' + ref).join(' → ')} · {unresolved} unresolved
+        </p>)}
+      </details>
+      {snapshot.calls.length > 0 && <details><summary>Provider calls</summary><ul>
+        {snapshot.calls.map((call, index) => <li key={index}>{call.mode} · {call.model ?? call.requestedModel} · {call.durationMs} ms ·
+          {' '}{call.inputTokens ?? 'unknown'} input tokens · {call.outputTokens ?? 'unknown'} output tokens
+          {call.error || call.validationError ? ' · ' + (call.error ?? call.validationError) : ''}</li>)}
+      </ul></details>}
+    </Panel>}
+    {findings.length > 0 && <Panel title="Findings">
+      {([['observed', 'Directly observed'], ['reproduced', 'Reproduced through approved execution'],
+        ['hypothesis', 'Hypotheses to verify']] as const).map(([category, title]) => {
+        const items = findings.filter((finding) => finding.category === category);
+        return items.length ? <details key={category} open><summary>{title}</summary><ul>
+          {items.map(({ ref, code, detail, runId }, index) => <li key={index}><strong>{label(code)}</strong>
+            {ref ? ' · ' + ref : ''}{runId ? ' · Run ' + runId.slice(0, 8) : ''}<br />{detail}</li>)}
+        </ul></details> : null;
+      })}
+    </Panel>}
+  </>;
+}
+
+export function RegisteredAgent({ connection, projectEditor, author, active }: {
+  connection: Connection; projectEditor: ReactNode; author: () => void; active: boolean;
+}) {
+  const [archive, setArchive] = useState<AgentArchive>();
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    void command<AgentArchive>(connection, 'agentstate', {}).then((value) => { if (current) setArchive(value); }).catch(() => {});
+    return () => { current = false; };
+  }, [active, connection]);
+  return <div className="author-body">
+    <div className="page-title"><div><h1>Testing agent</h1><p className="muted">{connection.project.name}</p></div></div>
+    <div className="author-layout">
+      <div className="author-context"><Panel title="Application">
+        {projectEditor}
+        <button className="secondary-button" onClick={author}>Open journey approval</button>
+      </Panel></div>
+      <div className="author-editor">
+        <AgentActivity archive={archive} />
+        {!archive?.session && !archive?.findings.length && <Panel title="Investigation">
+          <p>Connect a discovery project to start a persona-guided investigation. Approved runs for this project appear in Run history.</p>
+        </Panel>}
+      </div>
+    </div>
+  </div>;
+}
+
 export function DiscoveryStudio({ connection, projectEditor, select }: {
   connection: Connection; projectEditor: ReactNode; select: DiscoverySelect;
 }) {
@@ -90,7 +167,21 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
   const [busy, setBusy] = useState('');
   const [canCancel, setCanCancel] = useState(false);
   const [error, setError] = useState('');
+  const [objective, setObjective] = useState(connection.project.objective);
+  const [persona, setPersona] = useState('first-time');
+  const [knowledge, setKnowledge] = useState('');
+  const [approach, setApproach] = useState('');
+  const [archive, setArchive] = useState<AgentArchive>();
+  const [references, setReferences] = useState<Reference[]>([]);
+  const [mode, setMode] = useState('structural');
+  const [syntheticObjective, setSyntheticObjective] = useState('');
+  const [semanticLabels, setSemanticLabels] = useState<Record<string, string>>({});
   const project = connection.project;
+  useEffect(() => {
+    let current = true;
+    void command<AgentArchive>(connection, 'agentstate', {}).then((value) => { if (current) setArchive(value); }).catch(() => {});
+    return () => { current = false; };
+  }, [connection]);
   const profiles = (connection.profiles ?? []).filter(({ origin, pages }) =>
     origin === new URL(project.url).origin && pages.includes(new URL(project.url).pathname));
   async function work(label: string, action: () => Promise<void>, cancellable = false) {
@@ -101,13 +192,23 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
   function generate(previewId: string | null) {
     setDraft(undefined); setPreview(undefined); setRegistration(undefined);
     void work('Generating candidate', async () => {
-      const response = await command<{ provider: string; draft: Draft }>(connection, 'generate', { provider, previewId });
-      setDraft(response.draft); setDraftProvider(response.provider);
+      try {
+        const response = await command<{ provider: string; draft: Draft }>(connection, 'generate', { provider, previewId });
+        setDraft(response.draft); setDraftProvider(response.provider);
+      } finally { await refreshArchive(); }
     }, provider === 'anthropic');
+  }
+  async function refreshArchive() {
+    const value = await command<AgentArchive>(connection, 'agentstate', {}).catch(() => undefined);
+    if (value) setArchive(value);
+  }
+  function clearInvestigation() {
+    setResult(undefined); setReviewed(false); setDraft(undefined); setPreview(undefined); setRegistration(undefined);
+    setReferences([]); setSemanticLabels({});
   }
   const map = result?.map;
   return <div className="author-body">
-    <div className="page-title author-title"><div><h1>Discover an application</h1><p className="muted">{project.name} · {project.objective}</p></div></div>
+    <div className="page-title author-title"><div><p className="eyebrow">Testing agent</p><h1>Discover an application</h1><p className="muted">{project.name}</p></div></div>
     {busy && <div className="author-status" role="status">{busy}{canCancel && <button className="secondary-button"
       onClick={() => void command(connection, 'cancel', {}).catch((cause: Error) => setError(cause.message))}>Cancel operation</button>}</div>}
     {error && <p className="author-error" role="alert">{error}</p>}
@@ -116,9 +217,29 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
         <Panel title="Application">
           {projectEditor}<p className="muted">{project.url}</p>
           <p>Allowed pages {project.pages.join(', ')}</p>
-          <button className="primary-button dark" onClick={() => {
-            setResult(undefined); setReviewed(false); setDraft(undefined); setPreview(undefined); setRegistration(undefined);
-            void work('Discovering application', async () => setResult(await command<MapResult>(connection, 'applicationmap', {})), true);
+          {project.explorationBounds && <details><summary>Exploration boundaries</summary>
+            <p>{project.explorationBounds.pages} pages · {project.explorationBounds.depth} link hops · {project.explorationBounds.requests} requests · {project.explorationBounds.seconds} seconds</p>
+            <p>Application scripts {project.explorationBounds.scripts ? 'enabled' : 'disabled'}</p>
+            <p>Approved resource reads {project.explorationBounds.reads.join(', ') || 'none'}</p>
+          </details>}
+          <label>User persona<select value={persona} onChange={(event) => { setPersona(event.target.value); clearInvestigation(); }}>
+            <option value="first-time">First-time user</option><option value="non-technical">Non-technical user</option>
+            <option value="experienced">Experienced user</option><option value="custom">Developer-defined persona</option>
+          </select></label>
+          {persona === 'custom' && <>
+            <label>Assumed knowledge<input maxLength={160} value={knowledge} onChange={(event) => { setKnowledge(event.target.value); clearInvestigation(); }} /></label>
+            <label>Interaction constraints<input maxLength={160} placeholder="Avoid administrative pages" value={approach}
+              onChange={(event) => { setApproach(event.target.value); clearInvestigation(); }} /></label>
+          </>}
+          <label>Exploration objective<textarea maxLength={320} rows={3} value={objective}
+            onChange={(event) => { setObjective(event.target.value); clearInvestigation(); }} /></label>
+          <button className="primary-button dark" disabled={!objective.trim() || persona === 'custom' && (!knowledge.trim() || !approach.trim())} onClick={() => {
+            clearInvestigation();
+            void work('Exploring application', async () => {
+              const profile = { kind: persona, ...(persona === 'custom' && { knowledge, approach }) };
+              setResult(await command<MapResult>(connection, 'applicationmap', { persona: profile, objective }));
+              await refreshArchive();
+            }, true);
           }}>Discover application</button>
         </Panel>
         {map && <Panel title="Application map">
@@ -145,19 +266,39 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
             {page.validation.length > 0 && <p>Visible validation {page.validation.join(' · ')}</p>}
           </details>)}
           <button className="secondary-button" disabled={reviewed || !map.pages.length} onClick={() => void work('Reviewing map', async () => {
-            await command(connection, 'reviewmap', { mapId: result.mapId }); setReviewed(true);
+            const { references } = await command<{ references: Reference[] }>(connection, 'reviewmap', { mapId: result.mapId });
+            setReferences(references); setReviewed(true);
           })}>{reviewed ? 'Map reviewed' : 'Confirm map reviewed'}</button>
         </Panel>}
       </div>
       <div className="author-editor">
+        <AgentActivity archive={archive} />
         <Panel title="Candidate journey">
           <p className="muted">A reviewed map supports drafting. Execution requires a trusted registration, an evidence contract and run approval.</p>
           <label>Planner<select value={provider} onChange={(event) => { setProvider(event.target.value); setPreview(undefined); }}>
             <option value="deterministic">Deterministic · Local</option>
             <option value="anthropic" disabled={!connection.model}>Anthropic{connection.model ? '' : ' · Unconfigured'}</option>
           </select></label>
+          {provider === 'anthropic' && <label>Model input<select value={mode} onChange={(event) => {
+            setMode(event.target.value); setPreview(undefined);
+          }}><option value="structural">Structural metadata</option><option value="semantic">Reviewed synthetic context</option></select></label>}
+          {provider === 'anthropic' && mode === 'semantic' && <details open><summary>Provide synthetic context</summary>
+            <p>Enter synthetic labels and an objective you authorize for transmission. Observed application text stays in the map.</p>
+            <label>Synthetic model objective<textarea maxLength={280} value={syntheticObjective}
+              onChange={(event) => { setSyntheticObjective(event.target.value); setPreview(undefined); }} /></label>
+            {references.slice(0, 24).map(({ ref, name, path, action }) => <label key={ref}>
+              {ref} · {action} · {name || path}
+              <input aria-label={'Synthetic label for ' + ref} maxLength={90} value={semanticLabels[ref] ?? ''} onChange={(event) => {
+                setSemanticLabels({ ...semanticLabels, [ref]: event.target.value }); setPreview(undefined);
+              }} />
+            </label>)}
+          </details>}
           <button className="primary-button dark" disabled={!reviewed} onClick={() => provider === 'deterministic' ? generate(null) :
-            void work('Preparing model input', async () => setPreview(await command<Preview>(connection, 'preview', {})))}>
+            void work('Preparing model input', async () => {
+              const semantic = mode === 'structural' ? null : { objective: syntheticObjective,
+                labels: Object.entries(semanticLabels).filter(([, value]) => value.trim()).map(([ref, label]) => ({ ref, label })) };
+              setPreview(await command<Preview>(connection, 'preview', { mode, semantic }));
+            })}>
             {provider === 'deterministic' ? 'Generate candidate' : 'Review model input'}</button>
           {preview && <div className="review-box">
             <strong>Send to {preview.model}</strong><pre>{preview.instruction}{'\n\n'}{JSON.stringify(preview.input)}</pre>
@@ -168,8 +309,11 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
             <ol>{draft.steps.map(({ action, path, name, role }, index) =>
               <li key={index}>{action === 'navigate' ? 'Navigate to ' + path : [action, name || path, role].filter(Boolean).join(' · ')}</li>)}</ol>
             <details open><summary>Requirements and corrections</summary>
-              <ul>{[...draft.preconditions, ...draft.uiOutcomes, ...draft.unknowns].map((item, index) => <li key={index}>{item}</li>)}</ul>
+              <ul>{[...draft.preconditions, ...draft.uiOutcomes, ...(draftProvider === 'anthropic' ? [] : draft.unknowns)].map((item, index) => <li key={index}>{item}</li>)}</ul>
             </details>
+            {draftProvider === 'anthropic' && draft.unknowns.length > 0 && <details open><summary>AI hypotheses requiring verification</summary>
+              <ul>{draft.unknowns.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            </details>}
             {draft.usability.length > 0 && <details><summary>Potential usability issues</summary><ul>
               {draft.usability.map(({ path, name, issue }, index) => <li key={index}>{path} · {name || 'Unnamed control'} · {issue}</li>)}</ul></details>}
           </>}

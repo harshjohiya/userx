@@ -7,6 +7,7 @@ import { anthropicPlan, instruction, modelDraft } from './anthropic.mjs';
 import { classifyEvidence } from '../outcome-core/src/evidence.ts';
 import { parseExecutionDiagnostic } from '../../apps/local-dashboard/src/execution.ts';
 import { parseLabels, parseReport } from '../../apps/local-dashboard/src/report.ts';
+import { outcomeFindings } from '../assisted-journey/agent.mjs';
 
 const fail = (code) => { throw new Error(code); };
 const exact = (value, keys) => {
@@ -79,6 +80,10 @@ export function createSession(project, model, hooks = {}, storage) {
     try { return await work(controller.signal); } finally { active = undefined; }
   };
   async function command(action, payload) {
+    if (action === 'agentstate') {
+      exact(payload, []);
+      return { session: stored?.agent ?? null, findings: outcomeFindings(reports.map(({ report }) => report)) };
+    }
     if (action === 'state' || action === 'cancel') {
       exact(payload, []);
       if (action === 'cancel') {
