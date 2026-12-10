@@ -5,6 +5,7 @@ import { runWorkflow } from '../outcome-core/src/workflow.ts';
 import { savedReport, sdkVersion, workflowReport } from '../cli/report.mjs';
 import { anthropicPlan, instruction, modelDraft } from './anthropic.mjs';
 import { classifyEvidence } from '../outcome-core/src/evidence.ts';
+import { parseExecutionDiagnostic } from '../../apps/local-dashboard/src/execution.ts';
 import { parseLabels, parseReport } from '../../apps/local-dashboard/src/report.ts';
 
 const fail = (code) => { throw new Error(code); };
@@ -14,10 +15,10 @@ const exact = (value, keys) => {
 };
 
 export function createSession(project, model, hooks = {}, storage) {
-  const { id, name, integrationRevision, scope: base, defaults, observers, fixture } = project;
+  const { id, name, integrationRevision, scope: base, defaults, observers, fixture, completionTarget } = project;
   const { fixtureModule: _module, ...publicScope } = base;
   const capabilities = { project: { id, name, ...publicScope, defaults, observers, templateLabel: project.templateLabel,
-    fixtureNote: project.fixtureNote },
+    fixtureNote: project.fixtureNote, completionTarget },
     model: Boolean(model.key && model.model) };
   const contractKey = (expected) => JSON.stringify(expected.map(({ id, role, count, fields }) =>
     [id, role, count, Object.keys(fields).sort().map((key) => [key, fields[key]])]));
@@ -44,7 +45,8 @@ export function createSession(project, model, hooks = {}, storage) {
       const details = (Array.isArray(entry.details) ? entry.details : []).flatMap((item) =>
         report.collection.some(({ ref }) => ref === item?.ref) && /^field-\d{1,2}$/u.test(item.field) &&
           observers.some(({ fields }) => fields.includes(item.label)) ? [{ ref: item.ref, field: item.field, label: item.label }] : []);
-      return [{ report, sourceMap: entry.sourceMap, details }];
+      const execution = ['FAILED', 'TIMED_OUT'].includes(report.journey) ? parseExecutionDiagnostic(entry.execution) : undefined;
+      return [{ report, sourceMap: entry.sourceMap, details, execution }];
     } catch { return []; }
   });
   const journeys = stored?.journeys ?? [];
@@ -58,7 +60,8 @@ export function createSession(project, model, hooks = {}, storage) {
     const { contractRevision: _revision, ...metadata } = report.metadata;
     return { ...report, metadata };
   }),
-    diagnostics: reports.flatMap(({ report, details }) => details?.length ? [{ runId: report.metadata.runId, fields: details }] : []),
+    diagnostics: reports.flatMap(({ report, details, execution }) => details?.length || execution
+      ? [{ runId: report.metadata.runId, fields: details, ...(execution ? { execution } : {}) }] : []),
     journeys: journeys.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
     labels: { schemaVersion: 1, project: name, workflows: { [base.workflowId]: sourceLabels } } });
   const validEvidence = (plan) => {
@@ -170,6 +173,8 @@ export function createSession(project, model, hooks = {}, storage) {
       if (payload.resolved !== true) fail('PLAN_REVIEW_REQUIRED');
       const scope = scopeFor(payload.plan?.contractRevision);
       const plan = validEvidence(validatePlan({ ...payload.plan, unknowns: [] }, scope, { approved: true }));
+      if (completionTarget && plan.steps.some(({ action, locator }) => action === 'wait-visible' &&
+        (locator.role !== completionTarget.role || locator.name !== completionTarget.name))) fail('INVALID_WAIT_TARGET');
       const signature = contractKey(plan.expected);
       const previous = declaredSignature(scope.contractRevision);
       if (previous !== undefined && previous !== signature) fail('CONTRACT_REVISION_CONFLICT');
@@ -192,7 +197,10 @@ export function createSession(project, model, hooks = {}, storage) {
       const labelKey = storage ? binding.id : scope.contractRevision;
       const sourceMap = Object.fromEntries(plan.expected.map(({ id }, index) =>
         [`source-${index + 1}`, observers.find((observer) => observer.id === id).label]));
-      const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture);
+      let operation = { step: null, action: 'journey' };
+      const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture, {
+        onExecution: (detail) => { operation = detail; },
+      });
       void task('RUNNING_JOURNEY', async (signal) => {
         await persist((entry) => { entry.revisions = [...nextRevisions]; });
         revisions.set(key, binding);
@@ -218,7 +226,10 @@ export function createSession(project, model, hooks = {}, storage) {
         if (storage) report.metadata.contractBinding = binding.id;
         const details = outcome.decision.assessments.flatMap(({ ref, reason }) =>
           reason === 'SOURCE_FIELD_MISMATCH' ? diagnosticCandidates.get(ref) ?? [] : []);
-        const next = [...reports, { report, sourceMap, details }].slice(-60);
+        const execution = ['FAILED', 'TIMED_OUT'].includes(outcome.journey)
+          ? parseExecutionDiagnostic({ ...operation, reason: outcome.journey === 'TIMED_OUT'
+            ? 'JOURNEY_TIMEOUT' : operation.reason ?? 'OPERATION_FAILED' }) : undefined;
+        const next = [...reports, { report, sourceMap, details, execution }].slice(-60);
         await persist((entry) => { entry.reports = next; });
         reports.splice(0, reports.length, ...next);
         return report;

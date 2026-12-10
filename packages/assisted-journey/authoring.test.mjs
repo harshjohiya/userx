@@ -131,12 +131,19 @@ test('delayed, absent and competing submits produce distinct execution results',
     for (const mode of ['delayed', 'absent', 'competing']) {
       browserMode = mode;
       const before = writes;
-      const result = await runWorkflow(workflowFromApproval(scope, plan, { setup: async () => ({}) }, { submitMs: 600 }));
+      const operations = [];
+      const result = await runWorkflow(workflowFromApproval(scope, plan, { setup: async () => ({}) },
+        { submitMs: 600, onExecution: (detail) => operations.push(detail) }));
       assert.equal(result.journey, mode === 'delayed' ? 'COMPLETED' : 'FAILED');
       assert.equal(result.decision.journey, mode === 'delayed' ? 'EXECUTED' : 'UNTESTED');
       assert.ok(writes - before <= 1);
       if (mode === 'delayed') assert.equal(writes - before, 1);
-      if (mode === 'absent') assert.equal(writes - before, 0);
+      if (mode === 'absent') {
+        assert.equal(writes - before, 0);
+        assert.deepEqual(operations.at(-1), { step: 2, action: 'click', reason: 'SUBMIT_NOT_OBSERVED' });
+        assert.ok(result.collection.every(({ status }) => status === 'NOT_RUN'));
+      }
+      if (mode === 'competing') assert.equal(operations.at(-1).reason, 'COMPETING_SUBMIT');
     }
   } finally {
     await new Promise((resolve) => server.close(resolve));

@@ -80,6 +80,7 @@ const route = (path, method = 'GET', query) => ({ origin, method, path, ...(quer
 export function vikunjaProject(mode) {
   return {
     id: 'vikunja', name: 'Vikunja (Synthetic)', integrationRevision: 'r1', templateLabel: 'Use Vikunja evidence template',
+    completionTarget: { role: 'link', name: title },
     fixtureNote: 'The trusted fixture provisions a new synthetic account and project for each discovery and run.' +
       (mode === 'fault' ? ' The selected fault mode then changes the title of only the newly created synthetic task.' : ''),
     scope: {

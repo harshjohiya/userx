@@ -78,3 +78,49 @@ test('shows the exact provider preview, invalidates approval on edit, and render
     server.closeAllConnections();
   }
 });
+
+test('shows only safe local step diagnostics for a failed execution', async ({ page }) => {
+  const project = traceProject();
+  project.fixture = { setup: async () => ({}) };
+  const server = localServer({ project, dist: new URL('../../apps/local-dashboard/dist/', import.meta.url), hooks: {
+    discover: () => ({ pages: [{ path: '/dashboard', controls: [], forms: [], links: [] }] }),
+    workflow: (_scope, plan, _fixture, { onExecution }) => ({
+      expected: plan.expected,
+      timeouts: { journeyMs: 1000, observerMs: 1000 },
+      journey() {
+        onExecution({ step: 2, action: 'wait-visible', reason: 'ACTION_TIMEOUT', selector: 'PRIVATE_FIXTURE_SENTINEL' });
+        throw new Error('PRIVATE_FIXTURE_SENTINEL');
+      },
+      observers: plan.expected.map(({ id }) => ({ id, observe: () => { throw new Error('observer must not run'); } })),
+    }),
+  } });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await page.goto('http://127.0.0.1:' + server.address().port);
+    await page.getByRole('button', { name: 'Discover application' }).click();
+    await page.getByRole('button', { name: 'Generate draft' }).click();
+    await page.getByRole('combobox', { name: 'New action', exact: true }).selectOption('wait-visible');
+    await page.getByRole('button', { name: 'Add step' }).click();
+    await page.getByRole('button', { name: 'Use Trace evidence template' }).click();
+    await page.getByRole('checkbox', { name: /I resolved the draft requirements/u }).check();
+    await page.getByRole('button', { name: 'Prepare approval' }).click();
+    await page.getByRole('checkbox', { name: /I approve these actions/u }).check();
+    await page.getByRole('button', { name: 'Approve and execute' }).click();
+    await page.getByRole('button', { name: 'View results' }).click();
+    const details = page.getByRole('region', { name: 'Assisted meeting processing' });
+    await expect(details.getByRole('heading', { name: /Step 2.*wait-visible/u })).toBeVisible();
+    await expect(details.getByText('ACTION_TIMEOUT', { exact: true })).toBeVisible();
+    await expect(details.getByText('JOURNEY_UNTESTED', { exact: true })).toBeVisible();
+    await expect(details.getByText('Not run', { exact: true })).toHaveCount(2);
+    await expect(details).not.toContainText('PRIVATE_FIXTURE_SENTINEL');
+    const download = page.waitForEvent('download');
+    await details.getByRole('button', { name: 'Save report' }).click();
+    const raw = await readFile(await (await download).path(), 'utf8');
+    expect(JSON.parse(raw)).toMatchObject({ journey: 'FAILED', decision: { journey: 'UNTESTED', verdict: 'INCONCLUSIVE' } });
+    expect(raw).not.toMatch(/ACTION_TIMEOUT|wait-visible|PRIVATE_FIXTURE_SENTINEL/u);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

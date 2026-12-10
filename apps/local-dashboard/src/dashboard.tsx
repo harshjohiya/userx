@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { executionReasons, parseExecutionDiagnostic, type ExecutionDiagnostic } from './execution';
 import { Author, command, type Connection, type ProjectSettings } from './author';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
 type FieldDiagnostic = { ref: string; field: string; label: string };
+type RunDiagnostic = { fields: FieldDiagnostic[]; execution?: ExecutionDiagnostic };
 const emptyLabels: Labels = { project: 'Local project', workflows: new Map() };
 const verdictOptions = ['PASS', 'FAIL', 'INCONCLUSIVE'] as const;
 const runLimit = 250;
@@ -23,8 +25,10 @@ function Badge({ value }: { value: string }) {
   return <span className={`badge ${tone}`}><span className="dot" />{value}</span>;
 }
 
-function RunDetails({ run, labels, fields = [] }: { run: Run; labels: Labels; fields?: FieldDiagnostic[] }) {
+function RunDetails({ run, labels, diagnostic }: { run: Run; labels: Labels; diagnostic?: RunDiagnostic }) {
   const { report } = run;
+  const fields = diagnostic?.fields ?? [];
+  const execution = ['FAILED', 'TIMED_OUT'].includes(report.journey) ? diagnostic?.execution : undefined;
   const assessments = new Map(report.decision.assessments.map((source) => [source.ref, source]));
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
@@ -51,6 +55,11 @@ function RunDetails({ run, labels, fields = [] }: { run: Run; labels: Labels; fi
       <h3>{report.decision.source ? labelFor(labels, report, report.decision.source) : 'Diagnostic'}</h3>
       <p>{reasons[report.decision.reason]}</p>
       <code>{report.decision.reason}</code>
+      {execution && <div>
+        <h4>{execution.step === null ? readable(execution.action.replaceAll('-', ' ')) : 'Step ' + execution.step + ' ? ' + execution.action}</h4>
+        <p>{executionReasons[execution.reason]}</p>
+        <code>{execution.reason}</code>
+      </div>}
     </div>
     <div className="evidence-heading"><h3>Evidence sources</h3><span>{report.collection.length} sources</span></div>
     {report.collection.length ? <div className="scroll-table"><table className="evidence-table">
@@ -177,7 +186,7 @@ export function Dashboard() {
   const [selected, setSelected] = useState<number>();
   const [view, setView] = useState<'history' | 'compare' | 'author'>('history');
   const [connection, setConnection] = useState<Connection>();
-  const [fields, setFields] = useState(new Map<string, FieldDiagnostic[]>());
+  const [runDiagnostics, setRunDiagnostics] = useState(new Map<string, RunDiagnostic>());
   const [message, setMessage] = useState('');
   const [importing, setImporting] = useState(false);
   const reportPicker = useRef<HTMLInputElement>(null);
@@ -204,9 +213,12 @@ export function Dashboard() {
       try { setLabels(parseLabels(serialized)); lastLabels.current = serialized; } catch { /* keep the last validated map */ }
     }
     if (!incoming.length) return;
-    if (Array.isArray(diagnostics)) setFields(new Map(diagnostics.filter((entry) => typeof entry?.runId === 'string' && Array.isArray(entry.fields))
-      .map(({ runId, fields }) => [runId, fields.filter((item: FieldDiagnostic) => /^source-\d+$/u.test(item?.ref) &&
-        /^field-\d+$/u.test(item.field) && /^[a-z][a-z0-9-]{0,63}$/u.test(item.label))])));
+    if (Array.isArray(diagnostics)) setRunDiagnostics(new Map(diagnostics.filter((entry) => typeof entry?.runId === 'string' && Array.isArray(entry.fields))
+      .map(({ runId, fields, execution }) => [runId, {
+        fields: fields.filter((item: FieldDiagnostic) => /^source-\d+$/u.test(item?.ref) &&
+          /^field-\d+$/u.test(item.field) && /^[a-z][a-z0-9-]{0,63}$/u.test(item.label)),
+        execution: parseExecutionDiagnostic(execution),
+      }])));
     setRuns((current) => {
       const seen = new Set(current.map(({ report }) => report.metadata?.runId));
       const next = [...current];
@@ -228,7 +240,7 @@ export function Dashboard() {
     const selected = await command<Pick<Connection, 'project' | 'model'>>(available, 'project', {}, id);
     projectEpoch.current++;
     activeWorkflow.current = selected.project.workflowId;
-    setRuns([]); setSelected(undefined); setWorkflow(''); setVerdict(''); setMessage(''); setFields(new Map());
+    setRuns([]); setSelected(undefined); setWorkflow(''); setVerdict(''); setMessage(''); setRunDiagnostics(new Map());
     lastLabels.current = '';
     setLabels(emptyLabels);
     setConnection({ ...available, ...selected });
@@ -345,7 +357,7 @@ export function Dashboard() {
               </button>
             </li>)}</ul> : <p className="empty-evidence">No reports match this filter.</p>}
           </section>
-          {current && <RunDetails run={current} labels={labels} fields={fields.get(current.report.metadata?.runId ?? '')} />}
+          {current && <RunDetails run={current} labels={labels} diagnostic={runDiagnostics.get(current.report.metadata?.runId ?? '')} />}
         </div> : <section className="panel empty-state"><h2>Import your first run</h2><p>Select one or more JSON reports saved by the UserX CLI.</p>{importButton('primary-button dark')}</section>}
       </div>
     </main>
