@@ -6,7 +6,7 @@ const slug = /^[a-z][a-z0-9-]{0,63}$/u;
 const revision = /^r[1-9]\d{0,5}$/u;
 const pathPattern = /^\/(?:[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*)?$/u;
 const selectorId = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/u;
-const selector = /^(?:[.#][a-zA-Z][a-zA-Z0-9_-]* +)?(?:[.#]?[a-zA-Z][a-zA-Z0-9_-]*)$/u;
+const selector = /^(?:[.#][a-zA-Z][a-zA-Z0-9_-]* +)?(?:[.#]?[a-zA-Z][a-zA-Z0-9_-]*)(?:\[name="[a-zA-Z][a-zA-Z0-9_-]*"\])?$/u;
 const routePart = /^[a-zA-Z0-9_-]{1,80}$/u;
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -153,7 +153,7 @@ function validateStep(raw, scope) {
   return { action, locator: { role, name } };
 }
 
-export function validatePlan(raw, scope, { approved = false } = {}) {
+export function validatePlan(raw, scope, { approved = false, draftOnly = false } = {}) {
   const code = 'INVALID_PLAN';
   const plan = shape(raw, ['schemaVersion', 'workflowId', 'contractRevision', 'objective', 'preconditions',
     'steps', 'uiOutcomes', 'savedEvidence', 'unknowns', 'expected'], code);
@@ -163,7 +163,7 @@ export function validatePlan(raw, scope, { approved = false } = {}) {
   const steps = list(plan.steps, 16, code).map((step) => validateStep(step, scope));
   const clicks = steps.filter(({ action }) => action === 'click');
   if (!steps.length || steps[0].action !== 'navigate' || clicks.length > 1 ||
-      (clicks.length === 1 && !scope.requests.some(({ method }) => method === 'POST'))) reject(code);
+      (clicks.length === 1 && !draftOnly && !scope.requests.some(({ method }) => method === 'POST'))) reject(code);
   const unknowns = descriptions(plan.unknowns);
   const expected = list(plan.expected, 12, code);
   if (expected.length) {
@@ -181,7 +181,32 @@ export function validatePlan(raw, scope, { approved = false } = {}) {
     savedEvidence: descriptions(plan.savedEvidence), unknowns, expected: structuredClone(expected) };
 }
 
+function deterministicMapPlan(input) {
+  const ranked = input.applicationMap.flatMap((page) => page.controls.filter(({ action }) => action === 'click')
+    .map((submit) => ({ page, submit }))).sort((a, b) => b.submit.relevance - a.submit.relevance);
+  const selected = ranked[0];
+  const page = selected?.page ?? input.applicationMap[0];
+  const steps = page ? [{ action: 'navigate', path: page.path }] : [];
+  const unknowns = ['Register independently authorized refreshed UI and saved-state observers.'];
+  if (selected) {
+    const { submit } = selected;
+    const inputs = page.controls.filter(({ action, form }) => ['fill', 'select', 'attach'].includes(action) && form === submit.form);
+    for (const field of inputs.slice(0, 13)) steps.push({ action: field.action, inputId: field.id, fixture: 'synthetic' });
+    steps.push({ action: 'click', locator: { role: 'button', name: submit.id } });
+    unknowns.push('Declare synthetic field values, the exact write route and the terminal visible control.');
+    if (page.forms[submit.form]?.unresolved || inputs.length > 13) unknowns.push('The form has required fields that need manual registration.');
+  } else {
+    unknowns.push('No unambiguous supported submit was discovered. Review authentication, route coverage and required actions.');
+  }
+  return { steps, preconditions: ['Use isolated synthetic data and a clean fixture.'],
+    uiOutcomes: ['Confirm a workflow-specific completion control and verify the result after a refresh.'],
+    savedEvidence: ['Register a scoped read of all matching persisted records after the action.'],
+    unknowns, expected: [] };
+}
+
+
 export function deterministicPlanner(input) {
+  if (input.applicationMap) return deterministicMapPlan(input);
   const { workflowId, contractRevision, objective, path, controls } = input;
   const steps = [{ action: 'navigate', path }];
   const file = /\b(upload|audio|recording)\b/iu.test(objective) ? controls.find(({ kind }) => kind === 'file') : undefined;

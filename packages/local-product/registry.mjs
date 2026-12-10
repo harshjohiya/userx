@@ -16,9 +16,12 @@ export function buildRegistry(entries) {
         typeof entry.fixture?.setup !== 'function' || !Array.isArray(entry.observers)) bad();
     const scope = validateSession(entry.scope);
     const completionTarget = entry.completionTarget;
-    if (completionTarget !== undefined && (!keyset(completionTarget, ['role', 'name']) ||
-        !['heading', 'button', 'link', 'textbox', 'checkbox', 'combobox'].includes(completionTarget.role) ||
-        !scope.labels.includes(completionTarget.name))) bad();
+    const completionTargets = entry.completionTargets ?? (completionTarget === undefined ? [] : [completionTarget]);
+    if (!Array.isArray(completionTargets) || completionTargets.length > 12 ||
+        completionTargets.some((target) => !keyset(target, ['role', 'name']) ||
+          !['heading', 'button', 'link', 'textbox', 'checkbox', 'combobox'].includes(target.role) ||
+          !scope.labels.includes(target.name)) ||
+        new Set(completionTargets.map(({ role, name }) => JSON.stringify([role, name]))).size !== completionTargets.length) bad();
     if (workflows.has(scope.workflowId)) bad();
     workflows.add(scope.workflowId);
     const observers = entry.observers.map((observer) => {
@@ -36,7 +39,7 @@ export function buildRegistry(entries) {
     const { expected: defaults } = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`).plan;
     if (defaults.some((source) => !observers.some((observer) => observer.id === source.id && observer.role === source.role &&
         Object.keys(source.fields).every((key) => observer.fields.includes(key))))) bad();
-    profiles.set(entry.id, { ...entry, scope, defaults, observers, completionTarget: structuredClone(completionTarget) });
+    profiles.set(entry.id, { ...entry, scope, defaults, observers, completionTargets: structuredClone(completionTargets) });
   }
   return profiles;
 }

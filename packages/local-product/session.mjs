@@ -15,10 +15,11 @@ const exact = (value, keys) => {
 };
 
 export function createSession(project, model, hooks = {}, storage) {
-  const { id, name, integrationRevision, scope: base, defaults, observers, fixture, completionTarget } = project;
+  const { id, name, integrationRevision, scope: base, defaults, observers, fixture } = project;
+  const completionTargets = project.completionTargets ?? (project.completionTarget ? [project.completionTarget] : []);
   const { fixtureModule: _module, ...publicScope } = base;
   const capabilities = { project: { id, name, ...publicScope, defaults, observers, templateLabel: project.templateLabel,
-    fixtureNote: project.fixtureNote, completionTarget },
+    fixtureNote: project.fixtureNote, completionTargets },
     model: Boolean(model.key && model.model) };
   const contractKey = (expected) => JSON.stringify(expected.map(({ id, role, count, fields }) =>
     [id, role, count, Object.keys(fields).sort().map((key) => [key, fields[key]])]));
@@ -173,8 +174,8 @@ export function createSession(project, model, hooks = {}, storage) {
       if (payload.resolved !== true) fail('PLAN_REVIEW_REQUIRED');
       const scope = scopeFor(payload.plan?.contractRevision);
       const plan = validEvidence(validatePlan({ ...payload.plan, unknowns: [] }, scope, { approved: true }));
-      if (completionTarget && plan.steps.some(({ action, locator }) => action === 'wait-visible' &&
-        (locator.role !== completionTarget.role || locator.name !== completionTarget.name))) fail('INVALID_WAIT_TARGET');
+      if (completionTargets.length && plan.steps.some(({ action, locator }) => action === 'wait-visible' &&
+        !completionTargets.some(({ role, name }) => role === locator.role && name === locator.name))) fail('INVALID_WAIT_TARGET');
       const signature = contractKey(plan.expected);
       const previous = declaredSignature(scope.contractRevision);
       if (previous !== undefined && previous !== signature) fail('CONTRACT_REVISION_CONFLICT');

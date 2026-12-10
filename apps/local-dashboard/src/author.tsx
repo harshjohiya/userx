@@ -11,9 +11,9 @@ type Binding = { id: string; selector: string; entries: { id: string; value: str
 type Project = { id: string; name: string; url: string; objective: string; contractRevision: string; workflowId: string;
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
   inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
-  completionTarget?: Locator;
+  completionTargets?: Locator[]; discovery?: boolean;
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
-export type ProjectSettings = { id: string; name: string; url: string; profileId: string };
+export type ProjectSettings = { id: string; name: string; url: string; profileId: string | null; boundaries?: object };
 export type Connection = { project: Project; token: string; model: boolean; projects?: ProjectSettings[];
   profiles?: { id: string; name: string; url: string; origin: string; pages: string[] }[] };
 type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file' | 'input' | 'select'; id: string } |
@@ -66,7 +66,7 @@ function newStep(action: Step['action'], project: Project): Step {
     const field = (action === 'fill' ? project.inputs : project.selects)![0];
     return { action, inputId: field.id, fixture: field.entries[0].id };
   }
-  if (action === 'wait-visible' && project.completionTarget) return { action, locator: project.completionTarget };
+  if (action === 'wait-visible' && project.completionTargets?.length) return { action, locator: project.completionTargets[0] };
   return { action, locator: action === 'click' ? { role: 'button', name: project.clicks[0] } : { role: 'heading', name: project.labels[0] } };
 }
 
@@ -92,12 +92,12 @@ function StepEditor({ step, project, update }: { step: Step; project: Project; u
           {fields.find(({ id }) => id === step.inputId)?.entries.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
       </>;
     })()}
-    {step.action === 'wait-visible' && project.completionTarget ? (() => {
-      const target = project.completionTarget;
-      const selected = step.locator.role === target.role && step.locator.name === target.name;
-      return <label>Completion control<select value={selected ? 'registered' : ''} onChange={() => update({ ...step, locator: target })}>
-        {!selected && <option value="" disabled>Choose the registered control</option>}
-        <option value="registered">{target.name} ({target.role})</option>
+    {step.action === 'wait-visible' && project.completionTargets?.length ? (() => {
+      const targets = project.completionTargets;
+      const selected = targets.findIndex((target) => step.locator.role === target.role && step.locator.name === target.name);
+      return <label>Completion control<select value={selected < 0 ? '' : selected} onChange={(event) => update({ ...step, locator: targets[Number(event.target.value)] })}>
+        {selected < 0 && <option value="" disabled>Choose a registered control</option>}
+        {targets.map((target, index) => <option key={index} value={index}>{target.name} ({target.role})</option>)}
       </select></label>;
     })() : (step.action === 'click' || step.action === 'wait-visible') && <>
       {step.action === 'wait-visible' && <label>Role<select value={step.locator.role} onChange={(event) => update({ ...step,

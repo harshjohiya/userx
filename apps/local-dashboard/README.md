@@ -219,3 +219,87 @@ node node_modules/@playwright/test/cli.js test --config playwright.dashboard.con
 ### Dashboard dependency review
 
 The founder’s two npm audit findings were the dashboard’s development-only Vite and its transitive esbuild bundler dependency. The built dashboard is served by the local Node service. Vite was pinned to 7.3.8 and esbuild was overridden to 0.28.1 within Vite’s allowed range. The dashboard audit returned zero findings after the compatible updates. [Vite advisory](https://github.com/advisories/GHSA-587h-7wmj-h5pm) · [esbuild advisory](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr)
+
+## Discover a previously unregistered application
+
+**Connect application** saves a discovery project from a URL, objective and explicit boundaries. Discovery follows visible links to declared document paths on one origin. It performs GET and HEAD requests only and rejects redirects before contacting the destination. **Authorized GET and HEAD requests are not guaranteed to be side-effect-free.** Confirm that the declared routes are safe on the isolated application. The browser stays offline and the discovery transport streams authorized responses with a 2 MiB limit per body, an 8 MiB total body budget and a 16 KiB header limit per response. The transport requests uncompressed bodies and rejects encodings other than identity. Cancellation aborts the transport and closes the browser. Local discovery permits loopback origins. Staging discovery requires HTTPS with a publicly routable IPv4 DNS resolution; the validated address is used for the connection. JavaScript rendering is optional and uses the same explicit read rules.
+
+Review the application map before generating a candidate. Drafts identify observed controls, possible actions, and unresolved verification requirements. Attach a matching trusted local registry profile to transfer compatible steps into a saved draft. The developer reviews the route, supplies synthetic data and independently authorized observers, resolves the contract and approves execution. Observed JSON reads are leads for investigation. A separate trusted observer must establish the persisted result.
+
+### Windows walkthrough with Baseline Tasks
+
+Baseline Tasks is the pre-existing synthetic application used by the native Playwright baseline. It was absent from UserX's default dashboard registry. Its duplicate control exercises the difference between refreshed UI and backend state. Its in-memory store survives browser reloads for this evaluation and is reset by a backend restart.
+
+Use PowerShell from the active application checkout. Install Node 24.12.0, the repository dependencies and Chromium.
+
+~~~powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+npm.cmd ci --ignore-scripts
+npm.cmd --prefix apps/local-dashboard ci --ignore-scripts
+npx.cmd playwright install chromium
+~~~
+
+In the first PowerShell terminal start the application.
+
+~~~powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+$env:BASELINE_PORT = '4188'
+npm.cmd run demo
+~~~
+
+In the second terminal provision a synthetic session using the application's fixture and login endpoints. Then launch UserX with its default registry.
+
+~~~powershell
+Set-Location 'H:\my_project\userx\.cleanup-work'
+$env:BASELINE_PORT = '4188'
+$env:USERX_PORT = '4281'
+$env:USERX_WORKSPACE = '.artifacts/discovery-demo/workspace.json'
+Remove-Item Env:USERX_PROJECT_REGISTRY -ErrorAction SilentlyContinue
+$baselineOrigin = 'http://127.0.0.1:4188'
+$seed = Invoke-RestMethod "$baselineOrigin/__fixture" -Method Post -ContentType 'application/json' -Body (@{ runId = [guid]::NewGuid().ToString(); mode = 'correct' } | ConvertTo-Json -Compress)
+Invoke-RestMethod "$baselineOrigin/api/login" -Method Post -ContentType 'application/json' -Body (@{ email = $seed.email; password = $seed.password } | ConvertTo-Json -Compress) -SessionVariable discoverySession | Out-Null
+Invoke-RestMethod "$baselineOrigin/api/projects" -Method Post -ContentType 'application/json' -Body '{"name":"Synthetic project"}' -WebSession $discoverySession | Out-Null
+$sessionCookie = $discoverySession.Cookies.GetCookies([Uri]$baselineOrigin)['baseline_session']
+$env:USERX_DISCOVERY_BASELINE_SESSION = @{ origin = $baselineOrigin; name = $sessionCookie.Name; value = $sessionCookie.Value } | ConvertTo-Json -Compress
+npm.cmd run userx:local
+~~~
+
+Open `http://127.0.0.1:4281`. Choose **Connect application** and enter ID `new-tasks`, name `Discovered Tasks`, URL `http://127.0.0.1:4188/`, and objective `Add a task and verify the saved count`. Enable script rendering and list these four authorized resource rules, one per line.
+
+~~~
+/client.js
+/api/me
+/api/projects
+/api/tasks?*
+~~~
+
+Under **Synthetic session cookie**, enter `baseline_session` and `USERX_DISCOVERY_BASELINE_SESSION`. The synthetic fixture creates the discovery account and project before UserX starts. The scan performs only the browser reads listed above. Confirm authorization, create the project, discover the application, review its map, and generate a candidate. Inspect the proposed title and marker fills and the **Add task** button.
+
+Stop UserX with **Ctrl+C**. Keep Baseline Tasks running and restart UserX in the same terminal with the trusted profile.
+
+~~~powershell
+$env:USERX_PROJECT_REGISTRY = 'examples/local-projects/with-baseline-tasks.mjs'
+$env:USERX_BASELINE_MODE = 'correct'
+npm.cmd run userx:local
+~~~
+
+Choose **Discovered Tasks**, rediscover, review and generate again. Select **Baseline Tasks (Synthetic)** and review its registration permissions before attaching it. Open **Discovered journey** and review the transferred navigation, title, marker and submit steps. Add a **Wait for visible control** step for **Tasks (heading)** and apply **Use Baseline Tasks evidence template**. Save the journey, review and approve it, and view the outcome. For the subsequent runs, stop UserX, set `USERX_BASELINE_MODE` to the listed value, and run the same startup command. Open the saved journey and approve each run anew.
+
+| Mode | Expected SDK verdict | Independent observation |
+| --- | --- | --- |
+| `correct` | PASS | One task in the fresh synthetic account and project |
+| `duplicate` | FAIL | Two matching saved tasks while the refreshed UI displays one |
+| `correct` | PASS | A new account and project contain one matching task |
+| `observer-unavailable` | INCONCLUSIVE | The independent read returns HTTP 503 |
+
+The evaluated setup required four explicit read rules, a seeded synthetic cookie, one trusted write route, registered synthetic title and marker fixtures, and two observers. The four proposed steps transferred to the registered draft. The review added one visible wait and applied the developer's evidence template. Starting UserX with the trusted registry required a new map review. These are observed setup steps from a developer-operated test harness. [Application map](../../examples/local-projects/discovery-evidence/application-map.png) · [Dashboard outcomes](../../examples/local-projects/discovery-evidence/outcomes.png) · [Recorded outcomes](../../examples/local-projects/discovery-evidence/results.json)
+
+To repeat the Windows browser check, use a free dashboard test port. The test starts its own Baseline Tasks process on 4188, so stop the manually started instance first.
+
+~~~powershell
+npm.cmd --prefix apps/local-dashboard run build
+$env:USERX_DASHBOARD_TEST_PORT = '4282'
+npx.cmd playwright test --config playwright.dashboard.config.mjs discovery.spec.mjs
+~~~
+
+The discovery draft covers reachable, explicitly allowed pages and a single proposed write. Unmapped client states, unsupported controls, multiple writes and missing observer contracts need developer work. Reviewed maps and provider approvals live in the running service. Projects and registered journeys persist in the workspace. The Anthropic interface is exercised with fixtures and an exact input preview. Live model generation remains unverified. RiskLens remains blocked pending its actual backend.

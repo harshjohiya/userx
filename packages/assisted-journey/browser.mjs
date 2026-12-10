@@ -32,14 +32,22 @@ export function allowsRequest(scope, request, { discovery = true, permitWrite = 
   return scope.requests.some((rule) => matchesRoute(rule) && rule.method === (request.method === 'HEAD' ? 'GET' : request.method));
 }
 
-async function withPage(scope, seed, discovery, signal, body) {
+export async function withPage(scope, seed, discovery, signal, body, exploration) {
   if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
-  const browser = await chromium.launch({ timeout: 8_000 });
+  const browser = await chromium.launch({ timeout: exploration ? exploration.remaining() : 8_000, ...(exploration && {
+    args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+  }) });
   const cancel = () => { void browser.close().catch(() => {}); };
   signal?.addEventListener('abort', cancel, { once: true });
   try {
     if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
-    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState });
+    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState,
+      ...(exploration && { offline: true, javaScriptEnabled: exploration.scripts }) });
+    if (exploration?.scripts) await context.addInitScript(() => {
+      for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) {
+        Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+      }
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(7_000);
     const write = { armed: false, started: false, finished: false, accepted: false, competing: false };
@@ -50,6 +58,22 @@ async function withPage(scope, seed, discovery, signal, body) {
       try {
         const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
           mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
+        if (exploration) {
+          if (!exploration.allow(request)) return await route.abort('blockedbyclient');
+          const { status, headers, body } = await exploration.read(request);
+          if (status >= 300 && status < 400) {
+            exploration.redirects++;
+            return await route.abort('blockedbyclient');
+          }
+          // Suppress application-controlled reporting and out-of-band navigation.
+          for (const name of ['refresh', 'link', 'reporting-endpoints', 'report-to', 'nel', 'content-security-policy-report-only',
+            'set-cookie', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade']) delete headers[name];
+          const discoveryCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'";
+          headers['content-security-policy'] = [headers['content-security-policy'], discoveryCsp].filter(Boolean).join(', ');
+          if (status >= 200 && status < 300 && /\bapplication\/(?:[^;]+\+)?json\b/iu.test(headers['content-type'] ?? '')) exploration.observed(request);
+          await route.fulfill({ status, headers, body });
+          return;
+        }
         const isCandidate = request.method === 'POST' && allowsRequest(scope, request, { discovery, permitWrite: true });
         const fromPage = !isCandidate || req.frame() === page.mainFrame();
         if (write.armed && isCandidate && write.started) write.competing = true;
@@ -81,7 +105,7 @@ async function withPage(scope, seed, discovery, signal, body) {
   }
 }
 
-async function navigate(page, scope, path) {
+export async function navigate(page, scope, path) {
   const response = await page.goto(new URL(path, scope.url).href, { timeout: 8_000, waitUntil: 'domcontentloaded' });
   if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
 }

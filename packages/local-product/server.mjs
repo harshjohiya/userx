@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -6,12 +6,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSession } from './session.mjs';
 import { buildRegistry, projectSettings } from './registry.mjs';
 import { openWorkspace } from './workspace.mjs';
+import { discoverySettings, onboardingSession, transferCandidate } from './onboarding.mjs';
+import { staticReads } from '../assisted-journey/browser.mjs';
+
+const registrationBinding = ({ id, integrationRevision, scope, completionTargets, observers, defaults }) =>
+  createHash('sha256').update(JSON.stringify({ id, integrationRevision, scope, completionTargets, observers, defaults, staticReads })).digest('hex');
 
 const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION', 'INVALID_PLAN', 'INVALID_STEP',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL']);
+  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED']);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -44,6 +49,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
   const sessions = new Map();
   const settings = new Map();
   const configuring = new Set();
+  const registrationReviews = new Map();
   if (project) sessions.set(project.id, createSession(project, model, hooks));
   else {
     for (const profile of profiles.values()) {
@@ -56,6 +62,30 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     for (const config of settings.values()) register(config);
   }
   function register(config) {
+    if (Object.hasOwn(config, 'boundaries') && config.profileId === null) {
+      const discovery = discoverySettings(config);
+      settings.set(config.id, discovery.settings);
+      sessions.set(config.id, onboardingSession(discovery, model, hooks));
+      return;
+    }
+    if (Object.hasOwn(config, 'boundaries')) {
+      const { registrationBinding: binding, ...raw } = config;
+      discoverySettings(raw);
+      const profile = profiles.get(config.profileId);
+      if (!profile || new URL(config.url).origin !== new URL(profile.scope.url).origin ||
+          !profile.scope.pages.includes(new URL(config.url).pathname)) {
+        register({ ...raw, profileId: null });
+        return;
+      }
+      const { definition } = projectSettings({ id: config.id, name: config.name, profileId: config.profileId, url: config.url }, profiles);
+      if (binding !== registrationBinding(definition)) {
+        register({ ...raw, profileId: null });
+        return;
+      }
+      settings.set(config.id, config);
+      sessions.set(config.id, createSession(definition, model, hooks, { workspace, settings: config }));
+      return;
+    }
     const { settings: validated, definition } = projectSettings(config, profiles);
     settings.set(validated.id, validated);
     sessions.set(validated.id, createSession(definition, model, hooks, { workspace, settings: validated }));
@@ -68,6 +98,53 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
   });
   async function command(action, payload, requested) {
+    if (action === 'connect' && profiles) {
+      const { settings: next } = discoverySettings(payload);
+      if (next.profileId !== null || settings.has(next.id) || profiles.has(next.id) ||
+          [...profiles.values()].some(({ scope }) => scope.workflowId === next.id)) throw new Error('INVALID_PROJECT');
+      if (configuring.has(next.id)) throw new Error('BUSY');
+      configuring.add(next.id);
+      try {
+        await workspace.update(next.id, next, () => {});
+        register(next);
+      } finally { configuring.delete(next.id); }
+      return capabilities();
+    }
+    if ((action === 'reviewregistration' || action === 'register') && profiles) {
+      const previous = settings.get(requested);
+      const session = sessions.get(requested);
+      if (!previous || previous.profileId !== null || Object.keys(payload ?? {}).length !== (action === 'register' ? 2 : 1) ||
+          typeof payload.profileId !== 'string') {
+        throw new Error('INVALID_PROJECT');
+      }
+      if (configuring.has(requested) || session.busy()) throw new Error('BUSY');
+      const next = { ...previous, profileId: payload.profileId };
+      const { definition } = projectSettings({ id: next.id, name: next.name, profileId: next.profileId, url: next.url }, profiles);
+      const candidate = session.transfer();
+      if (action === 'reviewregistration') {
+        const id = randomUUID();
+        registrationReviews.set(requested, { id, profileId: next.profileId, candidate, binding: registrationBinding(definition) });
+        const { url, pages, requests, clicks } = definition.scope;
+        return { id, url, pages, requests, clicks, staticReads, observers: definition.observers,
+          completionTargets: definition.completionTargets };
+      }
+      const reviewed = registrationReviews.get(requested);
+      registrationReviews.delete(requested);
+      if (!reviewed || reviewed.id !== payload.reviewId || reviewed.profileId !== next.profileId ||
+          reviewed.candidate !== candidate || !candidate || reviewed.binding !== registrationBinding(definition)) throw new Error('PLAN_REVIEW_REQUIRED');
+      next.registrationBinding = reviewed.binding;
+      const draft = transferCandidate(candidate, definition.scope, definition.completionTargets);
+      configuring.add(requested);
+      try {
+        await workspace.update(requested, next, (entry) => {
+          if (!draft) return;
+          if (entry.journeys.length >= 60) throw new Error('WORKSPACE_FULL');
+          entry.journeys.push(draft);
+        });
+        register(next);
+      } finally { configuring.delete(requested); }
+      return capabilities();
+    }
     if (action === 'projects' && profiles) {
       if (payload && Object.keys(payload).length === 0) return capabilities();
       throw new Error('INVALID_COMMAND');
@@ -75,6 +152,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     if (action === 'configure' && profiles) {
       const { settings: next } = projectSettings(payload, profiles);
       const previous = settings.get(next.id);
+      if (previous && Object.hasOwn(previous, 'boundaries')) throw new Error('INVALID_PROJECT');
       if ((previous && previous.profileId !== next.profileId) || (profiles.has(next.id) && next.id !== next.profileId)) {
         throw new Error('INVALID_PROJECT');
       }
