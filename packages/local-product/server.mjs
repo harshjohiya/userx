@@ -1,14 +1,17 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSession } from './session.mjs';
-import { traceProject } from './project.mjs';
+import { buildRegistry, projectSettings } from './registry.mjs';
+import { openWorkspace } from './workspace.mjs';
 
 const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION', 'INVALID_PLAN', 'INVALID_STEP',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
-  'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE']);
+  'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
+  'INVALID_JOURNEY', 'PROJECT_LIMIT', 'WORKSPACE_FULL']);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -36,9 +39,59 @@ async function json(request) {
   try { return JSON.parse(Buffer.concat(buffers).toString('utf8')); } catch { throw new Error('INVALID_COMMAND'); }
 }
 
-export function localServer({ project, model = {}, dist, hooks }) {
+export function localServer({ project, profiles, workspace, model = {}, dist, hooks }) {
   const token = randomBytes(32).toString('base64url');
-  const session = createSession(project, model, hooks);
+  const sessions = new Map();
+  const settings = new Map();
+  const configuring = new Set();
+  if (project) sessions.set(project.id, createSession(project, model, hooks));
+  else {
+    for (const profile of profiles.values()) {
+      settings.set(profile.id, { id: profile.id, profileId: profile.id, name: profile.name, url: profile.scope.url });
+    }
+    for (const saved of workspace.settings()) {
+      if (profiles.has(saved.id) && saved.id !== saved.profileId) throw new Error('INVALID_PROJECT');
+      settings.set(saved.id, saved);
+    }
+    for (const config of settings.values()) register(config);
+  }
+  function register(config) {
+    const { settings: validated, definition } = projectSettings(config, profiles);
+    settings.set(validated.id, validated);
+    sessions.set(validated.id, createSession(definition, model, hooks, { workspace, settings: validated }));
+  }
+  const defaultId = sessions.keys().next().value;
+  const capabilities = () => ({
+    token, ...sessions.get(defaultId).capabilities,
+    projects: [...settings.values()],
+    profiles: profiles ? [...profiles.values()].map(({ id, name, scope }) => ({ id, name, url: scope.url,
+      origin: new URL(scope.url).origin, pages: scope.pages })) : [],
+  });
+  async function command(action, payload, requested) {
+    if (action === 'projects' && profiles) {
+      if (payload && Object.keys(payload).length === 0) return capabilities();
+      throw new Error('INVALID_COMMAND');
+    }
+    if (action === 'configure' && profiles) {
+      const { settings: next } = projectSettings(payload, profiles);
+      const previous = settings.get(next.id);
+      if ((previous && previous.profileId !== next.profileId) || (profiles.has(next.id) && next.id !== next.profileId)) {
+        throw new Error('INVALID_PROJECT');
+      }
+      if (configuring.has(next.id) || sessions.get(next.id)?.busy()) throw new Error('BUSY');
+      configuring.add(next.id);
+      try {
+        await workspace.update(next.id, next, () => {});
+        register(next);
+      } finally { configuring.delete(next.id); }
+      return capabilities();
+    }
+    const session = sessions.get(requested === undefined ? defaultId : requested);
+    if (!session) throw new Error('INVALID_PROJECT');
+    if (configuring.has(requested ?? defaultId)) throw new Error('BUSY');
+    if (action === 'project' && payload && Object.keys(payload).length === 0) return session.capabilities;
+    return session.command(action, payload);
+  }
   const server = createServer({ requestTimeout: 40_000, headersTimeout: 6_000 }, async (request, response) => {
     const host = `127.0.0.1:${server.address().port}`;
     const origin = `http://${host}`;
@@ -51,7 +104,7 @@ export function localServer({ project, model = {}, dist, hooks }) {
     if (path === '/api/bootstrap' || path?.startsWith('/api/')) {
       const sameSite = request.headers['sec-fetch-site'] === 'same-origin';
       if (sameSite && path === '/api/bootstrap' && request.method === 'GET') {
-        reply(response, 200, { token, ...session.capabilities });
+        reply(response, 200, capabilities());
         return;
       }
       const supplied = request.headers['x-userx-token'];
@@ -65,7 +118,7 @@ export function localServer({ project, model = {}, dist, hooks }) {
         return;
       }
       try {
-        reply(response, 200, await session.command(path.slice(5), await json(request)));
+        reply(response, 200, await command(path.slice(5), await json(request), request.headers['x-userx-project']));
       } catch (error) {
         const code = errors.has(error?.message) ? error.message : 'LOCAL_OPERATION_FAILED';
         reply(response, code === 'BUSY' ? 409 : code === 'BODY_TOO_LARGE' ? 413 : 400, { error: code });
@@ -82,8 +135,9 @@ export function localServer({ project, model = {}, dist, hooks }) {
     }
     reply(response, 404, { error: 'NOT_FOUND' });
   });
-  server.on('close', session.cancel);
-  server.on('userx-shutdown', session.cancel);
+  const cancel = () => { for (const session of sessions.values()) session.cancel(); };
+  server.on('close', cancel);
+  server.on('userx-shutdown', cancel);
   return server;
 }
 
@@ -92,12 +146,32 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('INVALID_PORT');
   const dist = new URL('../../apps/local-dashboard/dist/', import.meta.url);
   await readFile(new URL('index.html', dist));
-  const server = localServer({ project: traceProject({ unavailable: process.env.USERX_FOUNDER_OBSERVER === 'unavailable' }),
-    model: { key: process.env.ANTHROPIC_API_KEY, model: process.env.USERX_ANTHROPIC_MODEL }, dist });
-  server.listen(port, '127.0.0.1', () => process.stdout.write(`UserX is ready at http://127.0.0.1:${port}\n`));
+  const registry = process.env.USERX_PROJECT_REGISTRY
+    ? pathToFileURL(resolve(process.env.USERX_PROJECT_REGISTRY)) : new URL('../../examples/local-projects/registry.mjs', import.meta.url);
+  const profiles = buildRegistry((await import(registry.href)).default);
+  const workspace = await openWorkspace(resolve(process.env.USERX_WORKSPACE ?? '.artifacts/userx-workspace/workspace.json'));
+  let server;
+  try {
+    server = localServer({ profiles, workspace,
+      model: { key: process.env.ANTHROPIC_API_KEY, model: process.env.USERX_ANTHROPIC_MODEL }, dist });
+    await new Promise((ready, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', ready);
+    });
+  } catch (error) {
+    await workspace.close();
+    throw error;
+  }
+  server.once('close', () => {
+    workspace.close().catch(() => {
+      process.stderr.write('Could not release the UserX workspace lock.\n');
+      process.exitCode = 1;
+    });
+  });
   for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => {
     server.emit('userx-shutdown');
     server.close();
     server.closeAllConnections();
   });
+  process.stdout.write(`UserX is ready at http://127.0.0.1:${port}\n`);
 }

@@ -4,7 +4,7 @@ const text = { type: 'string' };
 const schema = object({
   steps: array({ anyOf: [
     object({ action: { const: 'navigate' }, path: text }),
-    object({ action: { const: 'attach' }, inputId: text, fixture: text }),
+    object({ action: { enum: ['attach', 'fill', 'select'] }, inputId: text, fixture: text }),
     object({ action: { enum: ['click', 'wait-visible'] }, locator: object({ role: text, name: text }) }),
   ] }),
   preconditions: array(text), uiOutcomes: array(text), savedEvidence: array(text), unknowns: array(text),

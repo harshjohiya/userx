@@ -3,6 +3,7 @@ name: Local UserX CLI
 on:
   pull_request:
     paths:
+      - 'packages/local-product/**'
       - '.github/workflows/local-cli.yml'
       - 'packages/cli/**'
       - 'packages/outcome-core/src/**'

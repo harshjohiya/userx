@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { reviewedDiscovery } from './plan.mjs';
+import { bindFixturePath, reviewedDiscovery } from './plan.mjs';
 
 export const staticReads = Object.freeze({
   resourceTypes: Object.freeze(['script', 'stylesheet', 'image', 'font']),
@@ -20,7 +20,8 @@ export function allowsRequest(scope, request, { discovery = true, permitWrite = 
   if (request.resourceType === 'document') return read && request.mainFrame && allowedPage(scope, url);
   if (read && staticReads.resourceTypes.includes(request.resourceType) && url.origin === new URL(scope.url).origin &&
       (staticReads.paths.includes(url.pathname) || staticReads.prefixes.some((prefix) => url.pathname.startsWith(prefix)))) return true;
-  const matchesRoute = ({ origin, path, query = '' }) => origin === url.origin && url.search === query && !url.hash &&
+  const matchesRoute = ({ origin, path, query = '' }) => origin === url.origin &&
+    (query === '*' ? url.search.length <= 512 : url.search === query) && !url.hash &&
     (path.endsWith('/*') ? url.pathname.startsWith(path.slice(0, -1)) && /^[a-zA-Z0-9_-]+$/u.test(url.pathname.slice(path.length - 1))
       : url.pathname === path);
   if (request.method === 'OPTIONS') {
@@ -85,8 +86,15 @@ async function navigate(page, scope, path) {
   if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
 }
 
-async function inventory(page, scope) {
-  const collected = await page.evaluate(({ labels, pages, fileInputs }) => {
+function boundScope(scope, seed) {
+  const bind = (path) => bindFixturePath(path, scope, seed.routeParams);
+  const pages = scope.pages.map((path) => [bind(path), path]);
+  return { bind, pages, active: { ...scope, pages: pages.map(([path]) => path),
+    requests: scope.requests.map((route) => ({ ...route, path: bind(route.path) })) } };
+}
+
+async function inventory(page, scope, paths) {
+  const collected = await page.evaluate(({ labels, paths, fileInputs, inputs, selects, controls: registeredControls }) => {
       const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
       const nameOf = (node) => {
         const references = node.getAttribute('aria-labelledby')?.split(/\s+/u);
@@ -95,6 +103,16 @@ async function inventory(page, scope) {
         return (named || node.getAttribute('aria-label') || labeled || node.textContent || '').trim().replace(/\s+/gu, ' ');
       };
       const controls = [];
+      for (const [kind, fields] of [['input', inputs], ['select', selects]]) {
+        for (const field of fields) {
+          const node = document.querySelector(field.selector);
+          if (node && visible(node)) controls.push({ kind, id: field.id });
+        }
+      }
+      for (const entry of registeredControls) {
+        const node = document.querySelector(entry.selector);
+        if (node && visible(node)) controls.push({ kind: 'control', role: 'button', name: entry.name });
+      }
       for (const node of document.querySelectorAll('button,a[href],h1,h2,h3,[role],input,select')) {
         if (node instanceof HTMLInputElement && node.type === 'file') {
           const binding = fileInputs.find(({ id }) => id === node.id);
@@ -112,24 +130,29 @@ async function inventory(page, scope) {
       }
       const links = [...document.querySelectorAll('a[href]')].filter(visible).flatMap((link) => {
         const url = new URL(link.href, location.href);
-        return url.origin === location.origin && !url.search && !url.hash && pages.includes(url.pathname) ? [url.pathname] : [];
+        const match = paths.find(([actual]) => actual === url.pathname);
+        return url.origin === location.origin && !url.search && !url.hash && match ? [match[1]] : [];
       });
       const forms = [...document.forms].filter(visible).map((form) => ({ method: form.method.toUpperCase() === 'POST' ? 'POST' : 'GET', controls: form.elements.length }));
       return { controls: controls.slice(0, 40), links: [...new Set(links)].slice(0, 12), forms: forms.slice(0, 12) };
-    }, { labels: scope.labels, pages: scope.pages, fileInputs: scope.fileInputs });
+    }, { labels: scope.labels, paths, fileInputs: scope.fileInputs, inputs: scope.inputs ?? [], selects: scope.selects ?? [],
+      controls: scope.controls ?? [] });
   return reviewedDiscovery(scope, collected);
 }
 
 export async function discover(scope, seed = {}, signal, { multiple = false } = {}) {
-  return withPage(scope, seed, true, signal, async (page) => {
+  const bound = boundScope(scope, seed);
+  return withPage(bound.active, seed, true, signal, async (page) => {
     const first = new URL(scope.url).pathname;
     const paths = multiple ? [first, ...scope.pages.filter((path) => path !== first)].slice(0, 4) : [first];
     const pages = [];
     for (const path of paths) {
-      await navigate(page, scope, path);
+      await navigate(page, bound.active, bound.bind(path));
       const heading = seed.readyHeadings?.[path] ?? (path === first && seed.readyHeading);
       if (scope.labels.includes(heading)) await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
-      pages.push({ path, ...await inventory(page, scope) });
+      const readyInput = scope.inputs?.find(({ id }) => id === seed.readyFields?.[path]);
+      if (readyInput) await page.locator(readyInput.selector).waitFor({ state: 'visible' });
+      pages.push({ path, ...await inventory(page, scope, bound.pages) });
     }
     if (!multiple) return reviewedDiscovery(scope, pages[0]);
     return { ...reviewedDiscovery(scope, {
@@ -144,16 +167,25 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
     timeouts: { journeyMs: workflowLimits.journeyMs, observerMs: workflowLimits.observerMs },
     async journey(signal) {
       const seed = await fixture.setup('execution', signal);
-      return withPage(scope, seed, false, signal, async (page, write) => {
+      const bound = boundScope(scope, seed);
+      return withPage(bound.active, seed, false, signal, async (page, write) => {
         for (const step of plan.steps) {
           if (signal.aborted) throw new Error('BROWSER_CANCELLED');
-          if (step.action === 'navigate') await navigate(page, scope, step.path);
+          if (step.action === 'navigate') await navigate(page, bound.active, bound.bind(step.path));
           else if (step.action === 'attach') {
             const asset = seed.assets?.[step.fixture];
             if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
             await page.locator(`#${step.inputId}`).setInputFiles(asset);
+          } else if (step.action === 'fill' || step.action === 'select') {
+            const fields = step.action === 'fill' ? scope.inputs : scope.selects;
+            const field = fields.find(({ id }) => id === step.inputId);
+            const value = field.entries.find(({ id }) => id === step.fixture).value;
+            const target = page.locator(field.selector);
+            if (step.action === 'fill') await target.fill(value);
+            else await target.selectOption({ value });
           } else {
-            const target = page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
+            const control = step.action === 'click' && scope.controls?.find(({ name }) => name === step.locator.name);
+            const target = control ? page.locator(control.selector) : page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
             if (step.action === 'click') {
               await target.click({ trial: true });
               write.armed = true;
@@ -166,6 +198,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
             } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
           }
         }
+        if (write.accepted) await fixture.afterJourney?.(seed, signal);
         const ui = new Map();
         for (const source of plan.expected.filter(({ role }) => role === 'ui')) {
           const observer = fixture.ui?.[source.id];

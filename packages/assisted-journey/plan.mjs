@@ -6,6 +6,8 @@ const slug = /^[a-z][a-z0-9-]{0,63}$/u;
 const revision = /^r[1-9]\d{0,5}$/u;
 const pathPattern = /^\/(?:[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*)?$/u;
 const selectorId = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/u;
+const selector = /^(?:[.#][a-zA-Z][a-zA-Z0-9_-]* +)?(?:[.#]?[a-zA-Z][a-zA-Z0-9_-]*)$/u;
+const routePart = /^[a-zA-Z0-9_-]{1,80}$/u;
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function reject(code) { throw new Error(code); }
@@ -31,8 +33,10 @@ function list(value, max, code) {
   return value;
 }
 
-function pathname(value, code) {
-  if (typeof value !== 'string' || !pathPattern.test(value) || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(value)) reject(code);
+function pathname(value, code, params = []) {
+  if (typeof value !== 'string') reject(code);
+  const staticPath = value.split('/').map((part) => part.startsWith(':') && params.includes(part.slice(1)) ? 'fixture' : part).join('/');
+  if (!pathPattern.test(staticPath) || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(staticPath)) reject(code);
   return value;
 }
 
@@ -46,14 +50,20 @@ function authorizedUrl(value, staging, code) {
 
 export function validateSession(raw) {
   const code = 'INVALID_SESSION';
+  const extra = ['inputs', 'selects', 'routeParams', 'controls'].filter((key) => raw && Object.hasOwn(raw, key));
   const session = shape(raw, ['schemaVersion', 'authorized', 'staging', 'url', 'workflowId', 'contractRevision',
-    'objective', 'pages', 'requests', 'labels', 'clicks', 'fileInputs', 'fixtureModule'], code);
+    'objective', 'pages', 'requests', 'labels', 'clicks', 'fileInputs', 'fixtureModule', ...extra], code);
   if (session.schemaVersion !== 1 || session.authorized !== true || typeof session.staging !== 'boolean' ||
       typeof session.workflowId !== 'string' || !slug.test(session.workflowId) ||
       typeof session.contractRevision !== 'string' || !revision.test(session.contractRevision) ||
       typeof session.fixtureModule !== 'string' || !/^\.\/[a-zA-Z0-9_-]+\.mjs$/u.test(session.fixtureModule)) reject(code);
   const url = authorizedUrl(session.url, session.staging, code);
-  const pages = list(session.pages, 12, code).map((item) => pathname(item, code));
+  const routeParams = list(session.routeParams ?? [], 5, code).map((name) => {
+    if (typeof name !== 'string' || !slug.test(name)) reject(code);
+    return name;
+  });
+  if (new Set(routeParams).size !== routeParams.length) reject(code);
+  const pages = list(session.pages, 12, code).map((item) => pathname(item, code, routeParams));
   if (!pages.includes(url.pathname) || new Set(pages).size !== pages.length) reject(code);
   const requests = list(session.requests, 28, code).map((entry) => {
     const keys = ['origin', 'method', 'path'];
@@ -62,8 +72,8 @@ export function validateSession(raw) {
     if (!['GET', 'POST', 'OPTIONS'].includes(method) || typeof path !== 'string') reject(code);
     const parsed = authorizedUrl(origin, session.staging, code);
     if (parsed.origin !== origin || (path.endsWith('/*') && method !== 'GET')) reject(code);
-    if (typeof query !== 'string' || (query && !/^\?[a-z][a-z0-9_]{0,30}=(?:true|false|[0-9]{1,6})$/u.test(query))) reject(code);
-    pathname(path.endsWith('/*') ? path.slice(0, -2) : path, code);
+    if (typeof query !== 'string' || (query && !/^\?[a-zA-Z0-9_%&=,[\].+-]{1,240}$/u.test(query)) && !(query === '*' && method === 'GET')) reject(code);
+    pathname(path.endsWith('/*') ? path.slice(0, -2) : path, code, routeParams);
     return { origin, method, path, ...(query ? { query } : {}) };
   });
   if (requests.filter(({ method }) => method === 'POST').length > 1) reject(code);
@@ -76,9 +86,44 @@ export function validateSession(raw) {
     return { id, fixture };
   });
   if (new Set(fileInputs.map(({ id }) => id)).size !== fileInputs.length) reject(code);
+  const bindings = (raw = []) => list(raw, 12, code).map((entry) => {
+    const { id, selector: locator, entries } = shape(entry, ['id', 'selector', 'entries'], code);
+    if (typeof id !== 'string' || !slug.test(id) || typeof locator !== 'string' || !selector.test(locator)) reject(code);
+    const values = list(entries, 12, code).map((item) => {
+      const { id, value } = shape(item, ['id', 'value'], code);
+      if (typeof id !== 'string' || !slug.test(id)) reject(code);
+      return { id, value: string(value, 150, code) };
+    });
+    if (!values.length || new Set(values.map(({ id }) => id)).size !== values.length) reject(code);
+    return { id, selector: locator, entries: values };
+  });
+  const controls = list(session.controls ?? [], 12, code).map((entry) => {
+    const { name, selector: locator } = shape(entry, ['name', 'selector'], code);
+    if (!clicks.includes(name) || typeof locator !== 'string' || !selector.test(locator)) reject(code);
+    return { name, selector: locator };
+  });
+  const inputs = bindings(session.inputs);
+  const selects = bindings(session.selects);
+  for (const values of [inputs, selects, controls.map(({ name }) => ({ id: name }))]) {
+    if (new Set(values.map(({ id }) => id)).size !== values.length) reject(code);
+  }
   return { schemaVersion: 1, authorized: true, staging: session.staging, url: url.href, workflowId: session.workflowId,
     contractRevision: session.contractRevision, objective: string(session.objective, 320, code), pages, requests,
-    labels, clicks, fileInputs, fixtureModule: session.fixtureModule };
+    labels, clicks, fileInputs, fixtureModule: session.fixtureModule,
+    ...(extra.includes('routeParams') ? { routeParams } : {}),
+    ...(extra.includes('inputs') ? { inputs } : {}),
+    ...(extra.includes('selects') ? { selects } : {}),
+    ...(extra.includes('controls') ? { controls } : {}) };
+}
+
+export function bindFixturePath(path, scope, parameters) {
+  return path.split('/').map((part) => {
+    if (!part.startsWith(':')) return part;
+    const id = part.slice(1);
+    const value = parameters?.[id];
+    if (!scope.routeParams?.includes(id) || typeof value !== 'string' || !routePart.test(value)) reject('LOCAL_FIXTURE_REQUIRED');
+    return value;
+  }).join('/');
 }
 
 function validateStep(raw, scope) {
@@ -92,6 +137,12 @@ function validateStep(raw, scope) {
   if (action === 'attach') {
     const { inputId, fixture } = shape(raw, ['action', 'inputId', 'fixture'], code);
     if (!scope.fileInputs.some((entry) => entry.id === inputId && entry.fixture === fixture)) reject(code);
+    return { action, inputId, fixture };
+  }
+  if (action === 'fill' || action === 'select') {
+    const { inputId, fixture } = shape(raw, ['action', 'inputId', 'fixture'], code);
+    const bindings = action === 'fill' ? scope.inputs : scope.selects;
+    if (!bindings?.some((entry) => entry.id === inputId && entry.entries.some(({ id }) => id === fixture))) reject(code);
     return { action, inputId, fixture };
   }
   if (action !== 'click' && action !== 'wait-visible') reject(code);
@@ -135,6 +186,8 @@ export function deterministicPlanner(input) {
   const steps = [{ action: 'navigate', path }];
   const file = /\b(upload|audio|recording)\b/iu.test(objective) ? controls.find(({ kind }) => kind === 'file') : undefined;
   if (file) steps.push({ action: 'attach', inputId: file.id, fixture: file.fixture });
+  const field = controls.find(({ kind }) => kind === 'input');
+  if (!file && field) steps.push({ action: 'fill', inputId: field.id, fixture: field.fixture });
   return { schemaVersion: 1, workflowId, contractRevision, objective,
     preconditions: ['Use an authorized synthetic fixture and a clean starting state.'], steps,
     uiOutcomes: ['Verify refreshed UI evidence for the objective.'],
@@ -145,6 +198,10 @@ export function deterministicPlanner(input) {
 export function reviewedDiscovery(scope, discovery) {
   const entries = (value, max) => Array.isArray(value) ? value.slice(0, max) : [];
   const controls = entries(discovery?.controls, 40).flatMap((item) => {
+    if (item?.kind === 'input' || item?.kind === 'select') {
+      const approved = (item.kind === 'input' ? scope.inputs : scope.selects)?.some(({ id }) => id === item.id);
+      return approved ? [{ kind: item.kind, id: item.id }] : [];
+    }
     if (item?.kind === 'file') {
       const binding = scope.fileInputs.find(({ id }) => id === item.id);
       return binding ? [{ kind: 'file', id: binding.id }] : [];
@@ -163,7 +220,9 @@ export function plannerInput(scope, discovery) {
   // Select only reviewed strings and structured controls. Page instructions and fixture values never enter the provider input.
   const found = reviewedDiscovery(scope, discovery);
   const controls = found.controls.map((item) => item.kind === 'file'
-    ? { ...item, fixture: scope.fileInputs.find(({ id }) => id === item.id).fixture } : item);
+    ? { ...item, fixture: scope.fileInputs.find(({ id }) => id === item.id).fixture }
+    : item.kind === 'input' || item.kind === 'select'
+      ? { ...item, fixture: (item.kind === 'input' ? scope.inputs : scope.selects).find(({ id }) => id === item.id).entries[0].id } : item);
   const pages = Array.isArray(discovery?.pages) ? discovery.pages.slice(0, 4).flatMap((entry) => scope.pages.includes(entry?.path)
     ? [{ path: entry.path, ...reviewedDiscovery(scope, entry) }] : []) : [];
   return { workflowId: scope.workflowId, contractRevision: scope.contractRevision, objective: scope.objective,

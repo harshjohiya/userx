@@ -54,7 +54,7 @@ export type Report = {
     source: SourceRef | null;
     assessments: Assessment[];
   };
-  metadata?: { runId: string; recordedAt: string; cliVersion: string; sdkVersion: string; contractRevision?: string };
+  metadata?: { runId: string; recordedAt: string; cliVersion: string; sdkVersion: string; contractRevision?: string; contractBinding?: string };
 };
 
 export type Labels = { project: string; workflows: Map<string, Map<string, Map<SourceRef, string>>> };
@@ -95,6 +95,7 @@ const workflowId = (value: unknown) => matching(value, /^[a-z][a-z0-9-]{0,63}$/u
 const version = (value: unknown) => matching(value, /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:alpha|beta|rc)\.\d{1,5})?$/u);
 const reference = (value: unknown) => matching(value, /^source-[1-9]\d{0,2}$/u) as SourceRef;
 const revision = (value: unknown) => matching(value, /^r[1-9]\d{0,5}$/u);
+const uuid = (value: unknown) => matching(value, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
 const label = (value: unknown) => matching(value, /^[\p{L}\p{N}][\p{L}\p{N} &'().-]{0,63}$/u);
 
 function array(value: unknown): unknown[] {
@@ -112,13 +113,15 @@ function readJson(text: string): unknown {
 }
 
 function parseMetadata(value: unknown): NonNullable<Report['metadata']> {
-  const data = shape(value, ['runId', 'recordedAt', 'cliVersion', 'sdkVersion'], ['contractRevision']);
-  const runId = matching(data.runId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
+  const data = shape(value, ['runId', 'recordedAt', 'cliVersion', 'sdkVersion'], ['contractRevision', 'contractBinding']);
+  const runId = uuid(data.runId);
+  if (Object.hasOwn(data, 'contractBinding') && !Object.hasOwn(data, 'contractRevision')) invalid();
   const recordedAt = matching(data.recordedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
   const date = new Date(recordedAt);
   if (!Number.isFinite(date.valueOf()) || date.toISOString() !== recordedAt) invalid();
   return { runId, recordedAt, cliVersion: version(data.cliVersion), sdkVersion: version(data.sdkVersion),
-    ...(Object.hasOwn(data, 'contractRevision') ? { contractRevision: revision(data.contractRevision) } : {}) };
+    ...(Object.hasOwn(data, 'contractRevision') ? { contractRevision: revision(data.contractRevision) } : {}),
+    ...(Object.hasOwn(data, 'contractBinding') ? { contractBinding: uuid(data.contractBinding) } : {}) };
 }
 
 const collectionReasons: Partial<Record<Collection['status'], readonly Assessment['reason'][]>> = {
@@ -194,7 +197,7 @@ export function parseLabels(text: string): Labels {
     // Validate legacy mappings but do not bind their labels to an unidentified contract.
     const labelsFor = (values: unknown) => new Map(Object.entries(object(values)).map(([ref, name]) => [reference(ref), label(name)]));
     if (input.every(([key]) => key.startsWith('source-'))) labelsFor(entries);
-    else for (const [key, values] of input) contracts.set(revision(key), labelsFor(values));
+    else for (const [key, values] of input) contracts.set(key.startsWith('r') ? revision(key) : uuid(key), labelsFor(values));
     workflows.set(workflowId(id), contracts);
   }
   return { project: label(root.project), workflows };
@@ -205,6 +208,12 @@ export function comparisonIdentity(first: Report, second: Report): 'compatible' 
   const a = first.metadata?.contractRevision;
   const b = second.metadata?.contractRevision;
   if (!a || !b) return 'unknown';
+  const firstBinding = first.metadata?.contractBinding;
+  const secondBinding = second.metadata?.contractBinding;
+  if (firstBinding || secondBinding) {
+    if (!firstBinding || !secondBinding) return 'unknown';
+    if (firstBinding !== secondBinding) return 'different';
+  }
   // For untested runs the API does not emit role assessments, so do not align their rows.
   if (a !== b || first.collection.length !== second.collection.length) return 'different';
   if (!first.decision.assessments.length || !second.decision.assessments.length) return 'unknown';

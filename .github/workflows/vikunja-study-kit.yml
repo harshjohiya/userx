@@ -3,6 +3,7 @@ name: Research - validate private Vikunja participant kit
 on:
   pull_request:
     paths:
+      - 'packages/local-product/**'
       - '.github/workflows/vikunja-study-kit.yml'
       - 'studies/vikunja-cb/**'
       - 'scripts/export-vikunja-study-kit.mjs'

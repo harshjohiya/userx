@@ -97,3 +97,16 @@ test('known revisions align only within the same workflow and source shape', () 
   assert.equal(comparisonIdentity(declared('r1'), otherRole), 'different');
   assert.throws(() => declared('credential-sentinel'), /INVALID_REPORT/u);
 });
+
+test('saved report bindings prevent cross-integration and legacy source alignment', () => {
+  const binding = '6c17a4b2-97e6-4245-be5b-b8b17e582431';
+  const otherBinding = 'd36045ae-219f-4e87-b4d4-d014b1b38bfd';
+  const scoped = (contractBinding) => parseReport(encoded({ ...report, metadata: {
+    ...metadata, contractRevision: 'r1', ...(contractBinding ? { contractBinding } : {}),
+  } }));
+  assert.equal(comparisonIdentity(scoped(binding), scoped(binding)), 'compatible');
+  assert.equal(comparisonIdentity(scoped(binding), scoped(otherBinding)), 'different');
+  assert.equal(comparisonIdentity(scoped(binding), scoped()), 'unknown');
+  assert.throws(() => scoped('private-observer-version'), /INVALID_REPORT/u);
+  assert.throws(() => parseReport(encoded({ ...report, metadata: { ...metadata, contractBinding: binding } })), /INVALID_REPORT/u);
+});

@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { request as http } from 'node:http';
 import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { anthropicPlan, modelDraft } from './anthropic.mjs';
-import { traceProject } from './project.mjs';
+import { traceProject } from '../../examples/local-projects/trace.mjs';
 import { localServer } from './server.mjs';
+import { buildRegistry } from './registry.mjs';
+import { openWorkspace } from './workspace.mjs';
+import { comparisonIdentity } from '../../apps/local-dashboard/src/report.ts';
 
 const sentinel = 'PRIVATE_SENTINEL_107';
 const discovery = ({ url }) => ({ controls: [{ kind: 'file', id: 'meeting-upload' },
@@ -144,4 +151,162 @@ test('Claude adapter sends bounded structured requests and rejects failed or inc
     request: async (_url, { signal }) => delay(200, undefined, { signal }) }), /MODEL_TIMEOUT/u);
   await assert.rejects(anthropicPlan(input, { ...settings,
     request: async () => new Response('x'.repeat(70_000)) }), /MODEL_INVALID_OUTPUT/u);
+});
+
+test('registered projects isolate plans and runs, retain revisions, and reopen without retaining approval', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'userx-projects-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'workspace.json');
+  const trace = traceProject();
+  trace.fixture = { ...trace.fixture, setup: async () => ({ token: sentinel }) };
+  assert.throws(() => buildRegistry([{ ...trace, id: undefined }]), /INVALID_PROJECT/u);
+  assert.throws(() => buildRegistry([{ ...trace, observers: [] }]), /INVALID_PROJECT/u);
+  assert.throws(() => buildRegistry([{ ...trace, integrationRevision: undefined }]), /INVALID_PROJECT/u);
+  const hooks = { discover: discovery, workflow(_scope, plan) {
+    return { expected: plan.expected, timeouts: { journeyMs: 200, observerMs: 200 },
+      journey: async () => ({ token: sentinel }),
+      observers: plan.expected.map(({ id, role }) => ({ id, observe: () => ({
+        status: 'ok', authorized: true, fresh: true, independentOfAction: true, scoped: true, complete: true, refreshed: true,
+        records: [{ title: role === 'ui' ? 'Founder fixture meeting' : sentinel, extraction: true, transcript: true, ownership: true, summary: true }],
+      }) })) };
+  } };
+  async function start(integrationRevision = trace.integrationRevision) {
+    const workspace = await openWorkspace(file);
+    const profiles = buildRegistry([{ ...trace, integrationRevision }]);
+    const server = localServer({ profiles, workspace, hooks });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const token = (await fetch(`${origin}/api/bootstrap`, { headers: { 'Sec-Fetch-Site': 'same-origin' } }).then((res) => res.json())).token;
+    return { command: (project, name, data) => fetch(`${origin}/api/${name}`, { method: 'POST', body: JSON.stringify(data),
+      headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin', 'X-UserX-Token': token, 'X-UserX-Project': project, 'Content-Type': 'application/json' } })
+      .then((response) => response.json()), async stop() {
+      await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+      await workspace.close();
+    } };
+  }
+  const first = await start();
+  const alias = { id: 'second', name: 'Second project', profileId: 'trace', url: trace.scope.url };
+  let reviewed;
+  let saved;
+  let plan;
+  let originalReport;
+  try {
+    assert.deepEqual(await first.command('trace', 'configure', { ...alias, module: './injected.mjs' }), { error: 'INVALID_PROJECT' });
+    assert.deepEqual(await first.command('trace', 'configure', { ...alias, url: 'http://localhost:8888/dashboard' }), { error: 'INVALID_PROJECT' });
+    const configured = await first.command('trace', 'configure', alias);
+    assert.equal(configured.projects.length, 2);
+    await first.command('second', 'discover', { id: 'second', url: alias.url, objective: trace.scope.objective });
+    const result = await first.command('second', 'generate', { provider: 'deterministic', revision: 'r2', previewId: null });
+    plan = { ...result.plan, expected: trace.defaults };
+    saved = await first.command('second', 'savejourney', { id: null, title: 'Saved synthetic run', plan });
+    assert.equal(typeof saved.id, 'string');
+    assert.deepEqual(await first.command('trace', 'openjourney', { id: saved.id }), { error: 'INVALID_JOURNEY' });
+    reviewed = await first.command('second', 'review', { plan, resolved: true });
+    assert.equal(typeof reviewed.id, 'string');
+    await first.command('second', 'execute', { id: reviewed.id, approved: true });
+    let second;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      second = await first.command('second', 'state', {});
+      if (second.reports.length) break;
+      await delay(20);
+    }
+    originalReport = second.reports[0];
+    assert.equal(originalReport.decision.verdict, 'FAIL');
+    assert.match(originalReport.metadata.contractBinding, /^[a-f0-9-]{36}$/u);
+    assert.doesNotMatch(JSON.stringify(originalReport), /PRIVATE_SENTINEL|integrationRevision|Saved meeting|title/u);
+    assert.deepEqual(second.diagnostics[0].fields, [{ ref: 'source-2', field: 'field-4', label: 'title' }]);
+    assert.deepEqual((await first.command('trace', 'state', {})).reports, []);
+  } finally { await first.stop(); }
+  assert.doesNotMatch(await readFile(file, 'utf8'), /PRIVATE_SENTINEL/u);
+  const restarted = await start();
+  try {
+    assert.deepEqual(await restarted.command('second', 'execute', { id: reviewed.id, approved: true }), { error: 'DISCOVERY_REQUIRED' });
+    const reopened = await restarted.command('second', 'openjourney', { id: saved.id });
+    assert.deepEqual(reopened.plan, plan);
+    assert.deepEqual(await restarted.command('second', 'execute', { id: reviewed.id, approved: true }), { error: 'PLAN_REVIEW_REQUIRED' });
+    const state = await restarted.command('second', 'state', {});
+    assert.deepEqual(state.reports, [originalReport]);
+    assert.deepEqual(state.diagnostics[0].fields, [{ ref: 'source-2', field: 'field-4', label: 'title' }]);
+    const changed = structuredClone(plan);
+    changed.expected[0].count = 2;
+    assert.deepEqual(await restarted.command('second', 'review', { plan: changed, resolved: true }), { error: 'CONTRACT_REVISION_CONFLICT' });
+  } finally { await restarted.stop(); }
+  const snapshot = JSON.parse(await readFile(file, 'utf8'));
+  const project = snapshot.projects.find(({ settings }) => settings.id === 'second');
+  const legacy = structuredClone(project.reports[0]);
+  delete legacy.report.metadata.contractBinding;
+  project.reports.unshift(legacy);
+  await writeFile(file, JSON.stringify(snapshot));
+
+  const upgraded = await start('r2');
+  try {
+    const opened = await upgraded.command('second', 'openjourney', { id: saved.id });
+    assert.deepEqual(opened.plan, plan);
+    const approval = await upgraded.command('second', 'review', { plan, resolved: true });
+    await upgraded.command('second', 'execute', { id: approval.id, approved: true });
+    let state;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      state = await upgraded.command('second', 'state', {});
+      if (state.reports.length === 3) break;
+      await delay(20);
+    }
+    const [legacyReport, prior, current] = state.reports;
+    assert.equal(legacyReport.decision.verdict, 'FAIL');
+    assert.equal(legacyReport.metadata.contractRevision, undefined);
+    assert.equal(current.metadata.contractRevision, prior.metadata.contractRevision);
+    assert.equal(comparisonIdentity(prior, current), 'different');
+    assert.equal(comparisonIdentity(legacyReport, current), 'unknown');
+    assert.deepEqual(Object.keys(state.labels.workflows.second).sort(),
+      [prior.metadata.contractBinding, current.metadata.contractBinding].sort());
+  } finally { await upgraded.stop(); }
+
+  await writeFile(file, '{"schemaVersion":1,"projects":[null]}');
+  await assert.rejects(openWorkspace(file), /INVALID_WORKSPACE/u);
+  await assert.rejects(openWorkspace(file), /INVALID_WORKSPACE/u);
+});
+
+test('a second process cannot open the same workspace, and the last saved update survives recovery', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'userx-workspace-lock-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'workspace.json');
+  const worker = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { openWorkspace } from ${JSON.stringify(new URL('./workspace.mjs', import.meta.url).href)};
+    const workspace = await openWorkspace(process.argv[1]);
+    await workspace.update('fixture', { id: 'fixture', name: 'Saved fixture' }, () => {});
+    process.on('message', () => {});
+    process.send('locked');
+  `, file], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  const exited = once(worker, 'exit');
+  t.after(async () => { if (worker.exitCode === null && worker.signalCode === null) worker.kill(); await exited; });
+  // Keep the worker alive by waiting for a parent message after the lock is acquired.
+  try {
+    const [message] = await Promise.race([
+      once(worker, 'message'),
+      exited.then(() => { throw new Error('Workspace worker exited before locking'); }),
+    ]);
+    assert.equal(message, 'locked');
+    await assert.rejects(openWorkspace(join(dir, '.', 'workspace.json')), /WORKSPACE_LOCKED/u);
+  } finally {
+    worker.kill();
+    await exited;
+  }
+
+  const lock = file + '.lock';
+  await assert.rejects(openWorkspace(file), /WORKSPACE_LOCKED/u);
+  assert.equal((await readFile(lock, 'utf8')).trim(), String(worker.pid));
+  // Recovery is explicit after verifying the owning process has exited.
+  await rm(lock);
+  const recovered = await openWorkspace(file);
+  try {
+    assert.deepEqual(recovered.settings(), [{ id: 'fixture', name: 'Saved fixture' }]);
+    const pending = recovered.update('fixture', { id: 'fixture', name: 'Recovered fixture' }, () => {});
+    const closed = recovered.close();
+    await assert.rejects(recovered.update('fixture', { id: 'fixture' }, () => {}), /WORKSPACE_CLOSED/u);
+    await pending;
+    await closed;
+  } finally { await recovered.close(); }
+  const reopened = await openWorkspace(file);
+  try { assert.deepEqual(reopened.settings(), [{ id: 'fixture', name: 'Recovered fixture' }]); }
+  finally { await reopened.close(); }
 });

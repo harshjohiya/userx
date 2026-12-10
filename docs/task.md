@@ -31,7 +31,8 @@ Read AGENTS.md, the roadmap, this tracker and relevant source. Link ready work t
 | <a id="ux-039"></a>UX-039 Run registered workflows with a local CLI | Done | Reviewed head `5172d62` passed all 14 CI jobs and merged as `589a47c`. Windows, Linux and macOS terminal tests passed. Six Trace CLI cases agreed with native Playwright and direct SDK. [PR #34](https://github.com/harshjohiya/userx/pull/34) |
 | <a id="ux-040"></a>UX-040 Inspect redacted reports in a local dashboard | Done | Reviewed head `0efee77` passed the dashboard and CLI workflows and merged as `ea3c65b`. The final review covered contradictory reports, revision-scoped comparisons and local source labels. [PR #35](https://github.com/harshjohiya/userx/pull/35) |
 | <a id="ux-041"></a>UX-041 Draft and approve one real workflow from a synthetic objective | Done | Reviewed submit and approval hardening at `042f16c` passed seven CI workflows. The amended Trace baseline passed. [PR #36](https://github.com/harshjohiya/userx/pull/36) merged as `a2b48d3`. |
-| <a id="ux-042"></a>UX-042 Run the complete Trace founder workflow in the unified local app | In Progress | Private product experiment. Live-model output and independent developer value remain unverified. [Local product](../apps/local-dashboard/README.md#unified-local-product) |
+| <a id="ux-042"></a>UX-042 Run the complete Trace founder workflow in the unified local app | Done | PR #37 merged as `1a84f03`. The founder personally reported four expected Trace results. [Manual acceptance](../apps/local-dashboard/README.md#trace-manual-founder-acceptance) |
+| <a id="ux-043"></a>UX-043 Register and reopen a second local application | In Progress | Private generalization experiment. The registry, project workspace and Vikunja fixture are scoped separately from the frozen developer study. [Local onboarding](../apps/local-dashboard/README.md#general-application-onboarding) |
 
 ## Phase 0 / M0
 

@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { runWorkflow } from '../outcome-core/src/workflow.ts';
 import { allowsRequest, discover, workflowFromApproval } from './browser.mjs';
-import { approve, deterministicPlanner, propose, readApproval, validatePlan, validateSession } from './plan.mjs';
+import { approve, bindFixturePath, deterministicPlanner, propose, readApproval, validatePlan, validateSession } from './plan.mjs';
 
 const raw = {
   schemaVersion: 1, authorized: true, staging: false, url: 'http://127.0.0.1:9000/start',
@@ -43,6 +43,33 @@ test('rejects unsupported actions, invalid locators, unapproved names and cross-
     { ...click, code: 'return true' },
   ]) assert.throws(() => validatePlan({ ...draft, steps: [...draft.steps, step] }, scope), /INVALID_STEP/u);
   assert.throws(() => validatePlan({ ...draft, steps: [...draft.steps, click, click] }, scope), /INVALID_PLAN/u);
+});
+
+test('fills and selects only registered synthetic entries in a real browser', async () => {
+  const server = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'text/html' }).end(
+    '<input id="task"><select id="priority"><option value="normal">Normal</option><option value="low">Low</option></select>'));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const scope = validateSession({ ...raw, url: origin + '/start', requests: [],
+      inputs: [{ id: 'title', selector: '#task', entries: [{ id: 'synthetic', value: 'Synthetic' }] }],
+      selects: [{ id: 'priority', selector: '#priority', entries: [{ id: 'low', value: 'low' }] }],
+    });
+    const steps = [{ action: 'navigate', path: '/start' }, { action: 'fill', inputId: 'title', fixture: 'synthetic' },
+      { action: 'select', inputId: 'priority', fixture: 'low' }];
+    assert.throws(() => validatePlan({ ...reviewed, steps: [...steps, { action: 'select', inputId: 'priority', fixture: 'normal' }] }, scope), /INVALID_STEP/u);
+    assert.throws(() => bindFixturePath('/projects/:project-id', { routeParams: ['project-id'] }, { 'project-id': '../admin' }), /LOCAL_FIXTURE_REQUIRED/u);
+    const plan = approve({ ...reviewed, steps }, scope, 'approve test-meeting r1').plan;
+    const options = workflowFromApproval(scope, plan, { setup: async () => ({}), ui: { list: async (page) => {
+      assert.equal(await page.locator('#priority').inputValue(), 'low');
+      return { status: 'ok', records: [{ title: await page.locator('#task').inputValue() }], authorized: true,
+        independentOfAction: true, scoped: true, fresh: true, complete: true, refreshed: true };
+    } } });
+    const result = await runWorkflow(options);
+    assert.equal(result.decision.assessments[0].check, 'MATCH');
+    assert.equal(result.decision.verdict, 'INCONCLUSIVE');
+  } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
 test('provider receives allowlisted structure and no fixture values, page instructions or URLs', async () => {

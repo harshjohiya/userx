@@ -3,6 +3,7 @@ name: Native Playwright baseline
 on:
   pull_request:
     paths:
+      - 'packages/local-product/**'
       - '.github/workflows/playwright-baseline.yml'
       - 'docs/validation/**'
       - 'examples/baseline-saas/**'
@@ -23,7 +24,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24.12.0'
