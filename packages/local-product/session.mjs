@@ -8,6 +8,7 @@ import { classifyEvidence } from '../outcome-core/src/evidence.ts';
 import { parseExecutionDiagnostic } from '../../apps/local-dashboard/src/execution.ts';
 import { parseLabels, parseReport } from '../../apps/local-dashboard/src/report.ts';
 import { outcomeFindings } from '../assisted-journey/agent.mjs';
+import { externalAgent } from './external-agent.mjs';
 
 const fail = (code) => { throw new Error(code); };
 const exact = (value, keys) => {
@@ -15,7 +16,7 @@ const exact = (value, keys) => {
       keys.some((key) => !Object.hasOwn(value, key))) fail('INVALID_COMMAND');
 };
 
-export function createSession(project, model, hooks = {}, storage) {
+export function createSession(project, model, hooks = {}, storage, access) {
   const { id, name, integrationRevision, scope: base, defaults, observers, fixture } = project;
   const completionTargets = project.completionTargets ?? (project.completionTarget ? [project.completionTarget] : []);
   const { fixtureModule: _module, ...publicScope } = base;
@@ -79,7 +80,15 @@ export function createSession(project, model, hooks = {}, storage) {
     active = { stage, controller };
     try { return await work(controller.signal); } finally { active = undefined; }
   };
+  const external = externalAgent({ discovery: () => discovered, completionTargets, command, ensureIdle,
+    allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null });
   async function command(action, payload) {
+    if (['externalstate', 'externalpreview', 'externalrelease', 'externalrevoke', 'externalclear', 'externalload'].includes(action)) {
+      exact(payload, ['externalclear', 'externalload'].includes(action) ? ['contextId', 'candidateId'] :
+        action === 'externalrelease' ? ['contextId'] : action === 'externalpreview' ? ['mode'] : []);
+      if (action === 'externalpreview' && !['structural', 'semantic'].includes(payload.mode)) fail('INVALID_COMMAND');
+      return external.dashboard(action, payload);
+    }
     if (action === 'agentstate') {
       exact(payload, []);
       return { session: stored?.agent ?? null, findings: outcomeFindings(reports.map(({ report }) => report)) };
@@ -246,7 +255,7 @@ export function createSession(project, model, hooks = {}, storage) {
     fail('INVALID_COMMAND');
   }
   let executionError;
-  return { capabilities, async command(action, payload) {
+  return { capabilities, external, async command(action, payload) {
     const result = await command(action, payload);
     return action === 'state' && executionError ? { ...result, error: executionError } : result;
   }, busy: () => Boolean(active), cancel: () => active?.controller.abort() };

@@ -1,5 +1,5 @@
-const safeText = (text, max) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
-  !/[\x00-\x1f\x7f]|https?:|www\.|[@]|(?:sk-|bearer\s|api.?key\s*[=:])|\b[0-9a-f]{8}-[0-9a-f-]{27}\b|\b[a-zA-Z0-9_-]{24,}\b/iu.test(text);
+export const safeText = (text, max) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
+  !/[\x00-\x1f\x7f]|https?:|www\.|[@]|(?:\bsk-|bearer\s|api.?key\s*[=:])|\b[0-9a-f]{8}-[0-9a-f-]{27}\b|\b[a-zA-Z0-9_-]{24,}\b/iu.test(text);
 
 export function reviewedInput(context, mode, semantic) {
   if (mode === 'structural' && semantic === null) return context.input;

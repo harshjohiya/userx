@@ -6,10 +6,11 @@ import { anthropicPlan, instruction } from '../packages/local-product/anthropic.
 import { candidate, planningContext } from '../packages/local-product/onboarding.mjs';
 import { reviewedInput } from '../packages/local-product/model-context.mjs';
 import { deterministicPlanner } from '../packages/assisted-journey/plan.mjs';
+import { evaluateCodex } from './evaluate-userx-codex.mjs';
 
 const mode = process.argv[2];
-if (process.argv.length !== 3 || !['--live', '--fixture'].includes(mode)) {
-  process.stderr.write('Usage: node scripts/evaluate-first-time-agent.mjs --live|--fixture\n');
+if (process.argv.length !== 3 || !['--live', '--fixture', '--external-codex'].includes(mode)) {
+  process.stderr.write('Usage: node scripts/evaluate-first-time-agent.mjs --live|--fixture|--external-codex\n');
   process.exit(2);
 }
 
@@ -65,6 +66,21 @@ function score(steps, expected) {
 }
 
 const results = [];
+if (mode === '--external-codex') {
+  const testCase = cases.find(({ id }) => id === (process.env.USERX_EVALUATION_CASE ?? 'add-task'));
+  if (!testCase) throw new Error('INVALID_EVALUATION_CASE');
+  const raw = deterministicPlanner(testCase.context.input);
+  const draft = candidate(testCase.context, raw, testCase.scope, map);
+  const aliases = new Map([...testCase.context.refs].map(([id, step]) => [step, id]));
+  const steps = draft.steps.map((step) => `${step.action} ${aliases.get(step)}`);
+  const report = await evaluateCodex({ id: testCase.id, reference: testCase.reference, deterministic: { steps, ...score(steps, testCase.reference) }, score });
+  const directory = resolve('.artifacts/first-time-user-agent');
+  await mkdir(directory, { recursive: true });
+  const file = resolve(directory, 'codex-evaluation-' + randomUUID() + '.json');
+  await writeFile(file, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+  process.stdout.write(JSON.stringify(report, null, 2) + '\nSaved ' + file + '\n');
+  process.exit(report.accepted && report.approvalRequested ? 0 : 1);
+}
 for (const testCase of cases) {
   for (const source of ['deterministic', 'structural', 'semantic']) {
     const start = performance.now();

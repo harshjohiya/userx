@@ -8,6 +8,7 @@ import { buildRegistry, projectSettings } from './registry.mjs';
 import { openWorkspace } from './workspace.mjs';
 import { discoverySettings, onboardingSession, transferCandidate } from './onboarding.mjs';
 import { staticReads } from '../assisted-journey/browser.mjs';
+import { tools, bridgeErrors } from '../mcp-server/tools.mjs';
 
 const registrationBinding = ({ id, integrationRevision, scope, completionTargets, observers, defaults }) =>
   createHash('sha256').update(JSON.stringify({ id, integrationRevision, scope, completionTargets, observers, defaults, staticReads })).digest('hex');
@@ -16,7 +17,7 @@ const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT']);
+  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT', ...bridgeErrors]);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -44,13 +45,18 @@ async function json(request) {
   try { return JSON.parse(Buffer.concat(buffers).toString('utf8')); } catch { throw new Error('INVALID_COMMAND'); }
 }
 
-export function localServer({ project, profiles, workspace, model = {}, dist, hooks }) {
+export function localServer({ project, profiles, workspace, model = {}, dist, hooks, external }) {
   const token = randomBytes(32).toString('base64url');
   const sessions = new Map();
   const settings = new Map();
   const configuring = new Set();
   const registrationReviews = new Map();
-  if (project) sessions.set(project.id, createSession(project, model, hooks));
+  if (external && (!/^[a-f0-9]{64}$/u.test(external.token) || !Array.isArray(external.projects) ||
+      !external.projects.length || external.projects.length > 24 ||
+      external.projects.some((id) => !/^[a-z][a-z0-9-]{0,63}$/u.test(id)))) throw new Error('INVALID_EXTERNAL_CONFIGURATION');
+  const recent = new Map();
+  const access = { allowed: (id) => external?.projects.includes(id), lastSeen: (id) => recent.get(id) };
+  if (project) sessions.set(project.id, createSession(project, model, hooks, undefined, access));
   else {
     for (const profile of profiles.values()) {
       settings.set(profile.id, { id: profile.id, profileId: profile.id, name: profile.name, url: profile.scope.url });
@@ -83,12 +89,12 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
         return;
       }
       settings.set(config.id, config);
-      sessions.set(config.id, createSession(definition, model, hooks, { workspace, settings: config }));
+      sessions.set(config.id, createSession(definition, model, hooks, { workspace, settings: config }, access));
       return;
     }
     const { settings: validated, definition } = projectSettings(config, profiles);
     settings.set(validated.id, validated);
-    sessions.set(validated.id, createSession(definition, model, hooks, { workspace, settings: validated }));
+    sessions.set(validated.id, createSession(definition, model, hooks, { workspace, settings: validated }, access));
   }
   const defaultId = sessions.keys().next().value;
   const capabilities = () => ({
@@ -179,6 +185,45 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       return;
     }
     const path = request.url;
+    if (path === '/external-agent') {
+      const supplied = request.headers['x-userx-external-token'];
+      if (!external || request.headers.origin !== undefined || request.headers['sec-fetch-site'] !== undefined ||
+          typeof supplied !== 'string' || !/^[a-f0-9]{64}$/u.test(supplied) ||
+          !timingSafeEqual(Buffer.from(supplied), Buffer.from(external.token))) {
+        reply(response, 403, { error: 'EXTERNAL_ACCESS_REQUIRED' });
+        return;
+      }
+      const controller = new AbortController();
+      response.once('close', () => controller.abort());
+      try {
+        if (request.method !== 'POST' || request.headers['content-type'] !== 'application/json') throw new Error('INVALID_COMMAND');
+        const envelope = await json(request);
+        if (!envelope || Object.keys(envelope).length !== 2 || !Object.hasOwn(envelope, 'arguments') ||
+            typeof envelope.tool !== 'string' || !Object.hasOwn(tools, envelope.tool)) throw new Error('INVALID_COMMAND');
+        const [, input, output] = tools[envelope.tool];
+        const args = input.safeParse(envelope.arguments);
+        if (!args.success) throw new Error('INVALID_COMMAND');
+        if (controller.signal.aborted) return;
+        const { projectId } = args.data;
+        let result;
+        if (envelope.tool === 'list_projects' || envelope.tool === 'discover_applications') {
+          result = { projects: [...sessions].filter(([id]) => access.allowed(id)).map(([id, session]) => ({ projectId: id,
+            kind: session.external ? 'registered' : 'discovery', reviewed: session.external?.reviewed() ?? false })) };
+          for (const { projectId: id } of result.projects) recent.set(id, new Date().toISOString());
+        } else {
+          const session = sessions.get(projectId);
+          if (!access.allowed(projectId) || !session?.external) throw new Error('INVALID_PROJECT');
+          if (configuring.has(projectId)) throw new Error('BUSY');
+          recent.set(projectId, new Date().toISOString());
+          result = await session.external.tool(envelope.tool, args.data, controller.signal);
+        }
+        if (!controller.signal.aborted) reply(response, 200, output.parse(result));
+      } catch (error) {
+        const code = bridgeErrors.includes(error?.message) ? error.message : 'EXTERNAL_UNAVAILABLE';
+        if (!controller.signal.aborted) reply(response, code === 'BUSY' ? 409 : 400, { error: code });
+      }
+      return;
+    }
     if (path === '/api/bootstrap' || path?.startsWith('/api/')) {
       const sameSite = request.headers['sec-fetch-site'] === 'same-origin';
       if (sameSite && path === '/api/bootstrap' && request.method === 'GET') {
@@ -230,7 +275,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const workspace = await openWorkspace(resolve(process.env.USERX_WORKSPACE ?? '.artifacts/userx-workspace/workspace.json'));
   let server;
   try {
-    server = localServer({ profiles, workspace,
+    const external = process.env.USERX_EXTERNAL_TOKEN || process.env.USERX_EXTERNAL_PROJECTS ? {
+      token: process.env.USERX_EXTERNAL_TOKEN, projects: process.env.USERX_EXTERNAL_PROJECTS?.split(','),
+    } : undefined;
+    server = localServer({ profiles, workspace, external,
       model: { key: process.env.ANTHROPIC_API_KEY, model: process.env.USERX_ANTHROPIC_MODEL }, dist });
     await new Promise((ready, reject) => {
       server.once('error', reject);

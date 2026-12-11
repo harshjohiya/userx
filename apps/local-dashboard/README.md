@@ -358,6 +358,8 @@ Review the exact system instruction and all four payloads, then type `SEND SYNTH
 
 The evaluator writes a local report under `.artifacts/first-time-user-agent/`. The report records request attempts, requested and returned model identifiers, provider-reported input and output tokens, elapsed time, safe errors and ordered action coverage against a reviewed worksheet. Rejected whole proposals have no accepted action list. A comparison delta is available when both modes return valid proposals. The worksheet covers two synthetic forms, so the results describe those cases only.
 
+Use **External AI Agent** to draft through an existing Codex CLI or Claude Code session. [Windows installation and evaluation instructions](../../docs/external-ai-mcp.md)
+
 The fixture check below exercises the same plan validation without provider requests or credentials.
 
 ~~~powershell

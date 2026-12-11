@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ExternalAgent } from './external-agent';
 
 type Scalar = string | number | boolean | null;
 type Source = { id: string; role: 'ui' | 'saved'; count: number; fields: Record<string, Scalar> };
 type Step = { action: 'navigate'; path: string } | { action: 'attach' | 'fill' | 'select'; inputId: string; fixture: string }
   | { action: 'click' | 'wait-visible'; locator: { name: string; role: string } };
-type Plan = { schemaVersion: 1; workflowId: string; contractRevision: string; objective: string; steps: Step[];
+export type Plan = { schemaVersion: 1; workflowId: string; contractRevision: string; objective: string; steps: Step[];
   preconditions: string[]; uiOutcomes: string[]; savedEvidence: string[]; unknowns: string[]; expected: Source[] };
 type Locator = { name: string; role: string };
 type Binding = { id: string; selector: string; entries: { id: string; value: string }[] };
@@ -189,9 +190,9 @@ function ApprovalDetails({ review, project }: { review: Review; project: Project
   </>;
 }
 
-export function Author({ connection, onReports, viewResults, projectEditor }: {
+export function Author({ connection, onReports, viewResults, projectEditor, externalMode }: {
   connection: Connection; onReports: (reports: unknown[], labels: unknown, diagnostics: unknown) => void;
-  viewResults: () => void; projectEditor?: ReactNode;
+  viewResults: () => void; projectEditor?: ReactNode; externalMode?: boolean;
 }) {
   const { project } = connection;
   const [url, setUrl] = useState(project.url);
@@ -267,6 +268,10 @@ export function Author({ connection, onReports, viewResults, projectEditor }: {
       {active && <button className="secondary-button" onClick={() => void command<Status>(connection, 'cancel', {})
         .then(({ progress }) => setProgress(progress)).catch(() => setError('Cancellation request failed.'))}>Cancel operation</button>}</div>
     {error && <p className="author-error" role="alert">{error}</p>}
+    {externalMode && <ExternalAgent connection={connection} busy={active} load={(externalPlan) => {
+      setPlan(externalPlan); setRevision(externalPlan.contractRevision); setObjective(externalPlan.objective);
+      setDraftId(null); setDraftSource('external'); setResolved(false); clearReview();
+    }} />}
     <fieldset className="author-layout" disabled={active}>
       <div className="author-context">
         <Card title="Application">
@@ -315,7 +320,8 @@ export function Author({ connection, onReports, viewResults, projectEditor }: {
         </Card>
         {plan && <>
           <Card title="Journey steps">
-            <p className="muted">{draftSource === 'deterministic' ? 'Deterministic draft' : draftSource === 'saved' ? 'Saved draft' : 'Anthropic draft'} · Uses registered actions and at most one approved submit.</p>
+            <p className="muted">{draftSource === 'deterministic' ? 'Deterministic draft' : draftSource === 'saved' ? 'Saved draft' :
+              draftSource === 'external' ? 'External AI draft' : 'Anthropic draft'} · Uses registered actions and at most one approved submit.</p>
             <ol className="step-list">{plan.steps.map((step, index) => <li key={index}>
               <div className="step-fields"><StepEditor step={step} project={project} update={(updated) => changePlan({ steps: plan.steps.map((entry, i) => i === index ? updated : entry) })} /></div>
               <div className="step-buttons">
