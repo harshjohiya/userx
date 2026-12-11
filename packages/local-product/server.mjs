@@ -98,7 +98,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
   }
   const defaultId = sessions.keys().next().value;
   const capabilities = () => ({
-    token, ...sessions.get(defaultId).capabilities,
+    token, ...sessions.get(defaultId).capabilities, externalEnabled: Boolean(access.allowed(defaultId) && sessions.get(defaultId).external),
     projects: [...settings.values()],
     profiles: profiles ? [...profiles.values()].map(({ id, name, scope }) => ({ id, name, url: scope.url,
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
@@ -259,6 +259,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     reply(response, 404, { error: 'NOT_FOUND' });
   });
   const cancel = () => { for (const session of sessions.values()) session.cancel(); };
+  server.userxSettled = () => Promise.allSettled([...sessions.values()].map((session) => session.settle?.()));
   server.on('close', cancel);
   server.on('userx-shutdown', cancel);
   return server;
@@ -289,7 +290,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     throw error;
   }
   server.once('close', () => {
-    workspace.close().catch(() => {
+    server.userxSettled().then(() => workspace.close()).catch(() => {
       process.stderr.write('Could not release the UserX workspace lock.\n');
       process.exitCode = 1;
     });

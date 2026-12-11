@@ -199,3 +199,10 @@ th:first-child, td:first-child { padding-left: 17px; }
   .evidence-table { min-width: 410px; }
   .comparison-table { min-width: 460px; }
 }
+.external-stages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0 16px; margin: 12px 0 0; }
+.external-stages li { border-radius: 5px; color: var(--muted); padding: 5px 9px; font-size: 13px; }
+.external-stages li[aria-current="step"] { background: #e8effc; color: #223d73; font-weight: 700; }
+.external-controls > fieldset { border: 0; padding: 0; min-width: 0; }
+.external-controls > label { display: grid; gap: 5px; max-width: 28rem; margin: 12px 0; }
+.author-layout.external-editor { grid-template-columns: minmax(0, 1fr); }
+.author-layout.external-editor[hidden] { display: none; }

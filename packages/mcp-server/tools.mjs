@@ -14,6 +14,13 @@ const projects = z.strictObject({ projects: z.array(z.strictObject({ projectId: 
   reviewed: z.boolean() })).max(100) });
 const verdict = z.enum(['PASS', 'FAIL', 'INCONCLUSIVE']);
 const run = z.strictObject({ runId: uuid, verdict, journey: z.enum(['EXECUTED', 'UNTESTED']) });
+const candidateQuery = project.extend({ candidateId: uuid.optional() });
+export const provenance = z.strictObject({ candidateId: uuid, reviewedPlanRevision: z.string().regex(/^[a-f0-9]{64}$/u),
+  journeyId: uuid, approvalId: uuid, humanModified: z.boolean() });
+const execution = provenance.extend({ runId: uuid, verdict: verdict.nullable() });
+const lifecycle = z.strictObject({ candidateId: uuid, state: z.enum(['HUMAN_REVIEW_REQUIRED', 'IN_REVIEW', 'SAVED',
+  'APPROVAL_READY', 'APPROVAL_EXPIRED', 'EXECUTING', 'CANCELLING', 'COMPLETED', 'CANCELLED', 'INTERRUPTED', 'EXECUTION_FAILED']),
+  journeyId: uuid.nullable(), approvalId: uuid.nullable(), reviewed: provenance.nullable(), humanModified: z.boolean(), execution: execution.nullable() });
 const assessment = z.strictObject({ ref: z.string().regex(/^source-[1-9][0-9]?$/u), role: z.enum(['ui', 'saved']), reason: z.string().regex(/^[A-Z_]{1,64}$/u) });
 const finding = z.strictObject({ runId: uuid, code: z.enum(['SOURCE_COUNT_MISMATCH', 'SOURCE_FIELD_MISMATCH', 'SOURCE_UNAVAILABLE']), ref: assessment.shape.ref });
 export const hypothesis = z.enum(['COMPLETION_FEEDBACK_REQUIRES_CHECK', 'SAVED_STATE_REQUIRES_CHECK', 'REQUIRED_ACTION_UNRESOLVED']);
@@ -31,15 +38,16 @@ export const tools = {
     z.strictObject({ candidateId: uuid, valid: z.literal(true), actions: z.array(action).max(16) })],
   save_reviewed_plan: ['Save the exact candidate cleared for saving by a human in the dashboard.', candidate,
     z.strictObject({ journeyId: uuid })],
-  prepare_approval_request: ['Ask the dashboard user to review a draft and its evidence contract.', candidate, approval],
-  get_execution_status: ['Read project progress and the latest deterministic report summary.', project,
-    z.strictObject({ progress: z.string().regex(/^[A-Z_]{1,32}$/u), latest: run.nullable(), approval: approval.nullable() })],
-  get_findings_report: ['Read a bounded summary for a trusted local run. Omit runId for the latest run.', project.extend({ runId: uuid.optional() }),
-    z.strictObject({ report: run.extend({ assessments: z.array(assessment).max(12) }).nullable(), findings: z.array(finding).max(24) })],
+  prepare_approval_request: ['Ask the dashboard user to review a draft and its evidence contract.', candidate, approval.extend({ state: lifecycle.shape.state })],
+  get_execution_status: ['Read lifecycle and execution for a candidateId. Without a candidateId, read project progress and the latest project report.', candidateQuery,
+    z.strictObject({ progress: z.string().regex(/^[A-Z_]{1,32}$/u), latest: run.nullable(), approval: approval.nullable(), candidate: lifecycle.nullable() })],
+  get_findings_report: ['Read deterministic evidence for a candidateId or exact runId. With both, the run must belong to that candidate.',
+    candidateQuery.extend({ runId: uuid.optional() }), z.strictObject({ report: run.extend({ provenance: provenance.optional(),
+      assessments: z.array(assessment.extend({ status: z.enum(['MATCH', 'MISMATCH', 'UNKNOWN']) })).max(12) }).nullable(), findings: z.array(finding).max(24) })],
   compare_runs: ['Compare two local runs using the existing evidence-contract identity check.', project.extend({ first: uuid, second: uuid }),
     z.strictObject({ compatibility: z.enum(['compatible', 'different', 'unknown']), first: run, second: run })],
 };
 
 export const bridgeErrors = ['EXTERNAL_ACCESS_REQUIRED', 'EXTERNAL_UNAVAILABLE', 'INVALID_COMMAND', 'INVALID_PROJECT',
   'CONTEXT_REVIEW_REQUIRED', 'STALE_CONTEXT', 'INVALID_CANDIDATE', 'PLAN_REVIEW_REQUIRED', 'RUN_NOT_FOUND', 'BUSY',
-  'CANCELLED', 'WORKSPACE_FULL', 'BODY_TOO_LARGE'];
+  'CANCELLED', 'WORKSPACE_FULL', 'BODY_TOO_LARGE', 'CANDIDATE_NOT_FOUND'];

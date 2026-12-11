@@ -203,7 +203,7 @@ export function Dashboard() {
       if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
       const data = await response.json() as Connection;
       if (data.token && data.project) {
-        activeWorkflow.current = data.project.workflowId; setConnection(data); setView('author');
+        activeWorkflow.current = data.project.workflowId; setConnection(data); setView(data.externalEnabled ? 'external' : 'author');
       }
     }).catch(() => {});
     return () => controller.abort();

@@ -16,12 +16,12 @@ type Project = { id: string; name: string; url: string; objective: string; contr
   explorationBounds?: { pages: number; depth: number; seconds: number; requests: number; scripts: boolean; reads: string[] };
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
 export type ProjectSettings = { id: string; name: string; url: string; profileId: string | null; boundaries?: object };
-export type Connection = { project: Project; token: string; model: boolean; projects?: ProjectSettings[];
+export type Connection = { project: Project; token: string; model: boolean; externalEnabled?: boolean; projects?: ProjectSettings[];
   profiles?: { id: string; name: string; url: string; origin: string; pages: string[] }[] };
 type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file' | 'input' | 'select'; id: string } |
   { kind: 'control'; role: string; name: string })[]; forms: { method: string; controls: number }[] }[] };
 type Preview = { id: string; model: string; instruction: string; input: unknown };
-type Review = { id: string; url: string; plan: Plan; pages: string[];
+type Review = { id: string; journeyId?: string; url: string; plan: Plan; pages: string[];
   routes: { origin: string; method: string; path: string; query?: string }[];
   staticReads: { resourceTypes: string[]; prefixes: string[]; paths: string[] };
   limits: { journeyMs: number; observerMs: number; submitMs: number; visibleMs: number } };
@@ -210,6 +210,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
   const [progress, setProgress] = useState('IDLE');
   const [count, setCount] = useState(0);
   const [journeys, setJourneys] = useState<Draft[]>([]);
+  const [candidateId, setCandidateId] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [title, setTitle] = useState('Synthetic workflow');
   const [error, setError] = useState('');
@@ -238,7 +239,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
   }
   function resetDiscovery() {
     setInventory(undefined); setPlan(undefined); setPreview(undefined); setResolved(false); clearReview();
-    setDraftId(null);
+    setDraftId(null); setCandidateId(null);
   }
   async function act(label: string, action: () => Promise<void>) {
     setError(''); setBusy(label);
@@ -249,7 +250,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
     clearReview();
     return act('Generating', async () => {
       const generated = await command<{ provider: string; plan: Plan }>(connection, 'generate', { provider, revision, previewId });
-      setPlan(generated.plan); setDraftId(null); setDraftSource(generated.provider); setResolved(false); setPreview(undefined); clearReview();
+      setPlan(generated.plan); setDraftId(null); setCandidateId(null); setDraftSource(generated.provider); setResolved(false); setPreview(undefined); clearReview();
     });
   }
   function reorder(index: number, offset: number) {
@@ -260,20 +261,22 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
   }
   const active = Boolean(busy) || progress !== 'IDLE';
   return <div className="author-body">
-    <div className="page-title author-title"><div><p className="eyebrow">Journey studio</p><h1>Author a workflow</h1>
-      <p className="muted">Discover a synthetic application, review a journey, and verify its outcome.</p></div>
+    <div className="page-title author-title">{!externalMode && <div><p className="eyebrow">Journey studio</p><h1>Author a workflow</h1>
+      <p className="muted">Discover a synthetic application, review a journey, and verify its outcome.</p></div>}
       {count > 0 && <button className="secondary-button" onClick={viewResults}>View results</button>}
     </div>
     <div className="author-status" role="status">{busy || (progress !== 'IDLE' ? readable(progress) : count ? `${count} local ${count === 1 ? 'run' : 'runs'} recorded` : 'Local service ready')}
       {active && <button className="secondary-button" onClick={() => void command<Status>(connection, 'cancel', {})
         .then(({ progress }) => setProgress(progress)).catch(() => setError('Cancellation request failed.'))}>Cancel operation</button>}</div>
     {error && <p className="author-error" role="alert">{error}</p>}
-    {externalMode && <ExternalAgent connection={connection} busy={active} load={(externalPlan) => {
-      setPlan(externalPlan); setRevision(externalPlan.contractRevision); setObjective(externalPlan.objective);
-      setDraftId(null); setDraftSource('external'); setResolved(false); clearReview();
-    }} />}
-    <fieldset className="author-layout" disabled={active}>
-      <div className="author-context">
+    {externalMode && <>{projectEditor}<ExternalAgent connection={connection} busy={active} load={(draft, id) => {
+      setPlan(draft.plan); setRevision(draft.plan.contractRevision); setObjective(draft.plan.objective); setUrl(draft.url);
+      setInventory(undefined); setPreview(undefined); setTitle(draft.title);
+      setDraftId(draft.journeyId); setCandidateId(id); setDraftSource('external'); setResolved(false); clearReview();
+    }} /></>}
+    <fieldset className={externalMode ? 'author-layout external-editor' : 'author-layout'} disabled={active}
+      hidden={externalMode && !candidateId}>
+      {!externalMode && <div className="author-context">
         <Card title="Application">
           {projectEditor ?? <label>Project<select value={project.id} onChange={() => resetDiscovery()}><option value={project.id}>{project.name}</option></select></label>}
           <label>Application URL<input type="url" value={url} onChange={(event) => { setUrl(event.target.value); resetDiscovery(); }} /></label>
@@ -292,26 +295,27 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
         {journeys.length > 0 && <Card title="Saved journeys">{journeys.map((draft) => <div className="author-inline" key={draft.id}>
           <strong>{draft.title}</strong>{['Open', 'Duplicate'].map((action) => <button key={action} type="button" className="secondary-button"
             aria-label={`${action} ${draft.title}`} onClick={() => void act('Opening journey', async () => {
-              const reopened = await command<{ plan: Plan; url: string; title: string }>(connection, 'openjourney', { id: draft.id });
+              const reopened = await command<{ plan: Plan; url: string; title: string; candidateId: string | null }>(connection, 'openjourney', { id: draft.id });
               setUrl(reopened.url); setObjective(reopened.plan.objective); setRevision(reopened.plan.contractRevision);
               setPlan(reopened.plan); setInventory(undefined); setDraftSource('saved'); setResolved(false); clearReview();
               setDraftId(action === 'Open' ? draft.id : null);
+              setCandidateId(action === 'Open' ? reopened.candidateId : null);
               setTitle(action === 'Open' ? reopened.title : `${reopened.title.slice(0, 58)} copy`);
             })}>{action}</button>)}
         </div>)}</Card>}
-      </div>
+      </div>}
       <div className="author-editor">
         <Card title="Draft journey">
-          <div className="author-inline"><label>Planner<select value={provider} onChange={(event) => { setProvider(event.target.value); setPreview(undefined); }}>
+          <div className="author-inline">{!externalMode && <label>Planner<select value={provider} onChange={(event) => { setProvider(event.target.value); setPreview(undefined); }}>
             <option value="deterministic">Deterministic · Local</option><option value="anthropic" disabled={!connection.model}>Anthropic{connection.model ? '' : ' · Unconfigured'}</option>
-          </select></label>
+          </select></label>}
           <label>Contract revision<input pattern="r[1-9][0-9]{0,5}" value={revision} onChange={(event) => {
             setRevision(event.target.value); setPreview(undefined); changePlan({ contractRevision: event.target.value });
           }} /></label></div>
-          <button className="primary-button dark" disabled={!inventory || !/^r[1-9]\d{0,5}$/u.test(revision)}
+          {!externalMode && <button className="primary-button dark" disabled={!inventory || !/^r[1-9]\d{0,5}$/u.test(revision)}
             onClick={() => provider === 'deterministic' ? void generate(null) : void act('Preparing model input', async () => {
               setPreview(await command<Preview>(connection, 'preview', { revision }));
-            })}>{provider === 'deterministic' ? 'Generate draft' : 'Review model input'}</button>
+            })}>{provider === 'deterministic' ? 'Generate draft' : 'Review model input'}</button>}
           {preview && <div className="review-box"><h3>Send to {preview.model}</h3>
             <p className="muted">Review the exact objective and application metadata before sending. Use synthetic, non-sensitive text.</p>
             <pre>{preview.instruction}{'\n\n'}{JSON.stringify(preview.input, null, 2)}</pre>
@@ -321,7 +325,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
         {plan && <>
           <Card title="Journey steps">
             <p className="muted">{draftSource === 'deterministic' ? 'Deterministic draft' : draftSource === 'saved' ? 'Saved draft' :
-              draftSource === 'external' ? 'External AI draft' : 'Anthropic draft'} · Uses registered actions and at most one approved submit.</p>
+              draftSource === 'external' ? `Editing agent candidate ${candidateId?.slice(0, 8)}` : 'Anthropic draft'} · Uses registered actions and at most one approved submit.</p>
             <ol className="step-list">{plan.steps.map((step, index) => <li key={index}>
               <div className="step-fields"><StepEditor step={step} project={project} update={(updated) => changePlan({ steps: plan.steps.map((entry, i) => i === index ? updated : entry) })} /></div>
               <div className="step-buttons">
@@ -342,7 +346,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
           <Card title="Save journey">
             <label>Journey name<input value={title} maxLength={64} onChange={(event) => setTitle(event.target.value)} /></label>
             <button className="secondary-button" disabled={!title.trim()} onClick={() => void act('Saving journey', async () => {
-              const result = await command<{ id: string }>(connection, 'savejourney', { id: draftId, title, plan });
+              const result = await command<{ id: string }>(connection, 'savejourney', { id: draftId, title, plan, ...(candidateId ? { candidateId } : {}) });
               setDraftId(result.id); clearReview();
             })}>Save journey</button>
           </Card>
@@ -352,7 +356,10 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
             <button className="secondary-button" disabled={!resolved || !plan.expected.some(({ role }) => role === 'ui') || !plan.expected.some(({ role }) => role === 'saved')}
               onClick={() => void act('Preparing approval', async () => {
                 clearReview();
-                setReview(await command<Review>(connection, 'review', { plan, resolved }));
+                const result = await command<Review>(connection, 'review', { plan, resolved,
+                  ...(candidateId ? { candidateId, journeyId: draftId } : {}) });
+                setReview(result);
+                if (result.journeyId) setDraftId(result.journeyId);
               })}>Prepare approval</button>
             {review && <div className="review-box">
               <ApprovalDetails review={review} project={project} />

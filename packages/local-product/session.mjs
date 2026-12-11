@@ -9,6 +9,8 @@ import { parseExecutionDiagnostic } from '../../apps/local-dashboard/src/executi
 import { parseLabels, parseReport } from '../../apps/local-dashboard/src/report.ts';
 import { outcomeFindings } from '../assisted-journey/agent.mjs';
 import { externalAgent } from './external-agent.mjs';
+import { provenance } from '../mcp-server/tools.mjs';
+import { isDeepStrictEqual } from 'node:util';
 
 const fail = (code) => { throw new Error(code); };
 const exact = (value, keys) => {
@@ -48,21 +50,30 @@ export function createSession(project, model, hooks = {}, storage, access) {
       const details = (Array.isArray(entry.details) ? entry.details : []).flatMap((item) =>
         report.collection.some(({ ref }) => ref === item?.ref) && /^field-\d{1,2}$/u.test(item.field) &&
           observers.some(({ fields }) => fields.includes(item.label)) ? [{ ref: item.ref, field: item.field, label: item.label }] : []);
+      const parsed = provenance.safeParse(entry.origin);
+      const origin = parsed.success && contractBinding ? parsed.data : undefined;
       const execution = ['FAILED', 'TIMED_OUT'].includes(report.journey) ? parseExecutionDiagnostic(entry.execution) : undefined;
-      return [{ report, sourceMap: entry.sourceMap, details, execution }];
+      return [{ report, sourceMap: entry.sourceMap, details, execution, origin }];
     } catch { return []; }
   });
   const journeys = stored?.journeys ?? [];
+  const candidates = new Map((stored?.candidates ?? []).map((candidate) => {
+    // An approval snapshot belongs to one process. A lost run is never resumed.
+    const state = candidate.state === 'EXECUTING' ? 'INTERRUPTED'
+      : candidate.state === 'APPROVAL_READY' ? 'APPROVAL_EXPIRED' : candidate.state;
+    return [candidate.id, { ...candidate, state }];
+  }));
   const sourceLabels = Object.create(null);
   for (const { report, sourceMap } of reports) {
     if (report.metadata.contractBinding) sourceLabels[report.metadata.contractBinding] = sourceMap;
   }
-  const state = () => ({ progress: active?.stage ?? 'IDLE', reports: reports.map(({ report }) => {
+  const publicReport = (report) => {
     if (!storage || report.metadata.contractBinding) return report;
     // Legacy workspace reports have no trusted observer binding.
     const { contractRevision: _revision, ...metadata } = report.metadata;
     return { ...report, metadata };
-  }),
+  };
+  const state = () => ({ progress: active?.stage ?? 'IDLE', reports: reports.map(({ report }) => publicReport(report)),
     diagnostics: reports.flatMap(({ report, details, execution }) => details?.length || execution
       ? [{ runId: report.metadata.runId, fields: details, ...(execution ? { execution } : {}) }] : []),
     journeys: journeys.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
@@ -74,14 +85,77 @@ export function createSession(project, model, hooks = {}, storage, access) {
   };
   const scopeFor = (revision) => validateSession({ ...discovered.scope, contractRevision: revision });
   const ensureIdle = () => { if (active) fail('BUSY'); };
-  const task = async (stage, work) => {
+  const task = (stage, work, candidateId) => {
     ensureIdle();
     const controller = new AbortController();
-    active = { stage, controller };
-    try { return await work(controller.signal); } finally { active = undefined; }
+    const current = { stage, controller, candidateId };
+    active = current;
+    current.done = Promise.resolve().then(() => work(controller.signal)).finally(() => { active = undefined; });
+    return current.done;
+  };
+  const write = async (candidate, operation = () => {}) => {
+    const next = new Map(candidates);
+    if (candidate) {
+      if (!next.has(candidate.id) && next.size >= 60) fail('WORKSPACE_FULL');
+      next.set(candidate.id, candidate);
+    }
+    await persist((entry) => {
+      operation(entry);
+      if (candidate) entry.candidates = [...next.values()];
+    });
+    if (candidate) candidates.set(candidate.id, candidate);
+  };
+  const lifecycle = (candidate) => ({
+    candidateId: candidate.id, journeyId: candidate.journeyId, approvalId: candidate.approvalId,
+    state: active?.candidateId === candidate.id && active.stage === 'CANCELLING' ? 'CANCELLING'
+      : candidate.state === 'APPROVAL_READY' && review?.id !== candidate.approvalId ? 'APPROVAL_EXPIRED' : candidate.state,
+    reviewed: candidate.reviewed ?? null, humanModified: candidate.humanModified ?? false, execution: candidate.execution,
+  });
+  const candidateFor = (candidateId, journeyId) => {
+    const linked = journeyId ? [...candidates.values()].find((candidate) => candidate.journeyId === journeyId) : undefined;
+    if (!candidateId) return linked;
+    const candidate = candidates.get(candidateId) ?? fail('CANDIDATE_NOT_FOUND');
+    if (linked && linked.id !== candidateId || journeyId && candidate.journeyId !== journeyId) fail('INVALID_JOURNEY');
+    return candidate;
+  };
+  const candidateScope = (candidate, plan) => {
+    const scope = validateSession({ ...base, url: candidate.url, objective: candidate.plan.objective,
+      contractRevision: plan?.contractRevision });
+    if (new URL(scope.url).origin !== new URL(base.url).origin) fail('INVALID_JOURNEY');
+    return scope;
+  };
+  const saveDraft = (candidate, journeyId, title, plan, scope) => {
+    const humanModified = candidate && !isDeepStrictEqual({ ...plan, unknowns: [] }, { ...candidate.plan, unknowns: [] });
+    const id = candidate?.journeyId ?? journeyId ?? randomUUID();
+    const index = journeys.findIndex((entry) => entry.id === id);
+    const next = journeys.slice();
+    const draft = { id, title: title ?? next[index]?.title ?? 'External AI candidate',
+      updatedAt: new Date().toISOString(), plan, url: scope.url };
+    if (index < 0 && next.length >= 60) fail('WORKSPACE_FULL');
+    if (index < 0) next.push(draft);
+    else next[index] = draft;
+    return { id, next, humanModified };
+  };
+  const storeDraft = async ({ next }, candidate) => {
+    await write(candidate, (entry) => { entry.journeys = next; });
+    journeys.splice(0, journeys.length, ...next);
+  };
+  const openCandidate = async (candidate) => {
+    ensureIdle();
+    const draft = journeys.find(({ id }) => id === candidate.journeyId);
+    const plan = draft?.plan ?? candidate.plan;
+    const scope = candidateScope(candidate, plan);
+    const validated = validEvidence(validatePlan(plan, scope));
+    return task('OPENING_JOURNEY', async () => {
+      if (candidate.state === 'HUMAN_REVIEW_REQUIRED') await write({ ...candidate, state: 'IN_REVIEW' });
+      review = undefined;
+      return { plan: validated, url: scope.url, title: draft?.title ?? 'External AI candidate', journeyId: candidate.journeyId };
+    });
   };
   const external = externalAgent({ discovery: () => discovered, completionTargets, command, ensureIdle,
-    allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null });
+    allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null,
+    candidates, lifecycle, openCandidate, updateCandidate: (candidate) => task('SAVING', () => write(candidate)),
+    reportEntries: () => reports.map((entry) => ({ ...entry, report: publicReport(entry.report) })) });
   async function command(action, payload) {
     if (['externalstate', 'externalpreview', 'externalrelease', 'externalrevoke', 'externalclear', 'externalload'].includes(action)) {
       exact(payload, ['externalclear', 'externalload'].includes(action) ? ['contextId', 'candidateId'] :
@@ -128,28 +202,25 @@ export function createSession(project, model, hooks = {}, storage, access) {
       const plan = validEvidence(validatePlan(entry.plan, scope));
       discovered = { scope, inventory: { pages: [] } };
       preview = review = undefined;
-      return { plan, url: scope.url, title: entry.title };
+      return { plan, url: scope.url, title: entry.title, candidateId: candidateFor(null, entry.id)?.id ?? null };
     }
-    if (!discovered) fail('DISCOVERY_REQUIRED');
     if (action === 'savejourney') {
-      exact(payload, ['id', 'title', 'plan']);
+      if (!payload) fail('INVALID_COMMAND');
+      exact(payload, ['id', 'title', 'plan', ...(Object.hasOwn(payload, 'candidateId') ? ['candidateId'] : [])]);
       if (typeof payload.title !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} &'().-]{0,63}$/u.test(payload.title)) fail('INVALID_JOURNEY');
-      const existing = journeys.findIndex(({ id }) => id === payload.id);
-      if (payload.id !== null && existing < 0) fail('INVALID_JOURNEY');
-      if (existing < 0 && journeys.length >= 60) fail('WORKSPACE_FULL');
-      const scope = scopeFor(payload.plan?.contractRevision);
+      if (payload.id !== null && !journeys.some(({ id }) => id === payload.id)) fail('INVALID_JOURNEY');
+      const candidate = candidateFor(payload.candidateId, payload.id);
+      if (!candidate && !discovered) fail('DISCOVERY_REQUIRED');
+      const scope = candidate ? candidateScope(candidate, payload.plan) : scopeFor(payload.plan?.contractRevision);
       const plan = validEvidence(validatePlan(payload.plan, scope));
-      const draft = { id: existing < 0 ? randomUUID() : payload.id, title: payload.title, updatedAt: new Date().toISOString(), plan, url: scope.url };
-      const next = journeys.slice();
-      if (existing < 0) next.push(draft);
-      else next[existing] = draft;
+      const draft = saveDraft(candidate, payload.id, payload.title, plan, scope);
       return task('SAVING', async () => {
-        await persist((entry) => { entry.journeys = next; });
-        journeys.splice(0, journeys.length, ...next);
+        await storeDraft(draft, candidate && { ...candidate, journeyId: draft.id, state: 'SAVED', approvalId: null, reviewed: null, humanModified: draft.humanModified });
         review = undefined;
         return { id: draft.id };
       });
     }
+    if (!discovered && !['review', 'execute'].includes(action)) fail('DISCOVERY_REQUIRED');
     if (action === 'generate') {
       exact(payload, ['provider', 'revision', 'previewId']);
       const scope = scopeFor(payload.revision);
@@ -183,10 +254,13 @@ export function createSession(project, model, hooks = {}, storage, access) {
       return { ...preview, model: model.model, instruction };
     }
     if (action === 'review') {
-      exact(payload, ['plan', 'resolved']);
+      if (!payload) fail('INVALID_COMMAND');
+      exact(payload, ['plan', 'resolved', ...['candidateId', 'journeyId'].filter((key) => Object.hasOwn(payload, key))]);
       review = undefined;
       if (payload.resolved !== true) fail('PLAN_REVIEW_REQUIRED');
-      const scope = scopeFor(payload.plan?.contractRevision);
+      const candidate = candidateFor(payload.candidateId, payload.journeyId);
+      if (!candidate && !discovered) fail('DISCOVERY_REQUIRED');
+      const scope = candidate ? candidateScope(candidate, payload.plan) : scopeFor(payload.plan?.contractRevision);
       const plan = validEvidence(validatePlan({ ...payload.plan, unknowns: [] }, scope, { approved: true }));
       if (completionTargets.length && plan.steps.some(({ action, locator }) => action === 'wait-visible' &&
         !completionTargets.some(({ role, name }) => role === locator.role && name === locator.name))) fail('INVALID_WAIT_TARGET');
@@ -195,15 +269,25 @@ export function createSession(project, model, hooks = {}, storage, access) {
       if (previous !== undefined && previous !== signature) fail('CONTRACT_REVISION_CONFLICT');
       if (!revisions.has(revisionKey(scope.contractRevision)) && revisions.size >= 100) fail('REVISION_LIMIT');
       const snapshot = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`);
-      review = { id: randomUUID(), snapshot, signature };
-      return structuredClone({ id: review.id, plan: snapshot.plan, url: snapshot.scope.url,
+      const approvalId = randomUUID();
+      const prepared = { id: approvalId, snapshot, signature };
+      if (candidate) {
+        const draft = saveDraft(candidate, null, null, plan, scope);
+        prepared.origin = { candidateId: candidate.id, journeyId: draft.id, approvalId,
+          reviewedPlanRevision: snapshot.checksum,
+          humanModified: draft.humanModified };
+        await task('SAVING', () => storeDraft(draft, { ...candidate, journeyId: draft.id, approvalId,
+          state: 'APPROVAL_READY', reviewed: prepared.origin, humanModified: draft.humanModified }));
+      }
+      review = prepared;
+      return structuredClone({ id: approvalId, plan: snapshot.plan, url: snapshot.scope.url, journeyId: prepared.origin?.journeyId,
         pages: snapshot.scope.pages, routes: snapshot.scope.requests, staticReads, limits: workflowLimits });
     }
     if (action === 'execute') {
+      if (!discovered && !review && !candidates.size) fail('DISCOVERY_REQUIRED');
       exact(payload, ['id', 'approved']);
       if (payload.approved !== true || !review || review.id !== payload.id) fail('PLAN_REVIEW_REQUIRED');
-      const { snapshot, signature } = review;
-      review = undefined;
+      const { snapshot, signature, origin } = review;
       const scope = snapshot.scope;
       const plan = readApproval(snapshot, scope);
       const key = revisionKey(scope.contractRevision);
@@ -213,43 +297,63 @@ export function createSession(project, model, hooks = {}, storage, access) {
       const sourceMap = Object.fromEntries(plan.expected.map(({ id }, index) =>
         [`source-${index + 1}`, observers.find((observer) => observer.id === id).label]));
       let operation = { step: null, action: 'journey' };
-      const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture, {
-        onExecution: (detail) => { operation = detail; },
-      });
-      void task('RUNNING_JOURNEY', async (signal) => {
-        await persist((entry) => { entry.revisions = [...nextRevisions]; });
-        revisions.set(key, binding);
-        sourceLabels[labelKey] = sourceMap;
-        const sdk = await sdkVersion();
-        const diagnosticCandidates = new Map();
-        const wrapped = options.observers.map(({ id, observe }) => ({ id, async observe(context, observerSignal) {
-          const value = await observe(context, observerSignal);
-          if (!observerSignal.aborted) {
-            try {
-              const index = plan.expected.findIndex((source) => source.id === id);
-              diagnosticCandidates.set(`source-${index + 1}`, fieldDiagnostics(plan.expected[index], value, index));
-            } catch { /* diagnostic context stays optional */ }
-          }
-          return value;
-        } }));
-        const outcome = await runWorkflow({ ...options, observers: wrapped, signal, async journey(journeySignal) {
-          const result = await options.journey(journeySignal);
-          if (active && !signal.aborted) active.stage = 'COLLECTING_EVIDENCE';
-          return result;
-        } });
-        const report = savedReport(workflowReport(scope.workflowId, outcome), sdk, scope.contractRevision);
-        if (storage) report.metadata.contractBinding = binding.id;
-        const details = outcome.decision.assessments.flatMap(({ ref, reason }) =>
-          reason === 'SOURCE_FIELD_MISMATCH' ? diagnosticCandidates.get(ref) ?? [] : []);
-        const execution = ['FAILED', 'TIMED_OUT'].includes(outcome.journey)
-          ? parseExecutionDiagnostic({ ...operation, reason: outcome.journey === 'TIMED_OUT'
-            ? 'JOURNEY_TIMEOUT' : operation.reason ?? 'OPERATION_FAILED' }) : undefined;
-        const next = [...reports, { report, sourceMap, details, execution }].slice(-60);
-        await persist((entry) => { entry.reports = next; });
-        reports.splice(0, reports.length, ...next);
-        return report;
-      }).catch(() => { executionError = 'EXECUTION_FAILED'; });
+      const candidate = origin ? candidates.get(origin.candidateId) : null;
+      const runId = randomUUID();
+      const running = candidate && { ...candidate, state: 'EXECUTING', execution: { ...origin, runId, verdict: null } };
       executionError = undefined;
+      const started = Promise.withResolvers();
+      void task('RUNNING_JOURNEY', async (signal) => {
+        try {
+          await write(running, (entry) => { entry.revisions = [...nextRevisions]; });
+          review = undefined;
+          started.resolve();
+          revisions.set(key, binding);
+          sourceLabels[labelKey] = sourceMap;
+          const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture, {
+            onExecution: (detail) => { operation = detail; },
+          });
+          const sdk = await sdkVersion();
+          const diagnosticCandidates = new Map();
+          const wrapped = options.observers.map(({ id, observe }) => ({ id, async observe(context, observerSignal) {
+            const value = await observe(context, observerSignal);
+            if (!observerSignal.aborted) {
+              try {
+                const index = plan.expected.findIndex((source) => source.id === id);
+                diagnosticCandidates.set(`source-${index + 1}`, fieldDiagnostics(plan.expected[index], value, index));
+              } catch { /* diagnostic context stays optional */ }
+            }
+            return value;
+          } }));
+          const outcome = await runWorkflow({ ...options, observers: wrapped, signal, async journey(journeySignal) {
+            const result = await options.journey(journeySignal);
+            if (active && !signal.aborted) active.stage = 'COLLECTING_EVIDENCE';
+            return result;
+          } });
+          const report = savedReport(workflowReport(scope.workflowId, outcome), sdk, scope.contractRevision);
+          report.metadata.runId = runId;
+          if (storage) report.metadata.contractBinding = binding.id;
+          const details = outcome.decision.assessments.flatMap(({ ref, reason }) =>
+            reason === 'SOURCE_FIELD_MISMATCH' ? diagnosticCandidates.get(ref) ?? [] : []);
+          const execution = ['FAILED', 'TIMED_OUT'].includes(outcome.journey)
+            ? parseExecutionDiagnostic({ ...operation, reason: outcome.journey === 'TIMED_OUT'
+              ? 'JOURNEY_TIMEOUT' : operation.reason ?? 'OPERATION_FAILED' }) : undefined;
+          const next = [...reports, { report, sourceMap, details, execution, origin }].slice(-60);
+          const completed = running && { ...running, state: outcome.journey === 'CANCELLED' || outcome.collection.some(({ status }) => status === 'CANCELLED')
+              ? 'CANCELLED' : 'COMPLETED',
+            execution: { ...running.execution, verdict: report.decision.verdict } };
+          await write(completed, (entry) => { entry.reports = next; });
+          reports.splice(0, reports.length, ...next);
+        } catch (error) {
+          review = undefined;
+          started.reject(error);
+          if (running && candidates.get(running.id) === running) {
+            const failed = { ...running, state: signal.aborted ? 'CANCELLED' : 'EXECUTION_FAILED' };
+            try { await write(failed); } catch { candidates.set(failed.id, failed); }
+          }
+          throw error;
+        }
+      }, candidate?.id).catch(() => { executionError = 'EXECUTION_FAILED'; });
+      await started.promise;
       return state();
     }
     fail('INVALID_COMMAND');
@@ -258,7 +362,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
   return { capabilities, external, async command(action, payload) {
     const result = await command(action, payload);
     return action === 'state' && executionError ? { ...result, error: executionError } : result;
-  }, busy: () => Boolean(active), cancel: () => active?.controller.abort() };
+  }, busy: () => Boolean(active), cancel: () => active?.controller.abort(), settle: () => active?.done };
 }
 
 function fieldDiagnostics(source, observation, index) {

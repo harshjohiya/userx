@@ -14,9 +14,10 @@ import { baselineTasksProject } from '../../examples/local-projects/baseline-tas
 const dist = new URL('../../apps/local-dashboard/dist/', import.meta.url);
 const live = process.env.USERX_LIVE_CODEX_EVALUATION === '1';
 const evidence = process.env.USERX_MCP_EVIDENCE_DIR;
+const liveFeedback = process.env.USERX_LIVE_CODEX_FEEDBACK === '1';
 
 test('reviews external candidates and verifies the approved Baseline Tasks outcome matrix', async ({ page }) => {
-  test.setTimeout(live ? 260_000 : 90_000);
+  test.setTimeout(live || liveFeedback ? 420_000 : 90_000);
   const port = Number(process.env.USERX_MCP_TEST_BASELINE_PORT ?? 4196);
   const backend = spawn(process.execPath, ['examples/baseline-saas/server.ts'], { stdio: 'ignore',
     env: { ...process.env, BASELINE_PORT: String(port) }, windowsHide: true });
@@ -99,34 +100,89 @@ test('reviews external candidates and verifies the approved Baseline Tasks outco
     await pick(projectId, 'semantic');
     const context = await call('get_planning_context', { projectId });
     const steps = context.actions.filter(({ step }) => step.action !== 'wait-visible' || step.locator.name === 'Tasks').map(({ step }) => step);
-    const { candidateId } = await call('submit_candidate', { projectId, contextId: context.contextId,
-      draft: { steps, preconditions: [], uiOutcomes: [], savedEvidence: [], unknowns: [], expected: [] },
-      hypotheses: ['SAVED_STATE_REQUIRES_CHECK'] });
-    await call('prepare_approval_request', { projectId, contextId: context.contextId, candidateId });
+    let candidateId;
+    const runCodex = async (args, env = {}) => {
+      const processEnv = { ...process.env, USERX_PORT: servicePort, USERX_EXTERNAL_TOKEN: token, ...env };
+      const child = spawn(args[0], args.slice(1), { env: processEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      const completion = once(child, 'close');
+      let output = '';
+      child.stdout.on('data', (chunk) => { output += chunk; });
+      child.stderr.resume();
+      const [status] = await completion;
+      expect(status).toBe(0);
+      return output;
+    };
+    if (liveFeedback) {
+      await runCodex([process.execPath, 'scripts/evaluate-first-time-agent.mjs', '--external-codex']);
+      await expect(page.getByLabel('Agent candidate')).toBeVisible();
+      candidateId = await page.getByLabel('Agent candidate').inputValue();
+    } else {
+      ({ candidateId } = await call('submit_candidate', { projectId, contextId: context.contextId,
+        draft: { steps, preconditions: [], uiOutcomes: [], savedEvidence: [], unknowns: [], expected: [] },
+        hypotheses: ['SAVED_STATE_REQUIRES_CHECK'] }));
+      await call('prepare_approval_request', { projectId, contextId: context.contextId, candidateId });
+    }
     await expect(page.getByText(/Human approval requested/u)).toBeVisible();
-    await page.getByRole('button', { name: 'Review candidate for saving' }).click();
-    await expect(page.getByRole('button', { name: 'Cleared for agent to save' })).toBeDisabled();
-    await call('save_reviewed_plan', { projectId, contextId: context.contextId, candidateId });
+    if (!liveFeedback) {
+      await page.getByRole('button', { name: 'Review candidate for saving' }).click();
+      await expect(page.getByRole('button', { name: 'Cleared for agent to save' })).toBeDisabled();
+      await call('save_reviewed_plan', { projectId, contextId: context.contextId, candidateId });
+    }
     if (evidence) {
       await mkdir(evidence, { recursive: true });
       await page.screenshot({ path: resolve(evidence, 'external-agent-fixture.png'), fullPage: true });
     }
     await page.getByRole('button', { name: 'Open candidate in editor' }).click();
+    if (liveFeedback) {
+      if (!await page.getByRole('combobox', { name: 'Action', exact: true }).evaluateAll((nodes) => nodes.some((node) => node.value === 'wait-visible'))) {
+        await page.getByLabel('New action').selectOption('wait-visible');
+        await page.getByRole('button', { name: 'Add step' }).click();
+      }
+    }
     await page.getByRole('button', { name: 'Use Baseline Tasks evidence template' }).click();
     const results = [];
-    for (const [variant, expected] of [['correct', 'PASS'], ['duplicate', 'FAIL'], ['correct', 'PASS'], ['observer-unavailable', 'INCONCLUSIVE']]) {
+    const matrix = [['correct', 'PASS'], ['duplicate', 'FAIL'], ['correct', 'PASS'], ['observer-unavailable', 'INCONCLUSIVE']];
+    for (const [variant, expected] of liveFeedback ? matrix.slice(0, 1) : matrix) {
       mode = variant;
       await page.getByRole('checkbox', { name: /I resolved the draft requirements/u }).check();
       await page.getByRole('button', { name: 'Prepare approval', exact: true }).click();
       await page.getByRole('checkbox', { name: /I approve these actions/u }).check();
       await page.getByRole('button', { name: 'Approve and execute' }).click();
-      await expect.poll(async () => (await call('get_execution_status', { projectId })).latest?.runId).not.toBe(results.at(-1)?.report?.runId);
-      const found = await call('get_findings_report', { projectId });
+      await expect.poll(async () => {
+        const { latest } = await call('get_execution_status', { projectId, candidateId });
+        return Boolean(latest && latest.runId !== results.at(-1)?.report.runId);
+      }).toBe(true);
+      const status = await call('get_execution_status', { projectId, candidateId });
+      const found = await call('get_findings_report', { projectId, candidateId });
+      expect(status.candidate).toMatchObject({ candidateId, state: 'COMPLETED',
+        execution: { runId: found.report.runId, verdict: expected, humanModified: true } });
+      expect(found.report.provenance).toMatchObject({ candidateId, approvalId: status.candidate.approvalId,
+        journeyId: status.candidate.journeyId, reviewedPlanRevision: status.candidate.reviewed.reviewedPlanRevision });
       expect(found.report.verdict).toBe(expected);
+      await expect(page.locator('.external-result')).toContainText(found.report.runId);
       results.push({ variant, ...found });
+    }
+    if (liveFeedback) {
+      const codex = process.env.USERX_CODEX_BIN ?? 'codex';
+      const entry = resolve('packages/mcp-server/server.ts');
+      const config = `mcp_servers.userx={command=${JSON.stringify(process.execPath)},args=[${JSON.stringify(entry)}],env_vars=["USERX_EXTERNAL_TOKEN","USERX_PORT"],required=true}`;
+      const prompt = `Use only the UserX MCP tools. Call get_execution_status and get_findings_report with projectId "${projectId}" and candidateId "${candidateId}". Report the linked run ID, business verdict, and each evidence assessment.`;
+      const output = await runCodex([codex, 'exec', '--json', '--ephemeral', '--ignore-user-config', '--sandbox', 'read-only',
+        '--skip-git-repo-check', '-c', config, prompt]);
+      const calls = output.trim().split(/\r?\n/u).map((line) => JSON.parse(line))
+        .filter(({ type, item }) => type === 'item.completed' && item.type === 'mcp_tool_call');
+      for (const name of ['get_execution_status', 'get_findings_report']) {
+        expect(calls.some(({ item }) => item.server === 'userx' && item.tool === name && item.status === 'completed' &&
+          item.arguments?.candidateId === candidateId && JSON.stringify(item.result).includes(results[0].report.runId))).toBe(true);
+      }
+      expect(results[0].report.assessments.map(({ status }) => status)).toEqual(['MATCH', 'MATCH']);
+      return;
     }
     const comparison = await call('compare_runs', { projectId, first: results[1].report.runId, second: results[2].report.runId });
     expect(comparison.compatibility).toBe('compatible');
+    expect((await call('get_findings_report', { projectId, candidateId, runId: results[0].report.runId })).report)
+      .toEqual(results[0].report);
+    expect(new Set(results.map(({ report }) => report.provenance.approvalId)).size).toBe(results.length);
     expect(results[1].findings).toContainEqual(expect.objectContaining({ code: 'SOURCE_COUNT_MISMATCH' }));
     if (evidence) {
       await page.getByRole('button', { name: 'View results' }).click();

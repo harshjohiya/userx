@@ -3,11 +3,12 @@ import { plannerInput, validatePlan } from '../assisted-journey/plan.mjs';
 import { modelDraft } from '../assisted-journey/planning-contract.mjs';
 import { outcomeFindings } from '../assisted-journey/agent.mjs';
 import { comparisonIdentity } from '../../apps/local-dashboard/src/report.ts';
-import { planningContext } from '../mcp-server/tools.mjs';
+import { planningContext, provenance } from '../mcp-server/tools.mjs';
 import { safeText } from './model-context.mjs';
 
 const fail = (code) => { throw new Error(code); };
 const lifetime = 30 * 60 * 1000;
+const assessments = ({ decision }) => decision.assessments.map(({ ref, role, reason, check }) => ({ ref, role, reason, status: check }));
 const summary = ({ metadata, decision }) => ({ runId: metadata.runId, verdict: decision.verdict, journey: decision.journey });
 
 function observedActions(scope, inventory, completionTargets) {
@@ -33,38 +34,46 @@ function observedActions(scope, inventory, completionTargets) {
 
 const stepKey = (step) => JSON.stringify([step.action, step.path ?? step.inputId ?? step.locator?.role, step.fixture ?? step.locator?.name]);
 
-export function externalAgent({ discovery, completionTargets, command, ensureIdle, allowed, lastSeen }) {
-  let latest, shared, candidate, validation;
+export function externalAgent({ discovery, completionTargets, command, ensureIdle, allowed, lastSeen,
+  candidates, updateCandidate, lifecycle, openCandidate, reportEntries }) {
+  let latest, shared, validation;
   const fresh = (entry) => entry && entry.discovery === discovery() && entry.expires > Date.now();
   const release = (contextId) => {
     if (!fresh(shared)) fail(shared ? 'STALE_CONTEXT' : 'CONTEXT_REVIEW_REQUIRED');
     if (contextId && shared.input.contextId !== contextId) fail('STALE_CONTEXT');
     return shared;
   };
+  const byId = (id) => candidates.get(id) ?? fail('CANDIDATE_NOT_FOUND');
   const selected = (contextId, id) => {
     release(contextId);
-    if (!candidate || candidate.id !== id) fail('PLAN_REVIEW_REQUIRED');
+    const candidate = byId(id);
+    if (candidate.contextId !== contextId) fail('STALE_CONTEXT');
     return candidate;
   };
-  const approval = () => fresh(shared) && candidate?.requested
+  const approval = (candidate) => candidate?.requested && lifecycle(candidate).state === 'HUMAN_REVIEW_REQUIRED'
     ? { candidateId: candidate.id, state: 'HUMAN_REVIEW_REQUIRED' } : null;
-  const invalidate = () => { latest = shared = candidate = validation = undefined; };
-  const save = async (plan) => {
-    if (plan.journeyId) return { journeyId: plan.journeyId };
-    if (!plan.cleared) fail('PLAN_REVIEW_REQUIRED');
-    const result = await command('savejourney', { id: null, title: 'External AI candidate', plan: plan.plan });
-    plan.journeyId = result.id;
-    return { journeyId: result.id };
-  };
+  const invalidate = () => { latest = shared = validation = undefined; };
   return {
     reviewed: () => Boolean(fresh(shared)),
     async dashboard(action, payload) {
-      if (action === 'externalstate') return { enabled: allowed(), lastSeen: lastSeen(), preview: fresh(latest) ? latest.input : null,
-        inputMode: fresh(latest) ? latest.mode : null,
-        reviewed: Boolean(fresh(shared)), candidate: fresh(shared) && candidate ? {
-          id: candidate.id, actions: candidate.actions, hypotheses: candidate.hypotheses,
-          cleared: candidate.cleared, journeyId: candidate.journeyId ?? null,
-        } : null, validation: fresh(shared) ? validation ?? null : null, approval: approval() };
+      if (action === 'externalstate') {
+        const evidence = new Map(reportEntries().filter(({ origin }) => origin)
+          .map(({ report }) => [report.metadata.runId, assessments(report)]));
+        const visible = [...candidates.values()].reverse().map((candidate) => ({
+          id: candidate.id, contextId: candidate.contextId, actions: candidate.actions, hypotheses: candidate.hypotheses,
+          cleared: candidate.cleared, approvalRequested: Boolean(approval(candidate)),
+          canClear: fresh(shared) && shared.input.contextId === candidate.contextId && candidate.state === 'HUMAN_REVIEW_REQUIRED',
+          ...lifecycle(candidate), assessments: evidence.get(candidate.execution?.runId) ?? [],
+        }));
+        return { enabled: allowed(), lastSeen: lastSeen(), preview: fresh(latest) ? latest.input : null,
+          inputMode: fresh(latest) ? latest.mode : null, reviewed: Boolean(fresh(shared)),
+          candidate: visible[0] ?? null, candidates: visible, validation: fresh(shared) ? validation ?? null : null };
+      }
+      if (action === 'externalload') {
+        const candidate = byId(payload.candidateId);
+        if (candidate.contextId !== payload.contextId) fail('STALE_CONTEXT');
+        return openCandidate(candidate);
+      }
       if (!allowed()) fail('EXTERNAL_ACCESS_REQUIRED');
       ensureIdle();
       if (action === 'externalpreview') {
@@ -96,12 +105,11 @@ export function externalAgent({ discovery, completionTargets, command, ensureIdl
         invalidate();
         return { reviewed: false };
       }
-      const plan = selected(payload.contextId, payload.candidateId);
       if (action === 'externalclear') {
-        plan.cleared = true;
+        const candidate = selected(payload.contextId, payload.candidateId);
+        await updateCandidate({ ...candidate, cleared: true });
         return { cleared: true };
       }
-      if (action === 'externalload') return { plan: plan.plan };
       fail('INVALID_COMMAND');
     },
     async tool(name, args, signal) {
@@ -125,33 +133,57 @@ export function externalAgent({ discovery, completionTargets, command, ensureIdl
           validation = { valid: false, code: 'INVALID_CANDIDATE' };
           fail('INVALID_CANDIDATE');
         }
-        candidate = { id: randomUUID(), plan, actions: actions.map(({ ref }) => ({ ref, step: local.get(ref) })),
-          hypotheses: [...new Set(args.hypotheses)], cleared: false, requested: false };
+        const candidate = { id: randomUUID(), contextId: input.contextId, plan, url: scope.url,
+          actions: actions.map(({ ref }) => ({ ref, step: local.get(ref) })), hypotheses: [...new Set(args.hypotheses)],
+          cleared: false, requested: false, state: 'HUMAN_REVIEW_REQUIRED', journeyId: null, approvalId: null, execution: null };
+        await updateCandidate(candidate);
         validation = { valid: true, code: 'VALIDATED_DRAFT' };
         return { candidateId: candidate.id, valid: true, actions };
       }
       if (name === 'save_reviewed_plan' || name === 'prepare_approval_request') {
         ensureIdle();
-        const plan = selected(args.contextId, args.candidateId);
-        if (name === 'save_reviewed_plan') return save(plan);
-        plan.requested = true;
-        return approval();
+        const candidate = selected(args.contextId, args.candidateId);
+        if (name === 'save_reviewed_plan') {
+          if (candidate.journeyId) return { journeyId: candidate.journeyId };
+          if (!candidate.cleared) fail('PLAN_REVIEW_REQUIRED');
+          const { id: journeyId } = await command('savejourney', {
+            id: null, candidateId: candidate.id, title: 'External AI candidate', plan: candidate.plan,
+          });
+          return { journeyId };
+        }
+        if (!candidate.requested && candidate.state === 'HUMAN_REVIEW_REQUIRED') {
+          await updateCandidate({ ...candidate, requested: true });
+        }
+        return { candidateId: candidate.id, state: lifecycle(candidate).state };
       }
-      const { progress, reports } = await command('state', {});
-      const latestReport = reports.at(-1);
-      if (name === 'get_execution_status') return { progress, latest: latestReport ? summary(latestReport) : null, approval: approval() };
-      const reportFor = (id) => reports.find(({ metadata }) => metadata.runId === id);
+      const candidate = args.candidateId ? byId(args.candidateId) : null;
+      const reports = reportEntries();
+      const latestReport = candidate
+        ? reports.find(({ report, origin }) => report.metadata.runId === candidate.execution?.runId && origin?.candidateId === candidate.id)
+        : reports.at(-1);
+      const reportFor = (id) => reports.find(({ report, origin }) =>
+        report.metadata.runId === id && (!candidate || origin?.candidateId === candidate.id));
+      if (name === 'get_execution_status') {
+        const { progress } = await command('state', {});
+        const selected = candidate ?? [...candidates.values()].at(-1);
+        const status = selected ? lifecycle(selected) : null;
+        return { progress: candidate && !['EXECUTING', 'CANCELLING'].includes(status.state) ? 'IDLE' : progress,
+          latest: latestReport ? summary(latestReport.report) : null, approval: approval(selected), candidate: status };
+      }
       if (name === 'get_findings_report') {
-        const report = args.runId ? reportFor(args.runId) : latestReport;
-        if (!report && args.runId) fail('RUN_NOT_FOUND');
-        return { report: report ? { ...summary(report), assessments: report.decision.assessments.map(({ ref, role, reason }) =>
-          ({ ref, role, reason })) } : null, findings: report ? outcomeFindings([report]).map(({ runId, code, ref }) => ({ runId, code, ref })) : [] };
+        const entry = args.runId ? reportFor(args.runId) : latestReport;
+        if (!entry && args.runId) fail('RUN_NOT_FOUND');
+        if (!entry) return { report: null, findings: [] };
+        const { report, origin } = entry;
+        return { report: { ...summary(report), ...(origin ? { provenance: provenance.parse(origin) } : {}),
+          assessments: assessments(report) },
+          findings: outcomeFindings([report]).map(({ runId, code, ref }) => ({ runId, code, ref })) };
       }
       if (name === 'compare_runs') {
         const first = reportFor(args.first);
         const second = reportFor(args.second);
         if (!first || !second) fail('RUN_NOT_FOUND');
-        return { compatibility: comparisonIdentity(first, second), first: summary(first), second: summary(second) };
+        return { compatibility: comparisonIdentity(first.report, second.report), first: summary(first.report), second: summary(second.report) };
       }
       fail('INVALID_COMMAND');
     },

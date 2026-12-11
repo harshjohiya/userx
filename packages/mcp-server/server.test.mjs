@@ -91,6 +91,15 @@ test('stdio uses reviewed context, rejects unauthorized calls, and never reaches
   controller.abort();
   await assert.rejects(client.callTool({ name: 'submit_candidate', arguments: proposal }, undefined, { signal: controller.signal }));
   assert.equal((await dashboard('externalstate', {})).candidate.id, candidateId);
+  const later = (await other.callTool({ name: 'submit_candidate', arguments: proposal })).structuredContent.candidateId;
+  assert.notEqual(candidateId, later);
+  const exactStatus = (await call('get_execution_status', { ...args, candidateId })).structuredContent;
+  assert.equal(exactStatus.candidate.state, 'SAVED');
+  assert.equal(exactStatus.candidate.journeyId, first.journeyId);
+  assert.equal(exactStatus.approval, null);
+  assert.equal((await call('get_execution_status', { ...args, candidateId: later })).structuredContent.candidate.state, 'HUMAN_REVIEW_REQUIRED');
+  assert.deepEqual((await call('get_findings_report', { ...args, candidateId })).structuredContent, { report: null, findings: [] });
+
   await discover();
   await error('submit_candidate', proposal, 'STALE_CONTEXT');
   assert.equal((await call('get_execution_status')).structuredContent.latest, null);
