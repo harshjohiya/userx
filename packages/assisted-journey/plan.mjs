@@ -1,3 +1,4 @@
+import { adaptiveScope, readControl } from './adaptive-policy.mjs';
 import { classifyEvidence } from '../outcome-core/src/evidence.ts';
 import { createHash } from 'node:crypto';
 
@@ -50,7 +51,7 @@ function authorizedUrl(value, staging, code) {
 
 export function validateSession(raw) {
   const code = 'INVALID_SESSION';
-  const extra = ['inputs', 'selects', 'routeParams', 'controls'].filter((key) => raw && Object.hasOwn(raw, key));
+  const extra = ['inputs', 'selects', 'routeParams', 'controls', 'adaptive'].filter((key) => raw && Object.hasOwn(raw, key));
   const session = shape(raw, ['schemaVersion', 'authorized', 'staging', 'url', 'workflowId', 'contractRevision',
     'objective', 'pages', 'requests', 'labels', 'clicks', 'fileInputs', 'fixtureModule', ...extra], code);
   if (session.schemaVersion !== 1 || session.authorized !== true || typeof session.staging !== 'boolean' ||
@@ -107,13 +108,14 @@ export function validateSession(raw) {
   for (const values of [inputs, selects, controls.map(({ name }) => ({ id: name }))]) {
     if (new Set(values.map(({ id }) => id)).size !== values.length) reject(code);
   }
-  return { schemaVersion: 1, authorized: true, staging: session.staging, url: url.href, workflowId: session.workflowId,
+  const scope = { schemaVersion: 1, authorized: true, staging: session.staging, url: url.href, workflowId: session.workflowId,
     contractRevision: session.contractRevision, objective: string(session.objective, 320, code), pages, requests,
     labels, clicks, fileInputs, fixtureModule: session.fixtureModule,
     ...(extra.includes('routeParams') ? { routeParams } : {}),
     ...(extra.includes('inputs') ? { inputs } : {}),
     ...(extra.includes('selects') ? { selects } : {}),
     ...(extra.includes('controls') ? { controls } : {}) };
+  return session.adaptive === undefined ? scope : { ...scope, adaptive: adaptiveScope(session.adaptive, scope) };
 }
 
 export function bindFixturePath(path, scope, parameters) {
@@ -145,6 +147,12 @@ function validateStep(raw, scope) {
     if (!bindings?.some((entry) => entry.id === inputId && entry.entries.some(({ id }) => id === fixture))) reject(code);
     return { action, inputId, fixture };
   }
+  if (action === 'read-click') {
+    const { locator } = shape(raw, ['action', 'locator'], code);
+    const { role, name } = shape(locator, ['role', 'name'], code);
+    if (!scope.pages.some((page) => readControl(scope, page, { role, name }))) reject(code);
+    return { action, locator: { role, name } };
+  }
   if (action !== 'click' && action !== 'wait-visible') reject(code);
   const { locator } = shape(raw, ['action', 'locator'], code);
   const { role, name } = shape(locator, ['role', 'name'], code);
@@ -164,6 +172,10 @@ export function validatePlan(raw, scope, { approved = false, draftOnly = false }
   const clicks = steps.filter(({ action }) => action === 'click');
   if (!steps.length || steps[0].action !== 'navigate' || clicks.length > 1 ||
       (clicks.length === 1 && !draftOnly && !scope.requests.some(({ method }) => method === 'POST'))) reject(code);
+  if (clicks.length) {
+    const submitIndex = steps.indexOf(clicks[0]);
+    if (steps.slice(submitIndex + 1).some(({ action }) => action === 'read-click')) reject(code);
+  }
   const unknowns = descriptions(plan.unknowns);
   const expected = list(plan.expected, 12, code);
   if (expected.length) {

@@ -8,6 +8,8 @@ import { classifyEvidence } from '../outcome-core/src/evidence.ts';
 import { parseExecutionDiagnostic } from '../../apps/local-dashboard/src/execution.ts';
 import { parseLabels, parseReport } from '../../apps/local-dashboard/src/report.ts';
 import { outcomeFindings } from '../assisted-journey/agent.mjs';
+import { adaptiveAgent } from './adaptive-agent.mjs';
+import { adaptiveTools, personas } from '../mcp-server/adaptive-tools.mjs';
 import { externalAgent } from './external-agent.mjs';
 import { provenance } from '../mcp-server/tools.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -38,6 +40,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
   let preview;
   let review;
   let active;
+  let adaptive;
   const reports = (stored?.reports ?? []).flatMap((entry) => {
     try {
       const report = parseReport(JSON.stringify(entry.report));
@@ -84,7 +87,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
     return plan;
   };
   const scopeFor = (revision) => validateSession({ ...discovered.scope, contractRevision: revision });
-  const ensureIdle = () => { if (active) fail('BUSY'); };
+  const ensureIdle = () => { if (active || adaptive?.running()) fail('BUSY'); };
   const task = (stage, work, candidateId) => {
     ensureIdle();
     const controller = new AbortController();
@@ -152,11 +155,31 @@ export function createSession(project, model, hooks = {}, storage, access) {
       return { plan: validated, url: scope.url, title: draft?.title ?? 'External AI candidate', journeyId: candidate.journeyId };
     });
   };
+  const reportEntries = () => reports.map((entry) => ({ ...entry, report: publicReport(entry.report) }));
+  const updateCandidate = (candidate) => task('SAVING', () => write(candidate));
+  adaptive = adaptiveAgent({ scope: base, fixture, allowed: () => Boolean(access?.allowed(id)),
+    ensureIdle: () => { if (active) fail('BUSY'); }, acquire: access?.acquireExploration, persist,
+    history: stored?.explorations, reports: reportEntries, limits: hooks.adaptiveLimits,
+    async createCandidate(contextId, steps, exploration, link) {
+      const plan = validatePlan({ schemaVersion: 1, workflowId: base.workflowId, contractRevision: base.contractRevision,
+        objective: base.objective, steps, preconditions: [], uiOutcomes: [], savedEvidence: [],
+        unknowns: ['Review the observed interactions and declare trusted outcome expectations.'], expected: [] }, base);
+      const candidate = { id: randomUUID(), contextId, plan, url: base.url, exploration,
+        actions: plan.steps.map((step, index) => ({ ref: `action-${index + 1}`, step })), hypotheses: [],
+        cleared: false, requested: true, state: 'HUMAN_REVIEW_REQUIRED', journeyId: null, approvalId: null, execution: null };
+      await task('SAVING', () => write(candidate, (entry) => link(entry, candidate.id)));
+      return candidate.id;
+    },
+  });
   const external = externalAgent({ discovery: () => discovered, completionTargets, command, ensureIdle,
     allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null,
-    candidates, lifecycle, openCandidate, updateCandidate: (candidate) => task('SAVING', () => write(candidate)),
-    reportEntries: () => reports.map((entry) => ({ ...entry, report: publicReport(entry.report) })) });
+    candidates, lifecycle, openCandidate, updateCandidate, reportEntries });
   async function command(action, payload) {
+    if (['adaptivestate', 'adaptivepreview', 'adaptiverelease', 'adaptivecancel'].includes(action)) {
+      exact(payload, action === 'adaptivepreview' ? ['persona'] : action === 'adaptiverelease' ? ['reviewId'] : []);
+      if (action === 'adaptivepreview' && !personas.safeParse(payload.persona).success) fail('INVALID_COMMAND');
+      return adaptive.dashboard(action, payload);
+    }
     if (['externalstate', 'externalpreview', 'externalrelease', 'externalrevoke', 'externalclear', 'externalload'].includes(action)) {
       exact(payload, ['externalclear', 'externalload'].includes(action) ? ['contextId', 'candidateId'] :
         action === 'externalrelease' ? ['contextId'] : action === 'externalpreview' ? ['mode'] : []);
@@ -171,6 +194,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
       exact(payload, []);
       if (action === 'cancel') {
         active?.controller.abort();
+        adaptive.cancel();
         if (active) active.stage = 'CANCELLING';
       }
       return state();
@@ -359,10 +383,13 @@ export function createSession(project, model, hooks = {}, storage, access) {
     fail('INVALID_COMMAND');
   }
   let executionError;
-  return { capabilities, external, async command(action, payload) {
+  return { capabilities, external: { ...external, tool: (name, args, signal) => Object.hasOwn(adaptiveTools, name)
+    ? adaptive.tool(name, args, signal) : external.tool(name, args, signal) }, async command(action, payload) {
     const result = await command(action, payload);
     return action === 'state' && executionError ? { ...result, error: executionError } : result;
-  }, busy: () => Boolean(active), cancel: () => active?.controller.abort(), settle: () => active?.done };
+  }, busy: () => Boolean(active) || adaptive.running(),
+    cancel: () => { active?.controller.abort(); adaptive.cancel(); },
+    settle: () => Promise.allSettled([active?.done, adaptive.settle()]) };
 }
 
 function fieldDiagnostics(source, observation, index) {

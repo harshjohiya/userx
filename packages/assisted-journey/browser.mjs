@@ -1,3 +1,5 @@
+import { adaptiveReadBoundary } from './adaptive-transport.mjs';
+import { readClick } from './adaptive-policy.mjs';
 import { chromium, errors } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bindFixturePath, reviewedDiscovery } from './plan.mjs';
@@ -49,6 +51,7 @@ export async function withPage(scope, seed, discovery, signal, body, exploration
       }
     });
     const page = await context.newPage();
+    if (exploration) context.on('page', (opened) => { void opened.close().catch(() => {}); });
     page.setDefaultTimeout(7_000);
     const write = { armed: false, started: false, finished: false, accepted: false, competing: false };
     await context.routeWebSocket('**/*', (socket) => socket.close());
@@ -58,7 +61,7 @@ export async function withPage(scope, seed, discovery, signal, body, exploration
       try {
         const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
           mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
-        if (exploration) {
+        if (exploration && (!exploration.approvedReplay || (!write.armed && !write.started))) {
           if (!exploration.allow(request)) return await route.abort('blockedbyclient');
           const { status, headers, body } = await exploration.read(request);
           if (status >= 300 && status < 400) {
@@ -186,7 +189,7 @@ export async function discover(scope, seed = {}, signal, { multiple = false } = 
 }
 
 const handledFailures = new Set(['NAVIGATION_BLOCKED', 'INVALID_SYNTHETIC_ASSET',
-  'COMPETING_SUBMIT', 'SUBMIT_NOT_OBSERVED', 'SUBMIT_REJECTED']);
+  'COMPETING_SUBMIT', 'SUBMIT_NOT_OBSERVED', 'SUBMIT_REJECTED', 'ACTION_NOT_PERMITTED', 'READ_BOUNDARY_BLOCKED']);
 
 function executionReason(action, error) {
   if (handledFailures.has(error?.message)) return error.message;
@@ -212,11 +215,16 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
         const seed = await fixture.setup('execution', signal);
         begin('browser-setup');
         const bound = boundScope(scope, seed);
+        const replay = plan.steps.some(({ action }) => action === 'read-click')
+          ? adaptiveReadBoundary(scope, seed, signal, performance.now() + workflowLimits.journeyMs) : undefined;
+        if (replay) replay.approvedReplay = true;
         return await withPage(bound.active, seed, false, signal, async (page, write) => {
           for (const [index, step] of plan.steps.entries()) {
             begin(step.action, index + 1);
             if (signal.aborted) throw new Error('BROWSER_CANCELLED');
+            if (replay && !write.started && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
             if (step.action === 'navigate') await navigate(page, bound.active, bound.bind(step.path));
+            else if (step.action === 'read-click') await readClick(page, scope, step.locator);
             else if (step.action === 'attach') {
               const asset = seed.assets?.[step.fixture];
               if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
@@ -233,6 +241,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               const target = control ? page.locator(control.selector) : page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
               if (step.action === 'click') {
                 await target.click({ trial: true });
+                if (replay && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
                 write.armed = true;
                 await target.click();
                 const deadline = performance.now() + submitMs;
@@ -245,6 +254,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
             }
           }
+          if (replay && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
           if (write.accepted && fixture.afterJourney) {
             begin('post-submit-fixture');
             await fixture.afterJourney(seed, signal);
@@ -257,7 +267,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
           }
           if (write.competing) throw new Error('COMPETING_SUBMIT');
           return { seed, ui };
-        });
+        }, replay);
       } catch (error) {
         onExecution?.({ ...operation, reason: executionReason(operation.action, error) });
         throw error;

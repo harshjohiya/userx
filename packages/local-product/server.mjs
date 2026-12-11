@@ -55,7 +55,14 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       !external.projects.length || external.projects.length > 24 ||
       external.projects.some((id) => !/^[a-z][a-z0-9-]{0,63}$/u.test(id)))) throw new Error('INVALID_EXTERNAL_CONFIGURATION');
   const recent = new Map();
-  const access = { allowed: (id) => external?.projects.includes(id), lastSeen: (id) => recent.get(id) };
+  let exploring = false;
+  const access = { allowed: (id) => external?.projects.includes(id), lastSeen: (id) => recent.get(id),
+    acquireExploration() {
+      if (exploring) throw new Error('BUSY');
+      exploring = true;
+      return () => { exploring = false; };
+    },
+  };
   if (project) sessions.set(project.id, createSession(project, model, hooks, undefined, access));
   else {
     for (const profile of profiles.values()) {

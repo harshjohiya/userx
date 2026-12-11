@@ -28,7 +28,7 @@ Use `-DashboardOnly` to start without opening Codex. Copy the connection command
 
 The connection command uses a Windows user-encrypted credential under ignored `.artifacts`. Each launch generates a fresh credential. No shared shell environment or global Codex configuration is required. In Codex, `/mcp` shows the active server.
 
-Use `-Port`, `-FixturePort`, or `-Workspace` to select another local port or workspace. For an already running authorized application, use `-NoFixture` with `-ProjectRegistry` and a comma-separated `-Projects` allowlist. The default external allowlist contains only `baseline-tasks`. A workspace uses one local server at a time. UserX automatically recovers a lock whose recorded local process has exited, including the previous PID-only lock format. Active, unknown and foreign-host locks remain in place. Use a local filesystem for the workspace.
+Use `-Port`, `-FixturePort`, or `-Workspace` to select another local port or workspace. For an already running authorized application, use `-NoFixture` with `-ProjectRegistry` and a comma-separated `-Projects` allowlist. The default external allowlist contains the two loopback fixtures, `baseline-tasks` and `adaptive-tasks`. A workspace uses one local server at a time. UserX automatically recovers a lock whose recorded local process has exited, including the previous PID-only lock format. Active, unknown and foreign-host locks remain in place. Use a local filesystem for the workspace.
 
 ### Claude Code
 
@@ -48,6 +48,52 @@ claude --strict-mcp-config --mcp-config $mcpFile
 
 Use `/mcp` to check the connection. `node.exe` is launched directly. [Official Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
+### Try adaptive exploration
+
+1. Start UserX with the Windows launcher above. Select **Adaptive Tasks (Synthetic)**, open **External AI Agent**, and choose a persona under **Adaptive exploration**.
+2. Click **Preview exploration context**. Review the objective, shareable control catalog, and local browser read boundaries. Click **Share reviewed exploration context** and give Codex the displayed project and review ID.
+3. Ask Codex to start exploration, try **Quick task setup**, recover from the dead end, and find the task form. Ask it to use the latest revision and action references after each observation. At **Add task**, have it propose the mutation and create a candidate using the observed path and the proposal reference.
+4. Click **Review adaptive candidate**. Inspect the replayed interactions, choose **Use Baseline Tasks evidence template**, prepare the approval, and click **Approve and execute** after confirming the exact plan. Ask Codex for the linked evidence with `get_findings_report` and the candidate ID. The adaptive timeline records findings, supporting observations, and the path that led to them.
+
+Try this prompt.
+
+> Use UserX MCP to start exploration for `adaptive-tasks` with review ID `<review ID>`. Investigate Quick task setup and recover through an available action. Observe after each action until the task form is visible. Propose Add task and create a candidate including that proposal. Report observed findings and hypotheses separately.
+
+Each project needs a trusted synthetic integration with an explicit adaptive control, document and read-route catalog. The agent receives the reviewed objective, persona, registered control names, scoped observations and opaque action references. Page content, URLs, selectors, input values and observer credentials stay local. Menus, tabs, and dialogs can reveal new eligible controls from the reviewed catalog. UserX allows one interactive exploration browser per service, up to 10 proposals and 120 seconds per session, with a 45-second idle timeout. Use **Cancel exploration** to close the browser and revoke the released session data. A restart keeps the local timeline and candidate while requiring fresh context review for further browser access.
+
+Registration explicitly declares approved read interactions and routes. UserX checks the control, location, observation revision, and network boundary on each interaction. The offline browser can only use the approved same-origin read transport, which rejects redirects. The selected mutation and registered synthetic text fields are passed to the existing single-write approval flow. Run reports still use the deterministic evidence engine. Adaptive replay is scoped to registered pages and controls with stable roles and names. The current slice uses exact document paths and a bounded request catalog.
+
+### Reproduce the adaptive comparison
+
+Use a free fixture and dashboard test port if the launcher is already running. The test uses an isolated fixture, simulates dashboard review and approval, and writes sanitized comparison data and screenshots into ignored artifacts when the evidence directory is set.
+
+```powershell
+npm --prefix apps/local-dashboard run build
+$env:USERX_DASHBOARD_TEST_PORT = '46379'
+$env:USERX_ADAPTIVE_FIXTURE_PORT = '46397'
+$env:USERX_ADAPTIVE_EVIDENCE_DIR = '.artifacts/adaptive-live'
+$shim = (Get-Command codex.cmd).Source
+$env:USERX_CODEX_BIN = Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent $shim) 'node_modules/@openai/codex') -Recurse -Filter codex.exe |
+  Select-Object -First 1 -ExpandProperty FullName
+$env:USERX_LIVE_ADAPTIVE = '1'
+node node_modules/@playwright/test/cli.js test --config=playwright.dashboard.config.mjs adaptive.spec.mjs
+```
+
+For an installation with `codex.exe` on PATH, use `(Get-Command codex.exe).Source` for `USERX_CODEX_BIN`. The live test uses the existing Codex login. Omitting `USERX_LIVE_ADAPTIVE` runs the scripted MCP regression through the same browser and approval boundaries.
+
+In one Windows evaluation, both planners used the same fixture, reviewed controls, read boundary, and ten-proposal budget. The static planner used the initial observation. The adaptive Codex prompt asked it to try the decoy route first, then find the task form.
+
+| Measure | Static deterministic planner | Adaptive Codex |
+| --- | --- | --- |
+| Task form reached | No | Yes |
+| Proposals | 0 after the initial navigation | 6, including one unexecuted write proposal |
+| Invalid / repeated proposals | 0 / 0 | 0 / 0 |
+| Dashboard context releases | 1 | 1 |
+| Observation findings | Ambiguous control | Ambiguous control, navigation dead end, unexpected dialog |
+| Elapsed in the exploration harness | 0.35 s | 27.57 s |
+
+Codex called nine MCP tools in that run. It started the session, made six proposals, created the candidate, and retrieved the timeline. Two separately approved replays used the trusted refreshed UI and independent saved-state observers. The normal replay returned **PASS**, with both sources matching. The seeded duplicate returned **FAIL**, with a matching UI and a saved-state mismatch. The latter finding references the approved run. These are synthetic control results from one evaluation.
+
 ### Send a test journey
 
 1. In **External AI Agent**, choose **Structural aliases** or **Reviewed synthetic labels**. Use **Discover and preview context**, inspect the JSON, and click **Share reviewed context**.
@@ -61,7 +107,7 @@ The create-proposal retry example illustrates the trust boundary. An agent can s
 
 ## Contract and scope
 
-- Ten strict MCP tools cover project discovery, reviewed context, candidate submission, human-reviewed saving, approval requests, status, report summaries, and run comparison. The dashboard starts browser discovery. Unregistered discovery projects can be enumerated when allowlisted. Plan handoff requires a trusted local registration.
+- The static MCP tools cover project discovery, reviewed context, candidate submission, human-reviewed saving, approval requests, status, report summaries, and run comparison. The dashboard starts browser discovery. Unregistered discovery projects can be enumerated when allowlisted. Plan handoff requires a trusted local registration.
 - Context exposes bounded registered actions and synthetic fixture identifiers. Structural mode uses aliases. Semantic mode releases only the reviewed synthetic objective and registered labels and identifiers. The bridge excludes URLs, selectors, fixture values, raw page text, authentication material, traces, environment data and raw observer records.
 - `packages/assisted-journey/planning-contract.mjs` defines the portable draft and shared normalization used by the application-map planner, external agents and Anthropic integration. Future providers can produce the same draft envelope. MCP plan evidence stays empty until the human declares it in the existing editor. Proposed findings are bounded hypothesis codes. Free-text model notes are discarded at the bridge.
 - Connection status reflects recent tool activity. Shared context lives in the service instance and must be reviewed again after restart. Candidate lifecycle, saved drafts and linked reports are kept in the local workspace. An interrupted save may finish after the client disconnects. Retrying the same reviewed candidate returns the existing saved ID.

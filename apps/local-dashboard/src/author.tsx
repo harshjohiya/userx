@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ExternalAgent } from './external-agent';
+import { AdaptiveExploration } from './adaptive-exploration';
+import { ExternalAgent, type CandidateDraft } from './external-agent';
 
 type Scalar = string | number | boolean | null;
 type Source = { id: string; role: 'ui' | 'saved'; count: number; fields: Record<string, Scalar> };
 type Step = { action: 'navigate'; path: string } | { action: 'attach' | 'fill' | 'select'; inputId: string; fixture: string }
-  | { action: 'click' | 'wait-visible'; locator: { name: string; role: string } };
+  | { action: 'click' | 'read-click' | 'wait-visible'; locator: { name: string; role: string } };
 export type Plan = { schemaVersion: 1; workflowId: string; contractRevision: string; objective: string; steps: Step[];
   preconditions: string[]; uiOutcomes: string[]; savedEvidence: string[]; unknowns: string[]; expected: Source[] };
 type Locator = { name: string; role: string };
@@ -12,7 +13,7 @@ type Binding = { id: string; selector: string; entries: { id: string; value: str
 type Project = { id: string; name: string; url: string; objective: string; contractRevision: string; workflowId: string;
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
   inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
-  completionTargets?: Locator[]; discovery?: boolean;
+  adaptive?: { controls: (Locator & { interaction?: string })[] }; completionTargets?: Locator[]; discovery?: boolean;
   explorationBounds?: { pages: number; depth: number; seconds: number; requests: number; scripts: boolean; reads: string[] };
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
 export type ProjectSettings = { id: string; name: string; url: string; profileId: string | null; boundaries?: object };
@@ -31,11 +32,12 @@ type Status = { progress: string; reports: unknown[]; labels: unknown; diagnosti
 const readable = (code: string) => code.toLowerCase().replaceAll('_', ' ').replace(/^./u, (initial) => initial.toUpperCase());
 const roles = ['heading', 'button', 'link', 'textbox', 'checkbox', 'combobox'];
 const actions = { navigate: 'Navigate', attach: 'Attach synthetic file', fill: 'Fill synthetic text',
-  select: 'Select declared option', click: 'Submit with button', 'wait-visible': 'Wait for visible control' };
+  select: 'Select declared option', click: 'Submit with button', 'read-click': 'Activate read-only control', 'wait-visible': 'Wait for visible control' };
 const available = (project: Project) => Object.entries(actions).filter(([action]) =>
   (action !== 'attach' || project.fileInputs.length) && (action !== 'fill' || project.inputs?.length) &&
   (action !== 'select' || project.selects?.length) && (action !== 'click' || project.clicks.length) &&
-  (action !== 'wait-visible' || project.labels.length));
+  (action !== 'read-click' || readControls(project).length) && (action !== 'wait-visible' || project.labels.length));
+const readControls = (project: Project) => (project.adaptive?.controls ?? []).filter(({ interaction }) => interaction === 'read');
 const errors: Record<string, string> = {
   INVALID_PLAN: 'Check the plan and evidence fields. Start with a navigation step.',
   INVALID_STEP: 'Choose a registered locator, fixture or page.',
@@ -68,6 +70,7 @@ function newStep(action: Step['action'], project: Project): Step {
     const field = (action === 'fill' ? project.inputs : project.selects)![0];
     return { action, inputId: field.id, fixture: field.entries[0].id };
   }
+  if (action === 'read-click') { const { role, name } = readControls(project)[0]; return { action, locator: { role, name } }; }
   if (action === 'wait-visible' && project.completionTargets?.length) return { action, locator: project.completionTargets[0] };
   return { action, locator: action === 'click' ? { role: 'button', name: project.clicks[0] } : { role: 'heading', name: project.labels[0] } };
 }
@@ -94,6 +97,13 @@ function StepEditor({ step, project, update }: { step: Step; project: Project; u
           {fields.find(({ id }) => id === step.inputId)?.entries.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
       </>;
     })()}
+    {step.action === 'read-click' && <label>Read-only control<select
+      value={readControls(project).findIndex(({ role, name }) => role === step.locator.role && name === step.locator.name)}
+      onChange={(event) => {
+        const { role, name } = readControls(project)[Number(event.target.value)];
+        update({ ...step, locator: { role, name } });
+      }}>{readControls(project).map(({ role, name }, index) =>
+        <option value={index} key={index}>{name} ({role})</option>)}</select></label>}
     {step.action === 'wait-visible' && project.completionTargets?.length ? (() => {
       const targets = project.completionTargets;
       const selected = targets.findIndex((target) => step.locator.role === target.role && step.locator.name === target.name);
@@ -259,6 +269,11 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
     [steps[index], steps[index + offset]] = [steps[index + offset], steps[index]];
     changePlan({ steps });
   }
+  function loadCandidate(draft: CandidateDraft, id: string) {
+    setPlan(draft.plan); setRevision(draft.plan.contractRevision); setObjective(draft.plan.objective); setUrl(draft.url);
+    setInventory(undefined); setPreview(undefined); setTitle(draft.title);
+    setDraftId(draft.journeyId); setCandidateId(id); setDraftSource('external'); setResolved(false); clearReview();
+  }
   const active = Boolean(busy) || progress !== 'IDLE';
   return <div className="author-body">
     <div className="page-title author-title">{!externalMode && <div><p className="eyebrow">Journey studio</p><h1>Author a workflow</h1>
@@ -269,11 +284,9 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
       {active && <button className="secondary-button" onClick={() => void command<Status>(connection, 'cancel', {})
         .then(({ progress }) => setProgress(progress)).catch(() => setError('Cancellation request failed.'))}>Cancel operation</button>}</div>
     {error && <p className="author-error" role="alert">{error}</p>}
-    {externalMode && <>{projectEditor}<ExternalAgent connection={connection} busy={active} load={(draft, id) => {
-      setPlan(draft.plan); setRevision(draft.plan.contractRevision); setObjective(draft.plan.objective); setUrl(draft.url);
-      setInventory(undefined); setPreview(undefined); setTitle(draft.title);
-      setDraftId(draft.journeyId); setCandidateId(id); setDraftSource('external'); setResolved(false); clearReview();
-    }} /></>}
+    {externalMode && <>{projectEditor}
+      {project.adaptive && <AdaptiveExploration connection={connection} load={loadCandidate} />}
+      <ExternalAgent connection={connection} busy={active} load={loadCandidate} /></>}
     <fieldset className={externalMode ? 'author-layout external-editor' : 'author-layout'} disabled={active}
       hidden={externalMode && !candidateId}>
       {!externalMode && <div className="author-context">

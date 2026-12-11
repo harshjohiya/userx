@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 const initial = () => ({ schemaVersion: 1, projects: [] });
-const project = () => ({ revisions: [], reports: [], journeys: [], candidates: [] });
+const project = () => ({ revisions: [], reports: [], journeys: [], candidates: [], explorations: [] });
 const limit = 4 * 1024 * 1024;
 
 export async function openWorkspace(file) {
@@ -72,7 +72,8 @@ async function loadWorkspace(file, unlock) {
     if (!entry?.settings || typeof entry.settings.id !== 'string' || ids.has(entry.settings.id) ||
         !Array.isArray(entry.revisions) || entry.revisions.length > 100 || !Array.isArray(entry.reports) || entry.reports.length > 60 ||
         !Array.isArray(entry.journeys) || entry.journeys.length > 60 ||
-        (entry.candidates !== undefined && (!Array.isArray(entry.candidates) || entry.candidates.length > 60))) throw new Error('INVALID_WORKSPACE');
+        (entry.candidates !== undefined && (!Array.isArray(entry.candidates) || entry.candidates.length > 60)) ||
+        (entry.explorations !== undefined && (!Array.isArray(entry.explorations) || entry.explorations.length > 8))) throw new Error('INVALID_WORKSPACE');
     ids.add(entry.settings.id);
   }
   let writes = Promise.resolve();

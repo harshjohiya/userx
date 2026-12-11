@@ -206,3 +206,8 @@ th:first-child, td:first-child { padding-left: 17px; }
 .external-controls > label { display: grid; gap: 5px; max-width: 28rem; margin: 12px 0; }
 .author-layout.external-editor { grid-template-columns: minmax(0, 1fr); }
 .author-layout.external-editor[hidden] { display: none; }
+.adaptive-body { padding: 0 16px 16px; }
+.adaptive-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.adaptive-body li { overflow-wrap: anywhere; }
+.adaptive-body .author-inline { padding: 8px 0; }
+@media (max-width: 880px) { .adaptive-grid { grid-template-columns: minmax(0, 1fr); } }

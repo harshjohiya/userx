@@ -62,6 +62,7 @@ export function externalAgent({ discovery, completionTargets, command, ensureIdl
         const visible = [...candidates.values()].reverse().map((candidate) => ({
           id: candidate.id, contextId: candidate.contextId, actions: candidate.actions, hypotheses: candidate.hypotheses,
           cleared: candidate.cleared, approvalRequested: Boolean(approval(candidate)),
+          exploration: candidate.exploration ?? null,
           canClear: fresh(shared) && shared.input.contextId === candidate.contextId && candidate.state === 'HUMAN_REVIEW_REQUIRED',
           ...lifecycle(candidate), assessments: evidence.get(candidate.execution?.runId) ?? [],
         }));

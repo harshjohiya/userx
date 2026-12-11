@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { adaptiveMutations } from './adaptive-tools.mjs';
 import { bridgeErrors, tools } from './tools.mjs';
 
 const port = Number(process.env.USERX_PORT ?? 4179);
@@ -11,7 +12,7 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65535 || !token || !/^[a-f
 
 const server = new McpServer({ name: 'userx', version: '0.1.0' });
 for (const [name, [description, inputSchema, outputSchema]] of Object.entries(tools)) {
-  const changesDraft = ['submit_candidate', 'save_reviewed_plan', 'prepare_approval_request'].includes(name);
+  const changesDraft = ['submit_candidate', 'save_reviewed_plan', 'prepare_approval_request'].includes(name) || adaptiveMutations.has(name);
   server.registerTool(name, { description, inputSchema, outputSchema,
     annotations: { readOnlyHint: !changesDraft, destructiveHint: false, openWorldHint: false } }, async (args, { signal }) => {
     try {

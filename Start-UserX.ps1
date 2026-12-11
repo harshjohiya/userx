@@ -4,7 +4,7 @@ param(
     [Parameter(ParameterSetName = 'Start')][ValidateRange(1, 65535)][int]$FixturePort = 4178,
     [Parameter(ParameterSetName = 'Start')][string]$Workspace = '.artifacts/userx-workspace/workspace.json',
     [Parameter(ParameterSetName = 'Start')][string]$ProjectRegistry = 'examples/local-projects/with-baseline-tasks.mjs',
-    [Parameter(ParameterSetName = 'Start')][ValidatePattern('^[a-z][a-z0-9-]{0,63}(,[a-z][a-z0-9-]{0,63})*$')][string]$Projects = 'baseline-tasks',
+    [Parameter(ParameterSetName = 'Start')][ValidatePattern('^[a-z][a-z0-9-]{0,63}(,[a-z][a-z0-9-]{0,63})*$')][string]$Projects = 'baseline-tasks,adaptive-tasks',
     [Parameter(ParameterSetName = 'Start')][switch]$DashboardOnly,
     [Parameter(ParameterSetName = 'Start')][switch]$NoFixture,
     [Parameter(ParameterSetName = 'Start')][switch]$NoBrowser,
