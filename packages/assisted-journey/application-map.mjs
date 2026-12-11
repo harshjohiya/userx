@@ -5,7 +5,7 @@ import { discoveryTransport } from './discovery-transport.mjs';
 export const discoveryLimits = Object.freeze({ pages: 8, requests: 80, depth: 3, seconds: 20 });
 export const simplePath = /^\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._~-]*(?:\/[a-zA-Z0-9_-][a-zA-Z0-9._~-]*)*)?$/u;
 
-function discoverySeed(config, origin) {
+export function discoverySeed(config, origin) {
   if (!config.auth) return undefined;
   let credentials;
   try { credentials = JSON.parse(process.env[config.auth.environment]); } catch { throw new Error('LOCAL_FIXTURE_REQUIRED'); }
@@ -15,7 +15,7 @@ function discoverySeed(config, origin) {
   return config.auth.cookie + '=' + value;
 }
 
-async function mapPage(page, allowedPages) {
+export async function mapPage(page, allowedPages) {
   const candidate = await page.evaluate((allowed) => {
     const clean = (value, limit = 90) => (value ?? '').replace(/[\x00-\x1f\x7f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, limit);
     const visible = (node) => node && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
@@ -48,27 +48,35 @@ async function mapPage(page, allowedPages) {
         disabled: node.matches(':disabled,[aria-disabled="true"],[aria-disabled="true"] *') || node.readOnly === true,
         form: forms.includes(node.form) ? forms.indexOf(node.form) : null,
         submit: ['submit', 'image'].includes(type) && Boolean(node.form),
+        target: node instanceof HTMLAnchorElement ? target(node.href) : null,
         options: tag === 'SELECT' ? [...node.options].slice(0, 12).map((option) => ({ label: clean(option.label), disabled: option.matches(':disabled') })) : [],
       }];
     });
-    const navigation = [...document.querySelectorAll('a[href]')].filter(visible).flatMap((node) => {
+    const proposed = [...document.querySelectorAll('a[href]')].filter(visible).flatMap((node) => {
       const path = target(node.href);
-      return allowed.includes(path) ? [{ path, label: named(node) }] : [];
+      return path ? [{ path, label: named(node) }] : [];
     }).slice(0, 48);
+    const navigation = proposed.filter(({ path }) => allowed.includes(path));
+    const suggestedPaths = [...new Set(proposed.map(({ path }) => path))];
     const links = [...new Set(navigation.map(({ path }) => path))];
     const validation = [...document.querySelectorAll('[role="alert"],[aria-invalid="true"],[aria-live]')]
       .filter(visible).slice(0, 12).map((node) => clean(node.matches('input,textarea,select') ? node.validationMessage || named(node) : node.textContent, 140)).filter(Boolean);
     const landmarks = [...document.querySelectorAll('main,nav,header,footer,aside,[role="region"]')]
       .filter(visible).slice(0, 12).map((node) => ({ element: node.tagName.toLowerCase(), name: clean(node.getAttribute('aria-label')) }));
-    return { title: clean(document.title), landmarks, controls, links, navigation, validation,
+    const declaredResources = [...document.querySelectorAll('script[src],link[rel="stylesheet"][href],img[src]')].slice(0, 30)
+      .flatMap((node) => {
+        const path = target(node.src || node.href);
+        return path ? [{ path, type: node.tagName === 'SCRIPT' ? 'script' : node.tagName === 'LINK' ? 'stylesheet' : 'image' }] : [];
+      });
+    return { declaredResources, authenticationForm: Boolean(document.querySelector('input[type=password]')), title: clean(document.title), landmarks, controls, links, navigation, suggestedPaths, validation,
       forms: forms.map((form) => ({ method: form.method.toUpperCase(), path: target(form.action), controls: form.elements.length })) };
   }, allowedPages);
-  for (const control of candidate.controls) {
-    control.locatorMatches = control.name && roles.includes(control.role)
+  const controls = await Promise.all(candidate.controls.map(async (control) => {
+    const locatorMatches = control.name && [...roles, 'tab', 'menuitem', 'dialog'].includes(control.role)
       ? await page.getByRole(control.role, { name: control.name, exact: true }).count() : 0;
-    control.locator = control.locatorMatches === 1 ? { role: control.role, name: control.name } : null;
-  }
-  return candidate;
+    return { ...control, locatorMatches, locator: locatorMatches === 1 ? { role: control.role, name: control.name } : null };
+  }));
+  return { ...candidate, controls };
 }
 
 export async function discoverApplication(scope, config, signal, agent) {
@@ -84,9 +92,15 @@ export async function discoverApplication(scope, config, signal, agent) {
   let requests = 0;
   const blocked = { method: 0, origin: 0, path: 0, budget: 0 };
   const observedReads = new Set();
+  const resources = new Map();
+  let authBoundary = false;
   const policy = {
     scripts: config.scripts, redirects: 0,
-    read: (request) => transport.read(request.url, request.method, policy.remaining()),
+    read: async (request) => {
+      const result = await transport.read(request.url, request.method, policy.remaining());
+      if ([401, 403].includes(result.status)) authBoundary = true;
+      return result;
+    },
     observed(request) {
       if (request.resourceType === 'fetch' || request.resourceType === 'xhr') observedReads.add(new URL(request.url).pathname);
     },
@@ -97,6 +111,10 @@ export async function discoverApplication(scope, config, signal, agent) {
       const url = new URL(request.url);
       if (url.origin !== origin.origin || url.username || url.password) { blocked.origin++; return false; }
       if (!['GET', 'HEAD'].includes(request.method)) { blocked.method++; return false; }
+      if (['script', 'stylesheet', 'fetch', 'xhr', 'image', 'font'].includes(request.resourceType) &&
+          !url.search && simplePath.test(url.pathname) && resources.size < 30) {
+        resources.set(request.resourceType + ':' + url.pathname, { type: request.resourceType, path: url.pathname });
+      }
       if (request.resourceType === 'document' && request.mainFrame && pendingDocument && !url.search && !url.hash &&
           url.pathname === expectedPath) {
         pendingDocument = false;
@@ -127,6 +145,9 @@ export async function discoverApplication(scope, config, signal, agent) {
           if (bounded.aborted) break;
           const mapped = await mapPage(page, scope.pages);
           if (new URL(page.url()).href !== new URL(path, origin).href) throw new Error('NAVIGATION_BLOCKED');
+          for (const resource of mapped.declaredResources) {
+            if (simplePath.test(resource.path) && resources.size < 30) resources.set(resource.type + ':' + resource.path, resource);
+          }
           pages.push({ path, depth, ...mapped });
           const choices = agent ? agent.observe(mapped) : mapped.links;
           if (agent?.stopped) break;
@@ -154,6 +175,6 @@ export async function discoverApplication(scope, config, signal, agent) {
   const timedOut = timeout.aborted || performance.now() - started >= duration;
   const limited = !agent?.stopped && (timedOut || transport.exhausted || requests >= config.requests ||
     pages.length + unavailable.length < queue.length || Boolean(agent && depthLimited));
-  return { pages, unavailable, requests, blocked, responses: transport.status(), observedReads: [...observedReads], redirects: policy.redirects, timedOut,
+  return { pages, unavailable, requests, blocked, resources: [...resources.values()], authBoundary: authBoundary || pages.some(({ authenticationForm }) => authenticationForm), responses: transport.status(), observedReads: [...observedReads], redirects: policy.redirects, timedOut,
     limited, ...(agent && { exploration: agent.finish(limited) }) };
 }

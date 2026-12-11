@@ -1,3 +1,4 @@
+import { GenericRegistration } from './generic-registration';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { executionReasons, parseExecutionDiagnostic, type ExecutionDiagnostic } from './execution';
 import { Author, command, type Connection, type ProjectSettings } from './author';
@@ -246,7 +247,7 @@ export function Dashboard() {
     lastLabels.current = '';
     setLabels({ ...emptyLabels, project: selected.project.name });
     setConnection({ ...available, ...selected });
-    setView((current) => selected.project.discovery ? 'agent' : current === 'external' ? 'external' : 'author');
+    setView((current) => selected.project.discovery ? 'agent' : selected.project.generic || current === 'external' ? 'external' : 'author');
   }
 
   async function importReports(event: ChangeEvent<HTMLInputElement>) {
@@ -330,6 +331,9 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
+      {connection?.project.generic && view === 'external' && <details className="generic-settings">
+        <summary>Manage application permissions</summary><GenericRegistration connection={connection} select={selectProject} />
+      </details>}
       {connection && <div hidden={view !== 'author' && view !== 'external' && !(view === 'agent' && connection.project.discovery)}>{connection.project.discovery ?
         <DiscoveryStudio key={connection.project.id} connection={connection} select={selectProject}
           projectEditor={<Projects connection={connection} select={selectProject} />} /> :

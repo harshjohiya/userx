@@ -1,3 +1,5 @@
+import { catalogFor, genericDefinition, probeInput, reviewGeneric } from './generic-registration.mjs';
+import { discoverApplication } from '../assisted-journey/application-map.mjs';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -17,7 +19,7 @@ const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT', ...bridgeErrors]);
+  'INVALID_GENERIC_REGISTRATION', 'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT', ...bridgeErrors]);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -51,12 +53,14 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
   const settings = new Map();
   const configuring = new Set();
   const registrationReviews = new Map();
+  const genericDrafts = new Map();
+  const genericTasks = new Map();
   if (external && (!/^[a-f0-9]{64}$/u.test(external.token) || !Array.isArray(external.projects) ||
       !external.projects.length || external.projects.length > 24 ||
       external.projects.some((id) => !/^[a-z][a-z0-9-]{0,63}$/u.test(id)))) throw new Error('INVALID_EXTERNAL_CONFIGURATION');
   const recent = new Map();
   let exploring = false;
-  const access = { allowed: (id) => external?.projects.includes(id), lastSeen: (id) => recent.get(id),
+  const access = { allowed: (id) => Boolean(external && (external.projects.includes(id) || settings.get(id)?.generic?.config.external)), lastSeen: (id) => recent.get(id),
     acquireExploration() {
       if (exploring) throw new Error('BUSY');
       exploring = true;
@@ -75,6 +79,14 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     for (const config of settings.values()) register(config);
   }
   function register(config) {
+    if (config.generic) {
+      const { generic, ...base } = config;
+      discoverySettings(base);
+      const definition = genericDefinition(base, generic.config, generic.revision);
+      settings.set(config.id, config);
+      sessions.set(config.id, createSession(definition, model, hooks, { workspace, settings: config }, access));
+      return;
+    }
     if (Object.hasOwn(config, 'boundaries') && config.profileId === null) {
       const discovery = discoverySettings(config);
       settings.set(config.id, discovery.settings);
@@ -111,6 +123,73 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
   });
   async function command(action, payload, requested) {
+    if (['genericdiscover', 'genericconfig', 'genericreview', 'genericsave'].includes(action) && profiles) {
+      const prior = settings.get(requested);
+      const session = sessions.get(requested);
+      if (!prior?.boundaries || prior.profileId !== null || !session) throw new Error('INVALID_PROJECT');
+      const draft = genericDrafts.get(requested);
+      const { generic, ...base } = prior;
+      if (action === 'genericconfig') {
+        return { current: generic ?? null, revisions: workspace.read(requested).registrations ?? [], proposals: draft?.catalog ?? null, emerging: session.discoveryProposals?.() ?? null,
+          boundaries: { paths: base.boundaries.paths, reads: base.boundaries.reads, scripts: base.boundaries.scripts } };
+      }
+      if (configuring.has(requested) || session.busy()) throw new Error('BUSY');
+      if (action === 'genericdiscover') {
+        const input = probeInput.safeParse(payload);
+        if (!input.success) throw new Error('INVALID_COMMAND');
+        const { paths, reads, scripts } = input.data;
+        const config = discoverySettings({ ...base, boundaries: { ...base.boundaries, paths, reads, scripts } });
+        configuring.add(requested);
+        genericDrafts.delete(requested);
+        const controller = new AbortController();
+        genericTasks.set(requested, controller);
+        try {
+          const map = await discoverApplication(config.scope, config.settings.boundaries, controller.signal);
+          const catalog = catalogFor(map);
+          genericDrafts.set(requested, { catalog, mapId: randomUUID(), base: config.settings });
+          return { catalog, mapId: genericDrafts.get(requested).mapId };
+        } finally { configuring.delete(requested); genericTasks.delete(requested); }
+      }
+      if (action === 'genericreview') {
+        const runtime = session.discoveryProposals?.();
+        const currentId = draft?.mapId ?? generic?.revision;
+        if (!currentId || payload?.mapId !== currentId) throw new Error('MAP_REVIEW_REQUIRED');
+        const approved = generic?.config;
+        const priorCatalog = approved ? {
+          pages: approved.pages, controls: approved.controls, resources: approved.reads,
+          fields: (approved.write?.fields ?? []).flatMap(({ selector }) => approved.controls.filter(({ interaction }) => interaction === 'mutation')
+            .map(({ page }) => ({ page, selector }))),
+        } : { pages: [], controls: [], resources: [], fields: [] };
+        const observed = draft?.catalog ?? { pages: [], controls: [], resources: [], fields: [] };
+        const proposals = { pages: [...priorCatalog.pages, ...observed.pages, ...(runtime?.pages ?? [])],
+          controls: [...priorCatalog.controls, ...observed.controls, ...(runtime?.controls ?? [])],
+          fields: [...priorCatalog.fields, ...observed.fields, ...(runtime?.fields ?? [])],
+          resources: [...priorCatalog.resources, ...observed.resources, ...(runtime?.resources ?? [])] };
+        const config = reviewGeneric(payload.config, proposals);
+        const revision = (generic?.revision ?? 0) + 1;
+        if (revision > 30) throw new Error('REVISION_LIMIT');
+        const next = { ...(draft?.base ?? base), generic: { revision, config } };
+        genericDefinition(draft?.base ?? base, config, revision);
+        const reviewId = randomUUID();
+        genericDrafts.set(requested, { ...draft, mapId: currentId, review: { reviewId, prior, next, expires: Date.now() + 300_000 } });
+        return { reviewId, revision, config, url: next.url };
+      }
+      const reviewed = draft?.review;
+      if (!reviewed || reviewed.prior !== prior || reviewed.reviewId !== payload?.reviewId || reviewed.expires < Date.now()) throw new Error('PLAN_REVIEW_REQUIRED');
+      genericDrafts.delete(requested);
+      configuring.add(requested);
+      try {
+        await workspace.update(requested, reviewed.next, (entry) => {
+          entry.registrations = [...(entry.registrations ?? []), { ...reviewed.next.generic, at: new Date().toISOString() }];
+        });
+        register(reviewed.next);
+        return capabilities();
+      } finally { configuring.delete(requested); }
+    }
+    if (action === 'cancel' && genericTasks.has(requested)) {
+      genericTasks.get(requested).abort();
+      return sessions.get(requested).command('state', {});
+    }
     if (action === 'connect' && profiles) {
       const { settings: next } = discoverySettings(payload);
       if (next.profileId !== null || settings.has(next.id) || profiles.has(next.id) ||
@@ -265,7 +344,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
     }
     reply(response, 404, { error: 'NOT_FOUND' });
   });
-  const cancel = () => { for (const session of sessions.values()) session.cancel(); };
+  const cancel = () => { for (const task of genericTasks.values()) task.abort(); for (const session of sessions.values()) session.cancel(); };
   server.userxSettled = () => Promise.allSettled([...sessions.values()].map((session) => session.settle?.()));
   server.on('close', cancel);
   server.on('userx-shutdown', cancel);

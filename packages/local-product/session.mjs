@@ -25,7 +25,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
   const completionTargets = project.completionTargets ?? (project.completionTarget ? [project.completionTarget] : []);
   const { fixtureModule: _module, ...publicScope } = base;
   const capabilities = { project: { id, name, ...publicScope, defaults, observers, templateLabel: project.templateLabel,
-    fixtureNote: project.fixtureNote, completionTargets },
+    fixtureNote: project.fixtureNote, generic: project.generic, defaultPersona: project.defaultPersona, completionTargets },
     model: Boolean(model.key && model.model) };
   const contractKey = (expected) => JSON.stringify(expected.map(({ id, role, count, fields }) =>
     [id, role, count, Object.keys(fields).sort().map((key) => [key, fields[key]])]));
@@ -122,6 +122,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
     return candidate;
   };
   const candidateScope = (candidate, plan) => {
+    if (project.generic && candidate.registrationRevision !== integrationRevision) fail('PLAN_REVIEW_REQUIRED');
     const scope = validateSession({ ...base, url: candidate.url, objective: candidate.plan.objective,
       contractRevision: plan?.contractRevision });
     if (new URL(scope.url).origin !== new URL(base.url).origin) fail('INVALID_JOURNEY');
@@ -133,7 +134,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
     const index = journeys.findIndex((entry) => entry.id === id);
     const next = journeys.slice();
     const draft = { id, title: title ?? next[index]?.title ?? 'External AI candidate',
-      updatedAt: new Date().toISOString(), plan, url: scope.url };
+      updatedAt: new Date().toISOString(), plan, url: scope.url, ...(project.generic ? { registrationRevision: integrationRevision } : {}) };
     if (index < 0 && next.length >= 60) fail('WORKSPACE_FULL');
     if (index < 0) next.push(draft);
     else next[index] = draft;
@@ -155,26 +156,53 @@ export function createSession(project, model, hooks = {}, storage, access) {
       return { plan: validated, url: scope.url, title: draft?.title ?? 'External AI candidate', journeyId: candidate.journeyId };
     });
   };
+  const historyShares = new Set(stored?.historyShares ?? []);
+  const historical = (candidateId) => {
+    const candidate = candidates.get(candidateId);
+    return storage?.workspace.read(id).explorations?.find((entry) =>
+      entry.candidateId === candidateId && entry.sessionId === candidate?.exploration?.sessionId);
+  };
   const reportEntries = () => reports.map((entry) => ({ ...entry, report: publicReport(entry.report) }));
   const updateCandidate = (candidate) => task('SAVING', () => write(candidate));
   adaptive = adaptiveAgent({ scope: base, fixture, allowed: () => Boolean(access?.allowed(id)),
     ensureIdle: () => { if (active) fail('BUSY'); }, acquire: access?.acquireExploration, persist,
+    readHistory({ candidateId, runId }) {
+      if (Boolean(candidateId) === Boolean(runId)) fail('INVALID_COMMAND');
+      const linked = candidateId ?? reports.find(({ report }) => report.metadata.runId === runId)?.origin?.candidateId;
+      if (!historyShares.has(linked)) fail('HISTORY_REVIEW_REQUIRED');
+      return historical(linked) ?? fail('EXPLORATION_NOT_FOUND');
+    },
     history: stored?.explorations, reports: reportEntries, limits: hooks.adaptiveLimits,
     async createCandidate(contextId, steps, exploration, link) {
+      const completion = project.generic && steps.at(-1)?.action === 'click' && completionTargets[0];
+      const reviewedSteps = completion ? [...steps, { action: 'wait-visible', locator: completion }] : steps;
       const plan = validatePlan({ schemaVersion: 1, workflowId: base.workflowId, contractRevision: base.contractRevision,
-        objective: base.objective, steps, preconditions: [], uiOutcomes: [], savedEvidence: [],
+        objective: base.objective, steps: reviewedSteps, preconditions: [], uiOutcomes: [], savedEvidence: [],
         unknowns: ['Review the observed interactions and declare trusted outcome expectations.'], expected: [] }, base);
-      const candidate = { id: randomUUID(), contextId, plan, url: base.url, exploration,
+      const candidate = { id: randomUUID(), contextId, plan, url: base.url, exploration, ...(project.generic ? { registrationRevision: integrationRevision } : {}),
         actions: plan.steps.map((step, index) => ({ ref: `action-${index + 1}`, step })), hypotheses: [],
         cleared: false, requested: true, state: 'HUMAN_REVIEW_REQUIRED', journeyId: null, approvalId: null, execution: null };
       await task('SAVING', () => write(candidate, (entry) => link(entry, candidate.id)));
       return candidate.id;
     },
   });
-  const external = externalAgent({ discovery: () => discovered, completionTargets, command, ensureIdle,
+  const external = externalAgent({ discovery: () => discovered, completionTargets, command, ensureIdle, registrationRevision: project.generic ? integrationRevision : undefined,
     allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null,
-    candidates, lifecycle, openCandidate, updateCandidate, reportEntries });
+    candidates, lifecycle, openCandidate, updateCandidate, reportEntries, historyShares });
   async function command(action, payload) {
+    if (action === 'sharehistory') {
+      exact(payload, ['candidateId', 'shared']);
+      if (typeof payload.shared !== 'boolean' || !access?.allowed(id) || !historical(payload.candidateId)) fail('HISTORY_REVIEW_REQUIRED');
+      const next = new Set(historyShares);
+      if (payload.shared) next.add(payload.candidateId);
+      else next.delete(payload.candidateId);
+      await task('SAVING', async () => {
+        await persist((entry) => { entry.historyShares = [...next]; });
+        historyShares.clear();
+        for (const candidateId of next) historyShares.add(candidateId);
+      });
+      return { shared: payload.shared };
+    }
     if (['adaptivestate', 'adaptivepreview', 'adaptiverelease', 'adaptivecancel'].includes(action)) {
       exact(payload, action === 'adaptivepreview' ? ['persona'] : action === 'adaptiverelease' ? ['reviewId'] : []);
       if (action === 'adaptivepreview' && !personas.safeParse(payload.persona).success) fail('INVALID_COMMAND');
@@ -220,6 +248,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
       exact(payload, ['id']);
       const entry = journeys.find(({ id }) => id === payload.id);
       if (!entry) fail('INVALID_JOURNEY');
+      if (project.generic && entry.registrationRevision !== integrationRevision) fail('PLAN_REVIEW_REQUIRED');
       const scope = validateSession({ ...base, url: entry.url ?? base.url, objective: entry.plan.objective,
         contractRevision: entry.plan.contractRevision });
       if (new URL(scope.url).origin !== new URL(base.url).origin) fail('INVALID_JOURNEY');
@@ -305,7 +334,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
       }
       review = prepared;
       return structuredClone({ id: approvalId, plan: snapshot.plan, url: snapshot.scope.url, journeyId: prepared.origin?.journeyId,
-        pages: snapshot.scope.pages, routes: snapshot.scope.requests, staticReads, limits: workflowLimits });
+        pages: snapshot.scope.pages, routes: snapshot.scope.requests, staticReads: base.adaptive?.exact ? { resourceTypes: [], prefixes: [], paths: [] } : staticReads, limits: workflowLimits });
     }
     if (action === 'execute') {
       if (!discovered && !review && !candidates.size) fail('DISCOVERY_REQUIRED');
@@ -383,7 +412,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
     fail('INVALID_COMMAND');
   }
   let executionError;
-  return { capabilities, external: { ...external, tool: (name, args, signal) => Object.hasOwn(adaptiveTools, name)
+  return { capabilities, discoveryProposals: adaptive.discoveryProposals, external: { ...external, tool: (name, args, signal) => Object.hasOwn(adaptiveTools, name)
     ? adaptive.tool(name, args, signal) : external.tool(name, args, signal) }, async command(action, payload) {
     const result = await command(action, payload);
     return action === 'state' && executionError ? { ...result, error: executionError } : result;

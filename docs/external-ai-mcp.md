@@ -48,6 +48,81 @@ claude --strict-mcp-config --mcp-config $mcpFile
 
 Use `/mcp` to check the connection. `node.exe` is launched directly. [Official Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
+### Onboard an application from the dashboard
+
+From the UserX checkout, start the dashboard for an already running test application.
+
+```powershell
+.\Start-UserX.ps1 -DashboardOnly -NoFixture -Workspace '.artifacts/onboarding/workspace.json'
+```
+
+1. Choose **Connect application**, enter the authorized URL, application name and objective, then confirm isolation. Use an anonymous test instance or supply a server-side synthetic cookie through **Synthetic session cookie**.
+2. In **Application onboarding**, run discovery with scripts off to inspect initial markup. Review any proposed pages, scripts, styles and fetch routes before adding them to the next discovery pass. A GET route requires the same review as any other resource.
+3. Pick a persona, choose which controls may be observed or activated, and approve exact read routes. For a mutation candidate, approve one POST path and enter synthetic text values for its discovered fields.
+4. Choose a visible completion signal if one is available. Configure the refreshed UI check with a selector, exact text and expected count. Set up independent saved evidence with an explicitly authorized JSON GET, a synthetic marker, a record count, and comparisons such as `completed=false`. Leave the API path blank when independent evidence is unavailable. The business verdict will be **INCONCLUSIVE**.
+5. Review and save the configuration. Enable the local MCP connection for this project, run the launcher's printed `-Connect` command, and share the reviewed adaptive context. Give Codex the displayed project and review ID.
+6. Open **Manage application permissions** to review newly visible controls. End the current exploration before saving another revision. Share a fresh context to use new permissions.
+7. After an approved run, **Share historical evidence with agent** authorizes `get_exploration_history` for the candidate or its exact run ID. The share survives restarts and has its own revocation control.
+
+This workflow supports exact same-origin paths, unique accessible controls, anonymous or server-supplied cookie sessions, text fixtures and one reviewed fetch/XHR POST. Native form navigation submits, redirects, pagination, automatic login and multi-write journeys fall outside this slice. HTTPS staging uses the existing discovery network policy. Developers supply the isolated environment and review authorization, scoping and completeness for observers.
+
+### Reproduce the unfamiliar-app evaluation
+
+The evaluation used the unmodified MIT-licensed Todo app at its pinned revision. [Upstream source](https://github.com/filiporaczewski/claude-todo-app/tree/a34a1564e2d44b675b69dbaba05fcdb604f0db9a)
+
+From the UserX checkout, clone and build the target in an ignored directory.
+
+```powershell
+git clone https://github.com/filiporaczewski/claude-todo-app.git .artifacts/generic-target
+Set-Location .artifacts/generic-target
+git checkout a34a1564e2d44b675b69dbaba05fcdb604f0db9a
+npm ci --ignore-scripts
+npm run build
+```
+
+In the target checkout, start its exported API with in-memory SQLite bound to loopback.
+
+```powershell
+@'
+import { createApp } from './packages/server/dist/app.js';
+import { createDatabase } from './packages/server/dist/db.js';
+const db = createDatabase(':memory:');
+createApp(db, { corsOrigin: 'http://127.0.0.1:48173' }).listen(48101, '127.0.0.1');
+'@ | node --input-type=module -
+```
+
+In another terminal in the target checkout, start the compiled frontend.
+
+```powershell
+$env:VITE_API_PROXY = 'http://127.0.0.1:48101'
+npm run preview --workspace @todo/web -- --host 127.0.0.1 --port 48173 --strictPort
+```
+
+In the UserX checkout, run the browser evaluation. Use the Codex CLI's trusted native executable. See **Reproduce the adaptive comparison** below for npm installations that expose a shim.
+
+```powershell
+npm --prefix apps/local-dashboard run build
+$env:USERX_DASHBOARD_TEST_PORT = '48579'
+$env:USERX_GENERIC_TARGET = 'http://127.0.0.1:48173/'
+$env:USERX_GENERIC_EVIDENCE = '.artifacts/generic-live'
+$env:USERX_GENERIC_LIVE = '1'
+$env:USERX_CODEX_BIN = (Get-Command codex.exe).Source
+node node_modules/@playwright/test/cli.js test --config=playwright.dashboard.config.mjs generic-onboarding.spec.mjs
+```
+
+Unset `USERX_GENERIC_LIVE` for the scripted MCP control. The pinned app has no account system. The disposable instance and database are the isolation boundary. Its dependency install reported audit findings. Keep the evaluation on loopback with synthetic records.
+
+Recorded Windows run on the pinned target:
+
+| Measure | Dashboard onboarding and Codex | Native Playwright |
+| --- | --- | --- |
+| Setup for the recorded test | 13.99 s of scripted dashboard interaction, excluding target install and build | Hand-authored locators, API checks, and fixture marker in the reproduction test |
+| Configuration | Three discovery passes, three approved reads, two authorized controls, one text fixture, and two observers | Browser action locators, exact POST response, refreshed count, and independent GET assertions |
+| Execution measured | 3.29 s from dashboard approval to verdict | 0.69 s from the first API check through refreshed UI and saved-state assertions |
+| Result | PASS with both sources matching | Both assertions passed |
+
+The harness performed three discovery authorizations, the registration approval, the MCP context release, the execution approval, and historical sharing. Live Codex made six MCP calls and replayed the reviewed **Active** filter followed by one task-creation proposal. The archive was retrieved by the exact run ID over MCP after restarting the UserX service. Native test authoring time and independent developer productivity were not measured.
+
 ### Try adaptive exploration
 
 1. Start UserX with the Windows launcher above. Select **Adaptive Tasks (Synthetic)**, open **External AI Agent**, and choose a persona under **Adaptive exploration**.

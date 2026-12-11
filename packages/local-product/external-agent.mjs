@@ -35,7 +35,7 @@ function observedActions(scope, inventory, completionTargets) {
 const stepKey = (step) => JSON.stringify([step.action, step.path ?? step.inputId ?? step.locator?.role, step.fixture ?? step.locator?.name]);
 
 export function externalAgent({ discovery, completionTargets, command, ensureIdle, allowed, lastSeen,
-  candidates, updateCandidate, lifecycle, openCandidate, reportEntries }) {
+  candidates, updateCandidate, lifecycle, openCandidate, reportEntries, historyShares, registrationRevision }) {
   let latest, shared, validation;
   const fresh = (entry) => entry && entry.discovery === discovery() && entry.expires > Date.now();
   const release = (contextId) => {
@@ -62,7 +62,7 @@ export function externalAgent({ discovery, completionTargets, command, ensureIdl
         const visible = [...candidates.values()].reverse().map((candidate) => ({
           id: candidate.id, contextId: candidate.contextId, actions: candidate.actions, hypotheses: candidate.hypotheses,
           cleared: candidate.cleared, approvalRequested: Boolean(approval(candidate)),
-          exploration: candidate.exploration ?? null,
+          exploration: candidate.exploration ?? null, historyShared: historyShares.has(candidate.id),
           canClear: fresh(shared) && shared.input.contextId === candidate.contextId && candidate.state === 'HUMAN_REVIEW_REQUIRED',
           ...lifecycle(candidate), assessments: evidence.get(candidate.execution?.runId) ?? [],
         }));
@@ -134,7 +134,7 @@ export function externalAgent({ discovery, completionTargets, command, ensureIdl
           validation = { valid: false, code: 'INVALID_CANDIDATE' };
           fail('INVALID_CANDIDATE');
         }
-        const candidate = { id: randomUUID(), contextId: input.contextId, plan, url: scope.url,
+        const candidate = { id: randomUUID(), contextId: input.contextId, plan, url: scope.url, ...(registrationRevision ? { registrationRevision } : {}),
           actions: actions.map(({ ref }) => ({ ref, step: local.get(ref) })), hypotheses: [...new Set(args.hypotheses)],
           cleared: false, requested: false, state: 'HUMAN_REVIEW_REQUIRED', journeyId: null, approvalId: null, execution: null };
         await updateCandidate(candidate);

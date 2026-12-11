@@ -73,7 +73,8 @@ async function loadWorkspace(file, unlock) {
         !Array.isArray(entry.revisions) || entry.revisions.length > 100 || !Array.isArray(entry.reports) || entry.reports.length > 60 ||
         !Array.isArray(entry.journeys) || entry.journeys.length > 60 ||
         (entry.candidates !== undefined && (!Array.isArray(entry.candidates) || entry.candidates.length > 60)) ||
-        (entry.explorations !== undefined && (!Array.isArray(entry.explorations) || entry.explorations.length > 8))) throw new Error('INVALID_WORKSPACE');
+        (entry.registrations !== undefined && (!Array.isArray(entry.registrations) || entry.registrations.length > 30)) ||
+        (entry.explorations !== undefined && (!Array.isArray(entry.explorations) || entry.explorations.length > 68))) throw new Error('INVALID_WORKSPACE');
     ids.add(entry.settings.id);
   }
   let writes = Promise.resolve();

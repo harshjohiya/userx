@@ -36,7 +36,7 @@ export function AdaptiveExploration({ connection, load }: {
   connection: Connection; load: (draft: CandidateDraft, candidateId: string) => void;
 }) {
   const [state, setState] = useState<AdaptiveState>();
-  const [persona, setPersona] = useState('first-time');
+  const [persona, setPersona] = useState(connection.project.defaultPersona ?? 'first-time');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   useEffect(() => {

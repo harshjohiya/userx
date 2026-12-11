@@ -1,3 +1,4 @@
+import { GenericRegistration } from './generic-registration';
 import { useEffect, useState, type ReactNode } from 'react';
 import { command, type Connection } from './author';
 
@@ -45,7 +46,8 @@ export function ConnectApplication({ connection, select }: { connection: Connect
       setPending(true);
       void (async () => {
         const url = new URL(value('url'));
-        const id = value('id');
+        const id = value('id') || value('name').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '').slice(0, 64);
+        if (!/^[a-z][a-z0-9-]{0,63}$/u.test(id)) throw new Error('Choose an application ID that starts with a letter.');
         const next = await command<Connection>(connection, 'connect', { id, name: value('name'), url: url.href,
           objective: value('objective'), profileId: null, boundaries: { authorized: values.has('authorized'),
             staging: values.has('staging'), scripts: values.has('scripts'), paths: [...new Set([url.pathname, ...lines('paths')])],
@@ -56,7 +58,7 @@ export function ConnectApplication({ connection, select }: { connection: Connect
         setOpen(false);
       })().catch((cause: Error) => setError(cause.message)).finally(() => setPending(false));
     }}>
-      <label>Application ID<input name="id" required pattern="[a-z][a-z0-9\-]{0,63}" placeholder="example-tasks" /></label>
+      <label>Application ID<input name="id" pattern="[a-z][a-z0-9\-]{0,63}" placeholder="example-tasks" /></label>
       <label>Application name<input name="name" required maxLength={64} /></label>
       <label>Authorized URL<input name="url" type="url" required placeholder="http://127.0.0.1:4178/" /></label>
       <label>Testing objective<textarea name="objective" required maxLength={320} rows={2} /></label>
@@ -209,6 +211,7 @@ export function DiscoveryStudio({ connection, projectEditor, select }: {
   const map = result?.map;
   return <div className="author-body">
     <div className="page-title author-title"><div><p className="eyebrow">Testing agent</p><h1>Discover an application</h1><p className="muted">{project.name}</p></div></div>
+    <GenericRegistration connection={connection} select={select} />
     {busy && <div className="author-status" role="status">{busy}{canCancel && <button className="secondary-button"
       onClick={() => void command(connection, 'cancel', {}).catch((cause: Error) => setError(cause.message))}>Cancel operation</button>}</div>}
     {error && <p className="author-error" role="alert">{error}</p>}

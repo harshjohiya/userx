@@ -3,7 +3,7 @@ import { command, type Connection, type Plan } from './author';
 
 type Action = { ref: string; step: Plan['steps'][number] };
 type Candidate = { id: string; contextId: string; actions: Action[]; hypotheses: string[]; cleared: boolean;
-  approvalRequested: boolean; canClear: boolean; journeyId: string | null; state: string; humanModified: boolean;
+  approvalRequested: boolean; exploration: { sessionId: string } | null; historyShared: boolean; canClear: boolean; journeyId: string | null; state: string; humanModified: boolean;
   execution: { runId: string; verdict: string | null } | null;
   assessments: { ref: string; role: string; status: string; reason: string }[] };
 type AgentState = { enabled: boolean; lastSeen: string | null; reviewed: boolean; inputMode: string | null;
@@ -101,6 +101,11 @@ export function ExternalAgent({ connection, busy, load }: {
             <li key={ref}>{role === 'ui' ? 'Refreshed UI' : 'Independent saved state'} ({ref}) {status}
               {status !== 'MATCH' && ` / ${reason.replaceAll('_', ' ').toLowerCase()}`}</li>)}</ul>}
         </div>}
+        {candidate.exploration && candidate.execution?.verdict && <p>
+          <button className="secondary-button" onClick={() => void act(() => command(connection, 'sharehistory', {
+            candidateId: candidate.id, shared: !candidate.historyShared,
+          }))}>{candidate.historyShared ? 'Revoke historical evidence sharing' : 'Share historical evidence with agent'}</button>
+        </p>}
         <details><summary>Original agent draft</summary><ol>
         {candidate.actions.map(({ step }, index) => <li key={index}><code>{JSON.stringify(step)}</code></li>)}</ol>
         {candidate.hypotheses.length > 0 && <><h3>Proposed findings</h3><ul>{candidate.hypotheses.map((code) =>

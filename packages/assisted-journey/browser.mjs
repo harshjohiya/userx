@@ -1,5 +1,5 @@
 import { adaptiveReadBoundary } from './adaptive-transport.mjs';
-import { readClick } from './adaptive-policy.mjs';
+import { readClick, syntheticTextField } from './adaptive-policy.mjs';
 import { chromium, errors } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bindFixturePath, reviewedDiscovery } from './plan.mjs';
@@ -61,7 +61,9 @@ export async function withPage(scope, seed, discovery, signal, body, exploration
       try {
         const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
           mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
-        if (exploration && (!exploration.approvedReplay || (!write.armed && !write.started))) {
+        const approvedWrite = exploration?.approvedReplay && write.armed &&
+          request.method === 'POST' && allowsRequest(scope, request, { discovery: false, permitWrite: true });
+        if (exploration && !approvedWrite && (!exploration.approvedReplay || scope.adaptive?.exact || (!write.armed && !write.started))) {
           if (!exploration.allow(request)) return await route.abort('blockedbyclient');
           const { status, headers, body } = await exploration.read(request);
           if (status >= 300 && status < 400) {
@@ -215,7 +217,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
         const seed = await fixture.setup('execution', signal);
         begin('browser-setup');
         const bound = boundScope(scope, seed);
-        const replay = plan.steps.some(({ action }) => action === 'read-click')
+        const replay = scope.adaptive?.exact || plan.steps.some(({ action }) => action === 'read-click')
           ? adaptiveReadBoundary(scope, seed, signal, performance.now() + workflowLimits.journeyMs) : undefined;
         if (replay) replay.approvedReplay = true;
         return await withPage(bound.active, seed, false, signal, async (page, write) => {
@@ -234,6 +236,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               const field = fields.find(({ id }) => id === step.inputId);
               const value = field.entries.find(({ id }) => id === step.fixture).value;
               const target = page.locator(field.selector);
+              if (scope.adaptive?.exact && !await syntheticTextField(target)) throw new Error('ACTION_NOT_PERMITTED');
               if (step.action === 'fill') await target.fill(value);
               else await target.selectOption({ value });
             } else {
@@ -266,6 +269,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
             try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
           }
           if (write.competing) throw new Error('COMPETING_SUBMIT');
+          if (scope.adaptive?.exact && (replay?.invalid || replay?.exhausted)) ui.clear();
           return { seed, ui };
         }, replay);
       } catch (error) {

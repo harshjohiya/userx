@@ -13,6 +13,7 @@ type Binding = { id: string; selector: string; entries: { id: string; value: str
 type Project = { id: string; name: string; url: string; objective: string; contractRevision: string; workflowId: string;
   pages: string[]; clicks: string[]; labels: string[]; fileInputs: { id: string; fixture: string }[];
   inputs?: Binding[]; selects?: Binding[]; controls?: { name: string; selector: string }[]; templateLabel?: string; fixtureNote?: string;
+  generic?: boolean; defaultPersona?: string;
   adaptive?: { controls: (Locator & { interaction?: string })[] }; completionTargets?: Locator[]; discovery?: boolean;
   explorationBounds?: { pages: number; depth: number; seconds: number; requests: number; scripts: boolean; reads: string[] };
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };

@@ -179,6 +179,11 @@ test('adaptive observations unlock the guide, produce a candidate and verify an 
     expect(finalTimeline.findings).toContainEqual(expect.objectContaining({ kind: 'reproduced',
       code: 'BACKEND_OUTCOME_MISMATCH', runId: duplicate.report.runId }));
     expect(duplicate.report.provenance.approvalId).not.toBe(outcome.report.provenance.approvalId);
+    await page.getByRole('button', { name: 'Share historical evidence with agent' }).click();
+    const archived = await call('get_exploration_history', { runId: duplicate.report.runId });
+    expect(archived.findings).toContainEqual(expect.objectContaining({ kind: 'reproduced',
+      code: 'BACKEND_OUTCOME_MISMATCH', runId: duplicate.report.runId }));
+    expect(archived.observations.every((observation) => !Object.hasOwn(observation, 'actions'))).toBe(true);
     if (output) {
       await expect(page.getByText('Saved-state outcome mismatch', { exact: true })).toBeVisible();
       await page.screenshot({ path: resolve(output, 'adaptive-reproduced-finding.png'), fullPage: true });

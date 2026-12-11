@@ -8,8 +8,8 @@ const control = z.strictObject({ ...locator, target: path.optional(), unexpected
   interaction: z.enum(['read', 'mutation']).optional(),
   inputs: z.array(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u)).max(12).optional(), recovery: z.literal(true).optional() });
 const config = z.strictObject({
-  synthetic: z.literal(true), pages: z.array(path).min(1).max(12), controls: z.array(control).min(1).max(36),
-  reads: z.array(z.strictObject({ path, type: z.enum(['script', 'stylesheet', 'fetch', 'xhr']),
+  synthetic: z.literal(true), exact: z.literal(true).optional(), pages: z.array(path).min(1).max(12), controls: z.array(control).min(1).max(36),
+  reads: z.array(z.strictObject({ path, type: z.enum(['script', 'stylesheet', 'fetch', 'xhr', 'image', 'font']),
     query: z.enum(['fixture-project']).optional() })).max(20),
   goal: z.strictObject(locator),
 });
@@ -65,6 +65,12 @@ export async function targetFor(page, control, scope) {
   } catch { /* a detached element is no longer eligible */ }
   await handle.dispose();
   return null;
+}
+
+export async function syntheticTextField(locator) {
+  if (await locator.count() !== 1 || !await locator.isVisible() || !await locator.isEditable()) return false;
+  return locator.evaluate((element) => element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLInputElement && ['text', 'email', 'search', 'tel', 'url', 'number'].includes(element.type));
 }
 
 export async function readClick(page, scope, locator) {

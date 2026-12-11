@@ -1,5 +1,7 @@
+import { mapPage } from '../assisted-journey/application-map.mjs';
+import { catalogFor } from './generic-registration.mjs';
 import { randomUUID } from 'node:crypto';
-import { key, pagePath, readClick, readControl, targetFor } from '../assisted-journey/adaptive-policy.mjs';
+import { key, pagePath, readClick, readControl, syntheticTextField, targetFor } from '../assisted-journey/adaptive-policy.mjs';
 import { adaptiveReadBoundary } from '../assisted-journey/adaptive-transport.mjs';
 import { navigate, withPage } from '../assisted-journey/browser.mjs';
 import { persona } from '../assisted-journey/agent.mjs';
@@ -10,7 +12,8 @@ const approvalWindow = 180_000;
 const defaults = { actions: 10, idleMs: 45_000, timeoutMs: 120_000 };
 const fixed = (value) => structuredClone(value);
 
-export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, persist, history = [], createCandidate, reports, limits = defaults }) {
+export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, persist, history = [], createCandidate, reports, readHistory, limits = defaults }) {
+  const localCatalog = { pages: [], controls: [], fields: [], suggestedPages: [], resources: [] };
   let lease, preview, live, latest = history.at(-1);
   const releasedRuns = new Map();
   if (latest && ['ACTIVE', 'STARTING'].includes(latest.status)) latest = { ...latest, status: 'INTERRUPTED' };
@@ -21,9 +24,10 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
     return { sessionId, status, current, objective, persona, profile, attempts, budget, invalidActions, repeatedActions, proposed,
       candidateId, elapsedMs: run.started ? Math.round((run.ended ?? performance.now()) - run.started) : elapsedMs };
   }
-  function outcomeFindings(run) {
+  function outcomeFindings(run, runId) {
     if (!run.candidateId) return [];
-    return reports().filter(({ origin }) => origin?.candidateId === run.candidateId).slice(-3).flatMap(({ report, execution }) => {
+    return reports().filter(({ origin, report }) => origin?.candidateId === run.candidateId &&
+      (!runId || report.metadata.runId === runId)).slice(-3).flatMap(({ report, execution }) => {
       const { runId } = report.metadata;
       const revision = run.current.revision;
       const add = (code) => ({ code, runId, revision, kind: 'reproduced' });
@@ -35,13 +39,14 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
       return [...codes].map(add);
     });
   }
-  const timeline = (run) => fixed({ ...publicState(run), timeline: run.timeline, observations: run.observations,
-    findings: [...run.findings, ...outcomeFindings(run)].slice(-48) });
+  const timeline = (run, runId) => fixed({ ...publicState(run), timeline: run.timeline, observations: run.observations,
+    findings: [...run.findings, ...outcomeFindings(run, runId)].slice(-48) });
   const record = (run) => ({ ...publicState(run), reviewId: run.reviewId, timeline: run.timeline,
     observations: run.observations, findings: run.findings, reproduction: run.steps });
   const archive = (entry, snapshot) => {
-    entry.explorations = [...(entry.explorations ?? []).filter(({ sessionId }) => sessionId !== snapshot.sessionId),
-      snapshot].slice(-8);
+    const updated = [...(entry.explorations ?? []).filter(({ sessionId }) => sessionId !== snapshot.sessionId), snapshot];
+    const recent = new Set(updated.filter(({ candidateId }) => !candidateId).slice(-8).map(({ sessionId }) => sessionId));
+    entry.explorations = updated.filter(({ sessionId, candidateId }) => candidateId || recent.has(sessionId));
   };
   const save = (run) => persist((entry) => archive(entry, record(run)));
   const note = (run, code, revision, kind = 'observed') => {
@@ -83,18 +88,29 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
       const read = readControl(scope, path, entry);
       const target = enabled && read ? await targetFor(run.page, read, scope) : null;
       if (target) await target.dispose();
-      const kind = target ? 'read' : enabled && entry.interaction === 'mutation' ? 'mutation' : null;
+      const kind = target ? 'read' : matches === 1 && visible && entry.interaction === 'mutation' &&
+        (enabled || scope.adaptive.exact && entry.inputs?.length) ? 'mutation' : null;
       return { matches, enabled, entry, kind };
     }));
     const required = new Set(registered.filter(({ kind }) => kind === 'mutation').flatMap(({ entry }) => entry.inputs ?? []));
     const availableInputs = [];
     for (const field of (scope.inputs ?? []).filter(({ id }) => required.has(id))) {
       const target = run.page.locator(field.selector);
-      if (await target.count() === 1 && await target.isVisible() && await target.isEnabled()) availableInputs.push(field.id);
+      if (scope.adaptive.exact ? await syntheticTextField(target) :
+        await target.count() === 1 && await target.isVisible() && await target.isEnabled()) availableInputs.push(field.id);
     }
     const snapshot = registered.filter(({ matches }) => matches > 0)
       .map(({ entry, matches, enabled }) => ({ label: entry.name, role: entry.role, matches, enabled }));
-    const accessible = registered.filter(({ kind }) => kind);
+    const accessible = registered.filter(({ kind, entry }) => kind &&
+      (kind !== 'mutation' || (entry.inputs ?? []).every((id) => availableInputs.includes(id))));
+    if (scope.adaptive.exact) {
+      const mapped = await mapPage(run.page, scope.pages);
+      const proposal = catalogFor({ pages: [{ path, ...mapped }], resources: [] });
+      localCatalog.pages = [...new Set([...localCatalog.pages, ...proposal.pages])];
+      localCatalog.suggestedPages = [...new Set([...localCatalog.suggestedPages, ...proposal.suggestedPages])].slice(0, 24);
+      localCatalog.controls = [...new Map([...localCatalog.controls, ...proposal.controls].map((entry) => [key(entry), entry])).values()].slice(-48);
+      localCatalog.fields = [...new Map([...localCatalog.fields, ...proposal.fields].map((entry) => [entry.page + ':' + entry.selector, entry])).values()].slice(-24);
+    }
     const fingerprint = JSON.stringify([path, snapshot, accessible.map(({ kind }) => kind), availableInputs, run.nativeDialogs]);
     if (fingerprint === run.fingerprint) return;
     const revision = randomUUID();
@@ -104,7 +120,8 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
       const action = { ref: randomUUID(), label: entry.name, kind };
       return [action.ref, { action, entry }];
     }));
-    const goalReached = registered.some(({ entry, matches, enabled }) => key(entry) === key(scope.adaptive.goal) && matches === 1 && enabled);
+    const goalReached = registered.some(({ entry, matches, enabled }) => key(entry) === key(scope.adaptive.goal) && matches === 1 && (enabled ||
+      accessible.some((control) => key(control.entry) === key(entry))));
     run.current = { revision, page: 'page-' + (scope.pages.indexOf(path) + 1), goalReached, controls: snapshot,
       actions: [...run.actions.values()].map(({ action }) => action) };
     run.availableInputs = availableInputs;
@@ -167,6 +184,7 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
           run.page = page;
           page.on('dialog', (dialog) => { run.nativeDialogs++; void dialog.dismiss().catch(() => {}); });
           await navigate(page, scope, run.steps[0].path);
+          if (scope.adaptive.exact) await page.waitForLoadState('networkidle', { timeout: 1600 }).catch(() => {});
           await observe(run);
           if (boundarySignal.aborted) fail('CANCELLED');
           run.status = 'ACTIVE';
@@ -256,7 +274,17 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
     });
   }
   async function tool(name, args, signal) {
-    if (!allowed() || !scope.adaptive) fail('EXPLORATION_DISABLED');
+    if (!allowed()) fail('EXPLORATION_DISABLED');
+    if (name === 'get_exploration_history') {
+      const run = readHistory(args);
+      const snapshot = timeline(run, args.runId);
+      return { sessionId: snapshot.sessionId, candidateId: snapshot.candidateId, objective: snapshot.objective,
+        status: snapshot.status, findings: snapshot.findings,
+        timeline: snapshot.timeline.map(({ action, ...event }) => ({ ...event,
+          action: action ? { label: action.label, kind: action.kind } : null })),
+        observations: snapshot.observations.map(({ actions: _actions, ...facts }) => facts) };
+    }
+    if (!scope.adaptive) fail('EXPLORATION_DISABLED');
     if (signal.aborted) fail('CANCELLED');
     if (name === 'start_exploration') return start(args.reviewId, signal);
     const run = lookup(args.sessionId);
@@ -314,6 +342,7 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
     fail('INVALID_COMMAND');
   }
   return {
+    discoveryProposals: () => fixed({ ...localCatalog, resources: live?.boundary?.proposals ?? [] }),
     running: () => Boolean(live && !live.closed),
     settle: () => live?.done,
     cancel: () => { if (live) stop(live, 'CANCELLED'); },

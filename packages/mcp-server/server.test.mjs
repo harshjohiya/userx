@@ -43,7 +43,7 @@ test('stdio uses reviewed context, rejects unauthorized calls, and never reaches
     if (expected) assert.equal(result.content[0].text, expected);
   };
   const list = await client.listTools();
-  assert.equal(list.tools.length, 18);
+  assert.equal(list.tools.length, 19);
   assert(list.tools.every(({ inputSchema, outputSchema }) => inputSchema.additionalProperties === false && outputSchema));
   assert.deepEqual((await call('list_projects', {})).structuredContent.projects, [{ ...args, kind: 'registered', reviewed: false }]);
   await error('get_planning_context', { projectId: 'other-project' }, 'INVALID_PROJECT');

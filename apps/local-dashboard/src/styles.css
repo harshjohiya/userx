@@ -211,3 +211,8 @@ th:first-child, td:first-child { padding-left: 17px; }
 .adaptive-body li { overflow-wrap: anywhere; }
 .adaptive-body .author-inline { padding: 8px 0; }
 @media (max-width: 880px) { .adaptive-grid { grid-template-columns: minmax(0, 1fr); } }
+.generic-settings { margin: 12px 24px; }
+.generic-form { display: grid; gap: 8px; }
+.generic-form label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.generic-form input:not([type="checkbox"]), .generic-form select, .generic-form textarea { min-width: 160px; max-width: 100%; }
+.adaptive-body pre { max-height: 430px; overflow: auto; }

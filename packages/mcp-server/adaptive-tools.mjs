@@ -37,6 +37,11 @@ export const adaptiveTools = {
     ref, progress],
   get_exploration_timeline: ['Read the bounded observation history and evidence-backed findings.', session,
     progress.extend({ timeline: z.array(event).max(32), observations: z.array(observation).max(24), findings: z.array(finding).max(48) })],
+  get_exploration_history: ['Read a dashboard-shared historical timeline by candidateId or runId. This does not reopen the browser or renew its permissions.',
+    project.extend({ candidateId: uuid.optional(), runId: uuid.optional() }),
+    z.strictObject({ sessionId: uuid, candidateId: uuid, objective: z.string().max(280), status: z.string().max(24),
+      timeline: z.array(event.extend({ action: choice.omit({ ref: true }).nullable() })).max(32),
+      observations: z.array(observation.omit({ actions: true })).max(24), findings: z.array(finding).max(48) })],
   record_exploration_finding: ['Record an AI hypothesis tied to a released observation. Only UserX can classify confirmed findings.',
     revision.extend({ code: suggestion }), z.strictObject({ finding })],
   create_exploration_candidate: ['Turn observed interactions into a reproducible candidate. An optional mutation must be a proposal from the last observation and still requires dashboard review and fresh human approval.',
@@ -48,4 +53,4 @@ export const adaptiveTools = {
 export const adaptiveMutations = new Set(['start_exploration', 'propose_exploration_action', 'record_exploration_finding',
   'create_exploration_candidate', 'end_exploration']);
 export const adaptiveErrors = ['EXPLORATION_DISABLED', 'EXPLORATION_NOT_FOUND', 'EXPLORATION_ENDED',
-  'STALE_OBSERVATION', 'ACTION_NOT_PERMITTED', 'READ_BOUNDARY_BLOCKED'];
+  'STALE_OBSERVATION', 'ACTION_NOT_PERMITTED', 'READ_BOUNDARY_BLOCKED', 'HISTORY_REVIEW_REQUIRED'];
