@@ -1,5 +1,11 @@
 # UserX private pilot
 
+## Founder acceptance of PR #42
+
+Recorded 2026-12-12. The founder confirmed completing the manual workflow in [PR #42](https://github.com/harshjohiya/userx/pull/42). Adaptive exploration produced a candidate, the founder approved execution, and the resulting run and evidence were linked in Findings. Markdown download, JSON download, and **Copy for coding agent** all worked. This is maintainer acceptance of the product workflow. Independent pilot sessions remain pending.
+
+The next founder run uses an unmodified link-management app and a real public-submit workflow. [Chhoto URL manual evaluation](pilot-chhoto.md)
+
 ## Start on Windows
 
 Use an authorized checkout, PowerShell, and Node.js 24.12 or later with npm. Allow the setup to download the locked dependencies and Playwright Chromium. Sign in to an existing Codex CLI session if you want to use agent exploration. UserX does not require its own model API key.
@@ -66,6 +72,7 @@ Ask each participant:
 
 - [x] Private checkout stays local. Engine, agent and target-app boundaries remain separate.
 - [x] Guided projects, connection diagnostics, independent evidence, and exports share one dashboard.
+- [x] Founder manually accepted the exploration, execution, linked evidence and export workflow in PR #42.
 - [ ] Review local regression and synthetic validation evidence with the maintainer.
 - [ ] Confirm required checks for open PRs before any merge.
 - [ ] Approve the recipients, delivery route and consent process before distribution.

@@ -4,7 +4,7 @@ import { reasons } from './report';
 
 type Summary = { sessionId: string; objective: string; status: string; persona: string; attempts: number; candidateId: string | null };
 type Finding = { code: string; kind: 'observed' | 'hypothesis' | 'reproduced'; description: string; suggestion: string;
-  observation: { page: string; numbers: number[]; controls: { label: string; matches: number }[] }; runId: string | null };
+  observation: { page: string; numbers: number[]; controls: { label: string; matches: number }[]; recoveryActions?: string[] }; runId: string | null };
 type SessionReport = Summary & {
   executionState: string;
   timeline: { event: string; page: string | null; observation: number | null; action: string | null }[];
@@ -26,6 +26,7 @@ const timelineLine = ({ event, page, observation, action }: SessionReport['timel
   [observation ? 'Observation ' + observation : '', status(event), page, action].filter(Boolean).join(' / ');
 const observationLine = ({ page, numbers }: Finding['observation']) =>
   `${page} / ${numbers.length === 1 ? 'observation' : 'observations'} ${numbers.join(', ')}`;
+const recoveryLine = (actions: string[]) => actions.length ? 'Recovery was available through ' + actions.join(', ') + '.' : 'No permitted recovery action was available.';
 const plain = (value: string) => value.replace(/[\\`*_{}\[\]<>#+!|]/gu, '\\$&');
 const lines = (values: string[]) => values.map((value) => '- ' + plain(value)).join('\n');
 
@@ -38,6 +39,7 @@ function markdown(report: SessionReport) {
     ...categories.flatMap(([kind, title]) => ['', '## ' + title, '', lines(report.findings.filter((finding) => finding.kind === kind)
       .map(({ description, suggestion, observation, runId }) => [kind === 'hypothesis' ? '' : description, observationLine(observation) + '.',
         observation.controls.map(({ label, matches }) => label + ' (' + matches + ' matches)').join(', '),
+        observation.recoveryActions && recoveryLine(observation.recoveryActions),
         runId ? 'Run ' + runId + '.' : '', 'Suggested check. ' + suggestion].filter(Boolean).join(' '))) || 'None recorded.']),
     '', '## Evidence from approved runs', '',
     ...report.runs.flatMap((run) => [`${run.verdict} / ${plain(run.runId)}`, '', lines([
@@ -113,6 +115,7 @@ export function Findings({ connection, start }: { connection: Connection; start:
             <div className="muted">{observationLine(finding.observation)}{finding.runId ? ' / linked run ' + finding.runId.slice(0, 8) : ''}</div>
             {!!finding.observation.controls.length && <ul>{finding.observation.controls.map(({ label, matches }, i) =>
               <li key={i}>{label} / {matches} matching controls</li>)}</ul>}
+            {finding.observation.recoveryActions && <p>{recoveryLine(finding.observation.recoveryActions)}</p>}
             {kind !== 'hypothesis' && <p><strong>Suggested check</strong> {finding.suggestion}</p>}
           </li>)}</ul> : <p className="muted">None recorded.</p>}</section>)}
       <section><h3>Evidence from approved runs</h3>

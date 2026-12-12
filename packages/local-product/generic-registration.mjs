@@ -90,7 +90,7 @@ export function genericDefinition(settings, raw, revision) {
     try {
       const url = new URL(saved.path, origin);
       const cookie = discoverySeed({ auth: saved.auth }, new URL(origin));
-      const response = await discoveryTransport(new URL(origin), cookie, signal).read(url.href, 'GET', 2500);
+      const response = await discoveryTransport(new URL(origin), cookie, signal).read(url.href, 'GET', 2500, true);
       if ([401, 403].includes(response.status)) return { status: 'unauthorized' };
       if (response.status !== 200 || !/application\/(?:[^;]+\+)?json\b/iu.test(response.headers['content-type'] ?? '')) return unavailable;
       const data = JSON.parse(response.body.toString('utf8'));

@@ -47,7 +47,7 @@ export function discoveryTransport(origin, cookie, signal) {
   return {
     get exhausted() { return exhausted; },
     status: () => ({ ...discoveryBytes, bytes, rejected, exhausted }),
-    async read(path, method, timeoutMs) {
+    async read(path, method, timeoutMs, acceptJson = false) {
       if (cancel.aborted) throw new Error('CANCELLED');
       const url = new URL(path);
       if (url.origin !== origin.origin || url.username || url.password || !['GET', 'HEAD'].includes(method) ||
@@ -59,7 +59,8 @@ export function discoveryTransport(origin, cookie, signal) {
         const call = request(url, {
           method, agent: false, lookup: resolve, autoSelectFamily: hostname === 'localhost', maxHeaderSize: discoveryBytes.headers,
           signal: AbortSignal.any([cancel, AbortSignal.timeout(Math.ceil(timeoutMs))]),
-          headers: { 'accept-encoding': 'identity', ...(cookie ? { cookie } : {}) },
+          headers: { 'accept-encoding': 'identity', ...(acceptJson === true ? { accept: 'application/json' } : {}),
+            ...(cookie ? { cookie } : {}) },
         }, ready);
         call.once('error', reject);
         call.end();

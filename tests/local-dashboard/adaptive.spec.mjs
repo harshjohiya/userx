@@ -147,6 +147,7 @@ test('adaptive observations unlock the guide, produce a candidate and verify an 
     expect((await call('get_execution_status', { candidateId })).latest).toBeNull();
     expect((await call('get_execution_status', { candidateId })).candidate.state).toBe('HUMAN_REVIEW_REQUIRED');
     await expect(page.getByRole('button', { name: 'Review adaptive candidate' })).toBeVisible();
+    await expect(page.getByText('Recovery was available through Return to workspace guide.', { exact: true })).toBeVisible();
     if (output) {
       await mkdir(output, { recursive: true });
       await page.screenshot({ path: resolve(output, 'adaptive-exploration.png'), fullPage: true });
@@ -203,11 +204,15 @@ test('adaptive observations unlock the guide, produce a candidate and verify an 
     expect(report.runs.map(({ verdict, evidenceState }) => [verdict, evidenceState])).toEqual([['PASS', 'MATCH'], ['FAIL', 'MISMATCH']]);
     expect(report.sessionId).toBe(sessionId);
     expect(report.candidateId).toBe(candidateId);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: 'NAVIGATION_DEAD_END', kind: 'observed',
+      description: 'No permitted action on this page advanced the testing objective.',
+      observation: expect.objectContaining({ recoveryActions: ['Return to workspace guide'] }) }));
     expect(JSON.stringify(report)).not.toMatch(/https?:|reviewId|actionRef|mutationRef|authorization|fixtureId/u);
     const markdownFile = page.waitForEvent('download');
     await sessionReport.getByRole('button', { name: 'Export Markdown' }).click();
     const markdown = await readFile(await (await markdownFile).path(), 'utf8');
     expect(markdown).toContain('## Reproduced in approved tests');
+    expect(markdown).toContain('Recovery was available through Return to workspace guide.');
     expect(markdown).toContain('The observed record count differed from the declared count.');
     if (output) await page.screenshot({ path: resolve(output, 'pilot-session-report.png'), fullPage: true });
   } finally {

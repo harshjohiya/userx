@@ -34,7 +34,7 @@ export function adaptiveReadBoundary(scope, seed, signal, deadline, requestLimit
           !['GET', 'HEAD'].includes(request.method)) denied++;
       return false;
     },
-    read(request) { return transport.read(request.url, request.method, boundary.remaining()); },
+    read(request) { return transport.read(request.url, request.method, boundary.remaining(), request.acceptJson); },
     observed() {},
   };
   return boundary;

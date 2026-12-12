@@ -10,7 +10,7 @@ const evidenceState = ({ assessments }) => {
 };
 const findings = {
   AMBIGUOUS_CONTROL: ['Several controls have the same accessible name.', 'Give equivalent-looking controls distinct, task-specific names.'],
-  NAVIGATION_DEAD_END: ['The explored page offered no permitted next action.', 'Check whether the intended next step is visible and reachable within the reviewed permissions.'],
+  NAVIGATION_DEAD_END: ['No permitted action on this page advanced the testing objective.', 'Check whether the intended next step is visible and reachable within the reviewed permissions.'],
   UNEXPECTED_DIALOG: ['A dialog appeared on the explored path.', 'Check whether its purpose and dismissal action are clear.'],
   MISSING_CONTROL: ['The registered goal control was unavailable.', 'Check the access, data and page state required to show the control.'],
   REQUIRED_INPUT_PROBLEM: ['A declared required input was unavailable.', 'Check field labels, required state and the test fixture used to reach the form.'],
@@ -30,11 +30,12 @@ export function sessionSummary(session) {
 
 export function sessionReview(session, candidate, reportEntries) {
   const linked = candidate ? reportEntries.filter(({ origin }) => origin?.candidateId === candidate.candidateId).slice(-12) : [];
-  const observations = new Map(session.observations.map(({ revision, page, controls }, index) => [revision, {
+  const observations = new Map(session.observations.map(({ revision, page, controls, actions }, index) => [revision, {
     number: index + 1,
     page: /^page-[1-9]\d?$/u.test(page) ? page : 'page unknown',
     controls: controls.filter(({ matches }) => matches > 1).map(({ label, matches }) =>
       ({ label: copy(label, 90, 'Control withheld'), matches })),
+    availableActions: actions?.map(({ label }) => copy(label, 90, 'Control withheld')),
   }]));
   const grouped = new Map();
   for (const { code: key, kind, revision, runId } of session.findings) {
@@ -42,8 +43,9 @@ export function sessionReview(session, candidate, reportEntries) {
     if (!['observed', 'hypothesis', 'reproduced'].includes(kind) || !observation || !Object.hasOwn(findings, key)) continue;
     const { page, number } = observation;
     const controls = key === 'AMBIGUOUS_CONTROL' ? observation.controls : [];
+    const recoveryActions = key === 'NAVIGATION_DEAD_END' && kind === 'observed' ? observation.availableActions : undefined;
     const linkedRun = uuid(runId);
-    const fingerprint = JSON.stringify([key, kind, page, controls, linkedRun]);
+    const fingerprint = JSON.stringify([key, kind, page, controls, recoveryActions, linkedRun]);
     const existing = grouped.get(fingerprint);
     if (existing) {
       if (!existing.observation.numbers.includes(number)) existing.observation.numbers.push(number);
@@ -51,7 +53,7 @@ export function sessionReview(session, candidate, reportEntries) {
     }
     const [description, suggestion] = findings[key];
     grouped.set(fingerprint, { code: key, kind, description: kind === 'hypothesis' ? 'Possible issue to verify.' : description,
-      suggestion, observation: { page, controls, numbers: [number] }, runId: linkedRun });
+      suggestion, observation: { page, controls, numbers: [number], ...(recoveryActions ? { recoveryActions } : {}) }, runId: linkedRun });
   }
   return {
     version: 1,

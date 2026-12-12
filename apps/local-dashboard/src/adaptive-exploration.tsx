@@ -20,7 +20,7 @@ type AdaptiveState = { enabled: boolean; released: boolean; review: null | {
 const names: Record<string, string> = {
   first_time: 'First-time user', non_technical: 'Non-technical user', experienced: 'Experienced user',
   READ_BOUNDARY_BLOCKED: 'Read boundary blocked a request',
-  NAVIGATION_DEAD_END: 'No permitted next action',
+  NAVIGATION_DEAD_END: 'No permitted action advanced the testing objective',
   MISSING_CONTROL: 'Registered goal control unavailable',
   AMBIGUOUS_CONTROL: 'Ambiguous control',
   UNEXPECTED_DIALOG: 'Unexpected dialog',
@@ -122,15 +122,21 @@ export function AdaptiveExploration({ connection, load }: {
           </div>
         </div>
         {!!session.findings.length && <div className="review-box"><h3>Findings</h3><ul>
-          {session.findings.map((finding, index) => <li key={index}>
-            <strong>{names[finding.code] ?? finding.code}</strong> / {finding.kind} / observation <code>{finding.revision.slice(0, 8)}</code>
-            {finding.runId && <> / run <code>{finding.runId}</code></>}
-            {session.observations.find((entry) => entry.revision === finding.revision) && <details>
-              <summary>Supporting observation</summary>
-              <ul>{session.observations.find((entry) => entry.revision === finding.revision)?.controls.map((control, index) =>
-                <li key={index}>{control.label} ({control.role}) / {control.matches} visible matches</li>)}</ul>
-            </details>}
-          </li>)}</ul></div>}
+          {session.findings.map((finding, index) => {
+            const support = session.observations.find((entry) => entry.revision === finding.revision);
+            const recovery = finding.code === 'NAVIGATION_DEAD_END' && finding.kind === 'observed' ? support?.actions : undefined;
+            return <li key={index}>
+              <strong>{names[finding.code] ?? finding.code}</strong> / {finding.kind} / observation <code>{finding.revision.slice(0, 8)}</code>
+              {finding.runId && <> / run <code>{finding.runId}</code></>}
+              {recovery && <p>{recovery.length ? 'Recovery was available through ' + recovery.map(({ label }) => label).join(', ') + '.' :
+                'No permitted recovery action was available.'}</p>}
+              {support && <details>
+                <summary>Supporting observation</summary>
+                <ul>{support.controls.map((control, index) =>
+                  <li key={index}>{control.label} ({control.role}) / {control.matches} visible matches</li>)}</ul>
+              </details>}
+            </li>;
+          })}</ul></div>}
         {!!session.reproduction.length && <details className="review-box"><summary>Reproduce the observed path</summary>
           <ol>{session.reproduction.map(({ action, path, locator }, index) => <li key={index}>
             {action === 'navigate' ? 'Navigate to ' + path : 'Activate ' + locator?.name}</li>)}</ol></details>}

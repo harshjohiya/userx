@@ -59,8 +59,12 @@ export async function withPage(scope, seed, discovery, signal, body, exploration
       const req = route.request();
       let isWrite = false;
       try {
-        const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
-          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
+        const resourceType = req.resourceType();
+        // Preserve explicit JSON negotiation without forwarding browser-controlled header values.
+        const request = { url: req.url(), method: req.method(), resourceType,
+          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame(),
+          acceptJson: Boolean(exploration) && ['fetch', 'xhr'].includes(resourceType) &&
+            req.headers().accept?.trim().toLowerCase() === 'application/json' };
         const approvedWrite = exploration?.approvedReplay && write.armed &&
           request.method === 'POST' && allowsRequest(scope, request, { discovery: false, permitWrite: true });
         if (exploration && !approvedWrite && (!exploration.approvedReplay || scope.adaptive?.exact || (!write.armed && !write.started))) {

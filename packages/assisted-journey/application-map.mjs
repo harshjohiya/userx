@@ -97,7 +97,7 @@ export async function discoverApplication(scope, config, signal, agent) {
   const policy = {
     scripts: config.scripts, redirects: 0,
     read: async (request) => {
-      const result = await transport.read(request.url, request.method, policy.remaining());
+      const result = await transport.read(request.url, request.method, policy.remaining(), request.acceptJson);
       if ([401, 403].includes(result.status)) authBoundary = true;
       return result;
     },
