@@ -20,6 +20,10 @@ on:
       - 'package.json'
       - 'package-lock.json'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -35,6 +39,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/local-dashboard/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps/local-dashboard ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps/local-dashboard audit --audit-level=low
