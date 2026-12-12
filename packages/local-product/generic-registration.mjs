@@ -13,6 +13,12 @@ const field = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u);
 const syntheticText = z.string().min(1).max(150).refine((value) => Boolean(value.trim()) && !/[\x00-\x1f\x7f]/u.test(value));
 const scalar = z.union([z.string().max(150), z.number(), z.boolean(), z.null()]);
 export const probeInput = z.strictObject({ paths: z.array(path).max(12), reads: z.array(path).max(20), scripts: z.boolean() });
+const savedSchema = z.strictObject({ path, collection: field.or(z.literal('')), markerField: field,
+  markerValue: syntheticText, count: z.number().int().min(0).max(100),
+  fields: z.array(z.strictObject({ name: field, value: scalar })).max(8), complete: z.literal(true),
+  auth: z.strictObject({ cookie: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u),
+    environment: z.string().regex(/^USERX_DISCOVERY_[A-Z0-9_]{1,48}$/u) }).nullable() });
+export const observerProbeInput = z.strictObject({ saved: savedSchema, isolated: z.literal(true) });
 const configSchema = z.strictObject({
   persona: z.enum(['first-time', 'non-technical', 'experienced']),
   external: z.boolean(), isolated: z.literal(true), pages: z.array(path).min(1).max(12),
@@ -23,17 +29,58 @@ const configSchema = z.strictObject({
     value: syntheticText })).max(10) }).nullable(),
   ui: z.strictObject({ selector: z.string().max(80).regex(selectors), text: syntheticText,
     count: z.number().int().min(0).max(100) }),
-  saved: z.strictObject({ path, collection: field.or(z.literal('')), markerField: field,
-    markerValue: syntheticText, count: z.number().int().min(0).max(100),
-    fields: z.array(z.strictObject({ name: field, value: scalar })).max(8), complete: z.literal(true),
-    auth: z.strictObject({ cookie: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u),
-      environment: z.string().regex(/^USERX_DISCOVERY_[A-Z0-9_]{1,48}$/u) }).nullable() }).nullable(),
+  saved: savedSchema.nullable(),
 });
 
 const fail = () => { throw new Error('INVALID_GENERIC_REGISTRATION'); };
 export const controlKey = ({ page, role, name }) => JSON.stringify([page, role, name]);
 const attested = { status: 'ok', authorized: true, independentOfAction: true, scoped: true, fresh: true, complete: true };
 const unavailable = { status: 'unavailable' };
+const observerTimeoutMs = 2500;
+
+async function readSaved(origin, saved, signal) {
+  if (saved.auth && !process.env[saved.auth.environment]) return { code: 'CREDENTIAL_MISSING' };
+  let cookie;
+  try { cookie = discoverySeed({ auth: saved.auth }, origin); }
+  catch { return { code: 'CREDENTIAL_INVALID' }; }
+
+  const deadline = AbortSignal.timeout(observerTimeoutMs);
+  const bounded = AbortSignal.any([signal, deadline]);
+  let response;
+  try {
+    response = await discoveryTransport(origin, cookie, bounded)
+      .read(new URL(saved.path, origin).href, 'GET', observerTimeoutMs, true);
+  } catch (error) {
+    if (signal.aborted) throw new Error('CANCELLED');
+    if (deadline.aborted) return { code: 'TIMEOUT' };
+    if (error.message === 'DISCOVERY_RESPONSE_LIMIT') return { code: 'RESPONSE_LIMIT' };
+    if (error.message === 'DISCOVERY_ORIGIN_BLOCKED') return { code: 'ORIGIN_BLOCKED' };
+    return { code: 'CONNECTION_FAILED' };
+  }
+  if ([401, 403].includes(response.status)) return { code: 'AUTH_REJECTED', status: 'unauthorized' };
+  if (response.status >= 300 && response.status < 400) return { code: 'REDIRECT' };
+  if (response.status !== 200) return { code: 'HTTP_ERROR' };
+  const mediaType = response.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
+  if (!/^application\/(?:[a-z0-9._+-]+\+)?json$/u.test(mediaType ?? '')) return { code: 'CONTENT_TYPE' };
+  let data;
+  try { data = JSON.parse(response.body.toString('utf8')); }
+  catch { return { code: 'INVALID_JSON' }; }
+  let rows = data;
+  if (saved.collection) rows = data && Object.hasOwn(data, saved.collection) ? data[saved.collection] : undefined;
+  if (!Array.isArray(rows) || rows.length > 1000) return { code: 'COLLECTION_INVALID', status: 'malformed' };
+  if (rows.some((row) => !row || !Object.hasOwn(row, saved.markerField) || typeof row[saved.markerField] !== 'string')) {
+    return { code: 'MARKER_FIELD_INVALID', status: 'malformed' };
+  }
+  const records = rows.filter((row) => row[saved.markerField] === saved.markerValue)
+    .map((row) => Object.fromEntries(saved.fields.filter(({ name }) => Object.hasOwn(row, name))
+      .map(({ name }) => [name, row[name]])));
+  return { code: 'READY', records };
+}
+
+export async function checkSavedObserver(origin, saved, signal) {
+  const { code, records } = await readSaved(origin, saved, signal);
+  return records?.length ? 'MARKER_PRESENT' : code;
+}
 
 export function catalogFor(map) {
   return { pages: map.pages.map(({ path }) => path), suggestedPages: [...new Set(map.pages.flatMap(({ suggestedPaths }) => suggestedPaths))],
@@ -77,7 +124,8 @@ export function genericDefinition(settings, raw, revision) {
   const config = configSchema.safeParse(raw);
   if (!config.success) fail();
   const { pages, reads, controls, goal, completion, write, ui, saved, persona } = config.data;
-  const origin = new URL(settings.url).origin;
+  const application = new URL(settings.url);
+  const { origin } = application;
   const mutations = controls.filter(({ interaction }) => interaction === 'mutation');
   if (mutations.length !== (write ? 1 : 0) || (write && settings.boundaries.authorized !== true) ||
       new Set(saved?.fields.map(({ name }) => name)).size !== (saved?.fields.length ?? 0)) fail();
@@ -85,23 +133,7 @@ export function genericDefinition(settings, raw, revision) {
     entries: [{ id: 'synthetic', value }] }));
   const fields = Object.fromEntries((saved?.fields ?? []).map(({ name, value }) => [name, value]));
   const fieldNames = Object.keys(fields);
-  async function readSaved(signal) {
-    if (!saved) return unavailable;
-    try {
-      const url = new URL(saved.path, origin);
-      const cookie = discoverySeed({ auth: saved.auth }, new URL(origin));
-      const response = await discoveryTransport(new URL(origin), cookie, signal).read(url.href, 'GET', 2500, true);
-      if ([401, 403].includes(response.status)) return { status: 'unauthorized' };
-      if (response.status !== 200 || !/application\/(?:[^;]+\+)?json\b/iu.test(response.headers['content-type'] ?? '')) return unavailable;
-      const data = JSON.parse(response.body.toString('utf8'));
-      const rows = saved.collection ? data?.[saved.collection] : data;
-      if (!Array.isArray(rows) || rows.length > 1000 ||
-          rows.some((row) => !row || !Object.hasOwn(row, saved.markerField) || typeof row[saved.markerField] !== 'string')) return { status: 'malformed' };
-      const records = rows.filter((row) => row[saved.markerField] === saved.markerValue)
-        .map((row) => Object.fromEntries(fieldNames.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]])));
-      return { ...attested, records };
-    } catch { return unavailable; }
-  }
+  const preflight = write && saved ? (signal) => checkSavedObserver(application, saved, signal) : undefined;
   const scope = { schemaVersion: 1, authorized: true, staging: settings.boundaries.staging, url: settings.url,
     workflowId: settings.id, contractRevision: 'r1', objective: settings.objective, pages,
     requests: [...new Set(reads.map(({ path }) => path))].map((path) => ({ origin, path, method: 'GET' })),
@@ -121,12 +153,13 @@ export function genericDefinition(settings, raw, revision) {
     defaults: [{ id: 'visible-result', role: 'ui', count: ui.count, fields: { text: ui.text } },
       { id: 'saved-result', role: 'saved', count: saved?.count ?? 1, fields }],
     fixture: {
-      async setup(phase, signal) {
+      preflight,
+      async setup(phase, signal, observerPreflight) {
         const seed = cookieSeed(settings);
-        if (phase !== 'execution' || !write) return seed;
-        const baseline = await readSaved(signal);
-        if (baseline.records?.length) throw new Error('LOCAL_FIXTURE_REQUIRED');
-        return { ...seed, freshMarker: baseline.status === 'ok' };
+        if (phase !== 'execution' || !preflight) return seed;
+        const baseline = observerPreflight ?? await preflight(signal);
+        if (baseline === 'MARKER_PRESENT') throw new Error('LOCAL_FIXTURE_REQUIRED');
+        return { ...seed, freshMarker: baseline === 'READY' };
       },
       ui: { 'visible-result': async (page, _seed, signal) => {
         const response = await page.reload({ waitUntil: 'domcontentloaded', timeout: 4000 });
@@ -137,7 +170,11 @@ export function genericDefinition(settings, raw, revision) {
         return { ...attested, refreshed: true, records: values.map((text) => text.trim()).filter((text) => text === ui.text)
           .map((text) => ({ text })) };
       } },
-      saved: { 'saved-result': (seed, signal) => write && !seed.freshMarker ? unavailable : readSaved(signal) },
+      saved: { 'saved-result': async (seed, signal) => {
+        if (!saved || (write && !seed.freshMarker)) return unavailable;
+        const { code, records, status = 'unavailable' } = await readSaved(application, saved, signal);
+        return code === 'READY' ? { ...attested, records } : { status };
+      } },
     },
   };
   return buildRegistry([definition]).get(settings.id);

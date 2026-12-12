@@ -206,7 +206,7 @@ function executionReason(action, error) {
   return 'OPERATION_FAILED';
 }
 
-export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs, onExecution } = {}) {
+export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs, onExecution, observerPreflight } = {}) {
   return {
     expected: plan.expected,
     timeouts: { journeyMs: workflowLimits.journeyMs, observerMs: workflowLimits.observerMs },
@@ -218,7 +218,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
       };
       begin('fixture-setup');
       try {
-        const seed = await fixture.setup('execution', signal);
+        const seed = await fixture.setup('execution', signal, observerPreflight);
         begin('browser-setup');
         const bound = boundScope(scope, seed);
         const replay = scope.adaptive?.exact || plan.steps.some(({ action }) => action === 'read-click')

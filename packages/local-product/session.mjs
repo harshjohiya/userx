@@ -87,6 +87,8 @@ export function createSession(project, model, hooks = {}, storage, access) {
         Object.keys(fields).every((name) => entry.fields.includes(name))))) fail('UNKNOWN_OBSERVER');
     return plan;
   };
+  const needsObserverPreflight = (plan) => Boolean(fixture.preflight && plan.steps.some(({ action }) => action === 'click') &&
+    plan.expected.some(({ id }) => id === 'saved-result'));
   const scopeFor = (revision) => validateSession({ ...discovered.scope, contractRevision: revision });
   const ensureIdle = () => { if (active || adaptive?.running()) fail('BUSY'); };
   const task = (stage, work, candidateId) => {
@@ -338,6 +340,13 @@ export function createSession(project, model, hooks = {}, storage, access) {
       const snapshot = approve(plan, scope, `approve ${scope.workflowId} ${scope.contractRevision}`);
       const approvalId = randomUUID();
       const prepared = { id: approvalId, snapshot, signature };
+      if (needsObserverPreflight(plan)) {
+        prepared.observerPreflight = await task('CHECKING_OBSERVER', async (signal) => {
+          const code = await fixture.preflight(signal);
+          if (signal.aborted) fail('CANCELLED');
+          return code;
+        });
+      }
       if (candidate) {
         const draft = saveDraft(candidate, null, null, plan, scope);
         prepared.origin = { candidateId: candidate.id, journeyId: draft.id, approvalId,
@@ -348,11 +357,14 @@ export function createSession(project, model, hooks = {}, storage, access) {
       }
       review = prepared;
       return structuredClone({ id: approvalId, plan: snapshot.plan, url: snapshot.scope.url, journeyId: prepared.origin?.journeyId,
+        ...(prepared.observerPreflight && { observerPreflight: prepared.observerPreflight }),
         pages: snapshot.scope.pages, routes: snapshot.scope.requests, staticReads: base.adaptive?.exact ? { resourceTypes: [], prefixes: [], paths: [] } : staticReads, limits: workflowLimits });
     }
     if (action === 'execute') {
       if (!discovered && !review && !candidates.size) fail('DISCOVERY_REQUIRED');
-      exact(payload, ['id', 'approved']);
+      const override = payload && Object.hasOwn(payload, 'allowUnverifiedObserver');
+      exact(payload, ['id', 'approved', ...(override ? ['allowUnverifiedObserver'] : [])]);
+      if (override && payload.allowUnverifiedObserver !== true) fail('INVALID_COMMAND');
       if (payload.approved !== true || !review || review.id !== payload.id) fail('PLAN_REVIEW_REQUIRED');
       const { snapshot, signature, origin } = review;
       const scope = snapshot.scope;
@@ -369,8 +381,19 @@ export function createSession(project, model, hooks = {}, storage, access) {
       const running = candidate && { ...candidate, state: 'EXECUTING', execution: { ...origin, runId, verdict: null } };
       executionError = undefined;
       const started = Promise.withResolvers();
-      void task('RUNNING_JOURNEY', async (signal) => {
+      const execution = task('RUNNING_JOURNEY', async (signal) => {
         try {
+          let observerPreflight;
+          if (needsObserverPreflight(plan)) {
+            observerPreflight = await fixture.preflight(signal);
+            if (signal.aborted) fail('CANCELLED');
+            const allowed = observerPreflight !== 'MARKER_PRESENT' && override && review.observerPreflight === observerPreflight;
+            if (observerPreflight !== 'READY' && !allowed) {
+              review.observerPreflight = observerPreflight;
+              started.resolve(observerPreflight);
+              return;
+            }
+          }
           await write(running, (entry) => { entry.revisions = [...nextRevisions]; });
           review = undefined;
           started.resolve();
@@ -378,6 +401,7 @@ export function createSession(project, model, hooks = {}, storage, access) {
           sourceLabels[labelKey] = sourceMap;
           const options = (hooks.workflow ?? workflowFromApproval)(scope, plan, fixture, {
             onExecution: (detail) => { operation = detail; },
+            observerPreflight,
           });
           const sdk = await sdkVersion();
           const diagnosticCandidates = new Map();
@@ -420,7 +444,11 @@ export function createSession(project, model, hooks = {}, storage, access) {
           throw error;
         }
       }, candidate?.id).catch(() => { executionError = 'EXECUTION_FAILED'; });
-      await started.promise;
+      const blockedObserver = await started.promise;
+      if (blockedObserver) {
+        await execution;
+        return { ...state(), blockedObserver };
+      }
       return state();
     }
     fail('INVALID_COMMAND');

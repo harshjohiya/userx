@@ -1,4 +1,4 @@
-import { catalogFor, genericDefinition, probeInput, reviewGeneric } from './generic-registration.mjs';
+import { catalogFor, checkSavedObserver, genericDefinition, observerProbeInput, probeInput, reviewGeneric } from './generic-registration.mjs';
 import { discoverApplication } from '../assisted-journey/application-map.mjs';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -19,7 +19,8 @@ const errors = new Set(['INVALID_COMMAND', 'INVALID_PROJECT', 'INVALID_SESSION',
   'PLAN_REVIEW_REQUIRED', 'DISCOVERY_REQUIRED', 'UNKNOWN_OBSERVER', 'CONTRACT_REVISION_CONFLICT', 'REVISION_LIMIT',
   'BUSY', 'CANCELLED', 'PREVIEW_REQUIRED', 'MODEL_UNAVAILABLE', 'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_REQUEST_FAILED',
   'MODEL_INPUT_TOO_LARGE', 'NAVIGATION_BLOCKED', 'LOCAL_FIXTURE_REQUIRED', 'BODY_TOO_LARGE',
-  'INVALID_GENERIC_REGISTRATION', 'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT', 'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT', ...bridgeErrors]);
+  'INVALID_GENERIC_REGISTRATION', 'INVALID_OBSERVER_CONFIGURATION', 'INVALID_JOURNEY', 'INVALID_WAIT_TARGET', 'PROJECT_LIMIT',
+  'WORKSPACE_FULL', 'MAP_REVIEW_REQUIRED', 'INVALID_SEMANTIC_CONTEXT', ...bridgeErrors]);
 const headers = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
@@ -123,7 +124,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
   });
   async function command(action, payload, requested) {
-    if (['genericdiscover', 'genericconfig', 'genericreview', 'genericsave'].includes(action) && profiles) {
+    if (['genericdiscover', 'genericconfig', 'genericobserver', 'genericreview', 'genericsave'].includes(action) && profiles) {
       const prior = settings.get(requested);
       const session = sessions.get(requested);
       if (!prior?.boundaries || prior.profileId !== null || !session) throw new Error('INVALID_PROJECT');
@@ -134,6 +135,16 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
           boundaries: { paths: base.boundaries.paths, reads: base.boundaries.reads, scripts: base.boundaries.scripts } };
       }
       if (configuring.has(requested) || session.busy()) throw new Error('BUSY');
+      if (action === 'genericobserver') {
+        const input = observerProbeInput.safeParse(payload);
+        if (!input.success) throw new Error('INVALID_OBSERVER_CONFIGURATION');
+        const controller = new AbortController();
+        configuring.add(requested);
+        genericTasks.set(requested, controller);
+        try {
+          return { code: await checkSavedObserver(new URL(base.url), input.data.saved, controller.signal) };
+        } finally { configuring.delete(requested); genericTasks.delete(requested); }
+      }
       if (action === 'genericdiscover') {
         const input = probeInput.safeParse(payload);
         if (!input.success) throw new Error('INVALID_COMMAND');

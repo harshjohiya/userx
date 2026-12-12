@@ -71,8 +71,11 @@ try {
     }
     if (!$ready) { throw "Chhoto URL did not start. See $log." }
 
-    $login = Invoke-WebRequest -UseBasicParsing "$origin/api/login" -Method Post -ContentType 'text/plain' `
-        -Body $password -SessionVariable observerSession -TimeoutSec 5
+    # Chhoto's plain-text login expires after 15 minutes. Remember the observer
+    # for the lifetime of this disposable server so manual review can take longer.
+    $login = Invoke-WebRequest -UseBasicParsing "$origin/api/login" -Method Post -ContentType 'application/json' `
+        -Body (@{ password = $password; remember = $true } | ConvertTo-Json -Compress) `
+        -SessionVariable observerSession -TimeoutSec 5
     $cookie = $observerSession.Cookies.GetCookies([Uri]$origin)['chhoto-url-auth']
     if ($login.StatusCode -ne 200 -or !$cookie) { throw 'Could not open the private synthetic observer session.' }
     $read = Invoke-WebRequest -UseBasicParsing "$origin/api/all" -WebSession $observerSession `

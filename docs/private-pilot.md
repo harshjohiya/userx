@@ -4,7 +4,7 @@
 
 Recorded 2026-12-12. The founder confirmed completing the manual workflow in [PR #42](https://github.com/harshjohiya/userx/pull/42). Adaptive exploration produced a candidate, the founder approved execution, and the resulting run and evidence were linked in Findings. Markdown download, JSON download, and **Copy for coding agent** all worked. This is maintainer acceptance of the product workflow. Independent pilot sessions remain pending.
 
-The next founder run uses an unmodified link-management app and a real public-submit workflow. [Chhoto URL manual evaluation](pilot-chhoto.md)
+The founder also ran two public-submit evaluations against an unmodified link-management app. Both completed with saved evidence unavailable after the observer session expired. The fix was validated on a fresh instance. [Chhoto URL manual evaluation and observer fix](pilot-chhoto.md)
 
 ## Start on Windows
 
@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-UserX.ps1 -Connect -
 
 1. Start an authorized local or staging instance with a disposable database or tenant. Use synthetic data and credentials. In **Projects**, choose **Connect application**, enter its URL, give it a name and describe one concrete outcome. Confirm the isolation and select the intended persona during review.
 2. Begin discovery with the entry page. Review proposed scripts, styles and data reads before enabling them. Grant **Approved read interaction** only for controls you have independently reviewed. If an interaction exposes new controls, end the session, refresh proposals under **Manage application permissions**, and approve a new revision before using them.
-3. Configure a stable refreshed UI check. For an outcome that depends on saved state, supply an independent read-only endpoint, synthetically scoped marker, expected count and field comparisons. Confirm that the endpoint returns the complete matching set. Use a reviewed visible completion signal when appropriate.
+3. Configure a stable refreshed UI check. For an outcome that depends on saved state, supply an independent read-only endpoint, synthetically scoped marker, expected count and field comparisons. Confirm that the endpoint returns the complete matching set and choose **Test observer connection**. Use a reviewed visible completion signal when appropriate.
 4. Enable the local agent connection, approve the configuration, and use the sample's review and execution steps. The agent proposes a write. A fresh dashboard approval authorizes one execution. To share findings, inspect the report and use **Export Markdown**, **Export JSON**, or **Copy for coding agent**. Choose separately whether to allow the MCP agent to read historical evidence.
 
 ### Supported application requirements

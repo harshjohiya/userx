@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AdaptiveExploration } from './adaptive-exploration';
 import { ExternalAgent, type CandidateDraft } from './external-agent';
+import { observerMessages, type ObserverCode } from './observer-preflight';
 
 type Scalar = string | number | boolean | null;
 type Source = { id: string; role: 'ui' | 'saved'; count: number; fields: Record<string, Scalar> };
@@ -26,9 +27,10 @@ type Preview = { id: string; model: string; instruction: string; input: unknown 
 type Review = { id: string; journeyId?: string; url: string; plan: Plan; pages: string[];
   routes: { origin: string; method: string; path: string; query?: string }[];
   staticReads: { resourceTypes: string[]; prefixes: string[]; paths: string[] };
-  limits: { journeyMs: number; observerMs: number; submitMs: number; visibleMs: number } };
+  limits: { journeyMs: number; observerMs: number; submitMs: number; visibleMs: number }; observerPreflight?: ObserverCode };
 type Draft = { id: string; title: string; updatedAt: string };
-type Status = { progress: string; reports: unknown[]; labels: unknown; diagnostics: unknown; journeys: Draft[]; error?: string };
+type Status = { progress: string; reports: unknown[]; labels: unknown; diagnostics: unknown; journeys: Draft[];
+  error?: string; blockedObserver?: ObserverCode };
 
 const readable = (code: string) => code.toLowerCase().replaceAll('_', ' ').replace(/^./u, (initial) => initial.toUpperCase());
 const roles = ['heading', 'button', 'link', 'textbox', 'checkbox', 'combobox'];
@@ -42,6 +44,7 @@ const readControls = (project: Project) => (project.adaptive?.controls ?? []).fi
 const errors: Record<string, string> = {
   INVALID_PROJECT: 'Check the application name, isolated test URL and project ID. Local URLs use localhost or loopback. Staging URLs require HTTPS and explicit authorization.',
   INVALID_GENERIC_REGISTRATION: 'Choose a reviewed goal, a valid visible-result check and at most one write. Review any new routes or controls before saving.',
+  INVALID_OBSERVER_CONFIGURATION: 'Check the exact API path, marker field and value, and both credential settings if authentication is required.',
   MAP_REVIEW_REQUIRED: 'Discovery has changed. Run discovery again and review the new permissions.',
   CONTEXT_REVIEW_REQUIRED: 'The exploration review is missing or expired. Review and share fresh context.',
   WORKSPACE_FULL: 'This local workspace has reached its limit. Start UserX with a separate workspace for new sessions.',
@@ -223,6 +226,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
   const [review, setReview] = useState<Review>();
   const [resolved, setResolved] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [allowUnverifiedObserver, setAllowUnverifiedObserver] = useState(false);
   const [busy, setBusy] = useState('');
   const [progress, setProgress] = useState('IDLE');
   const [count, setCount] = useState(0);
@@ -248,7 +252,7 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
     return () => { alive = false; window.clearInterval(timer); };
   }, [connection, onReports]);
 
-  function clearReview() { setReview(undefined); setConfirmed(false); }
+  function clearReview() { setReview(undefined); setConfirmed(false); setAllowUnverifiedObserver(false); }
   function changePlan(change: Partial<Plan>) {
     setPlan((value) => value && { ...value, ...change });
     setResolved(false);
@@ -383,11 +387,24 @@ export function Author({ connection, onReports, viewResults, projectEditor, exte
               })}>Prepare approval</button>
             {review && <div className="review-box">
               <ApprovalDetails review={review} project={project} />
+              {review.observerPreflight && <p role="status">{observerMessages[review.observerPreflight]}</p>}
+              {review.observerPreflight && !['READY', 'MARKER_PRESENT'].includes(review.observerPreflight) &&
+                <label className="checkbox"><input type="checkbox" checked={allowUnverifiedObserver}
+                  onChange={(event) => setAllowUnverifiedObserver(event.target.checked)} />
+                  I authorize an unverified test even though the saved-state observer failed its preflight.</label>}
               <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
                 I approve these actions and this evidence contract for a synthetic run.</label>
-              <button className="primary-button dark" disabled={!confirmed} onClick={() => void act('Starting execution', async () => {
-                const result = await command<Status>(connection, 'execute', { id: review.id, approved: confirmed });
-                setProgress(result.progress); clearReview();
+              <button className="primary-button dark" disabled={!confirmed || review.observerPreflight === 'MARKER_PRESENT' ||
+                Boolean(review.observerPreflight && review.observerPreflight !== 'READY' && !allowUnverifiedObserver)}
+              onClick={() => void act('Starting execution', async () => {
+                const result = await command<Status>(connection, 'execute', { id: review.id, approved: confirmed,
+                  ...(allowUnverifiedObserver && { allowUnverifiedObserver: true }) });
+                setProgress(result.progress);
+                if (result.blockedObserver) {
+                  setReview({ ...review, observerPreflight: result.blockedObserver });
+                  setConfirmed(false);
+                  setAllowUnverifiedObserver(false);
+                } else clearReview();
               })}>Approve and execute</button>
             </div>}
           </Card>

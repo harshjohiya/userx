@@ -95,6 +95,8 @@ test('registers an unmodified Todo app, approves a Codex journey and shares only
     await wizard.getByLabel('Field comparisons').fill('completed=false');
     await wizard.getByLabel('This explicitly authorized read', { exact: false }).check();
     await wizard.getByLabel('This is an authorized, isolated application', { exact: false }).check();
+    await wizard.getByRole('button', { name: 'Test observer connection' }).click();
+    await expect(wizard.getByRole('status')).toContainText('Observer connected');
     await wizard.getByRole('button', { name: 'Review application configuration' }).click();
     await expect(wizard.getByRole('heading', { name: 'Review revision 1' })).toBeVisible();
     await openShot('application-permission-review');

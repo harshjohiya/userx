@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { request as http } from 'node:http';
+import { createServer, request as http } from 'node:http';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { localServer } from './server.mjs';
 import { buildRegistry } from './registry.mjs';
 import { openWorkspace } from './workspace.mjs';
 import { comparisonIdentity } from '../../apps/local-dashboard/src/report.ts';
+import { checkSavedObserver, genericDefinition } from './generic-registration.mjs';
 
 const sentinel = 'PRIVATE_SENTINEL_107';
 const discovery = ({ url }) => ({ controls: [{ kind: 'file', id: 'meeting-upload' },
@@ -48,6 +49,139 @@ async function prepare({ command, project }, revision = 'r1') {
   const { plan } = await read(command('generate', { provider: 'deterministic', revision, previewId: null }));
   return { ...plan, expected: project.defaults };
 }
+
+test('observer preflight validates credentials, response boundaries and exact markers without returning private data', async (t) => {
+  const environment = 'USERX_DISCOVERY_OBSERVER_TEST';
+  const before = process.env[environment];
+  t.after(() => { if (before === undefined) delete process.env[environment]; else process.env[environment] = before; });
+  const auth = { cookie: 'observer', environment };
+  let responseKind = 'empty';
+  let reads = 0;
+  const server = createServer((request, response) => {
+    reads++;
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, '/records');
+    assert.equal(request.headers.cookie, 'observer=' + sentinel);
+    assert.equal(request.headers.accept, 'application/json');
+    switch (responseKind) {
+      case 'rejected': response.writeHead(401).end(sentinel); return;
+      case 'redirect': response.writeHead(302, { Location: '/private' }).end(sentinel); return;
+      case 'html': response.writeHead(200, { 'Content-Type': 'text/html' }).end(sentinel); return;
+      case 'timeout': response.writeHead(200, { 'Content-Type': 'application/json' }).flushHeaders(); return;
+      default: {
+        const body = {
+          empty: JSON.stringify({ records: [{ marker: 'Launch' }] }),
+          picked: JSON.stringify({ records: [{ marker: 'launch', title: sentinel }] }),
+          shape: JSON.stringify({ unexpected: sentinel }),
+          marker: JSON.stringify({ records: [{ title: sentinel }] }),
+          json: sentinel,
+        }[responseKind];
+        response.writeHead(200, { 'Content-Type': 'application/vnd.test+json; charset=utf-8' }).end(body);
+      }
+    }
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const origin = new URL('http://127.0.0.1:' + server.address().port);
+  const saved = { path: '/records', collection: 'records', markerField: 'marker', markerValue: 'launch', count: 1,
+    fields: [{ name: 'title', value: 'synthetic' }], complete: true, auth };
+  const check = () => checkSavedObserver(origin, saved, new AbortController().signal);
+  delete process.env[environment];
+  assert.equal(await check(), 'CREDENTIAL_MISSING');
+  process.env[environment] = JSON.stringify({ origin: 'http://127.0.0.1:1', name: 'observer', value: sentinel });
+  assert.equal(await check(), 'CREDENTIAL_INVALID');
+  process.env[environment] = JSON.stringify({ origin: origin.origin, name: 'observer', value: sentinel + ';bad=1' });
+  assert.equal(await check(), 'CREDENTIAL_INVALID');
+  assert.equal(reads, 0);
+  process.env[environment] = JSON.stringify({ origin: origin.origin, name: 'observer', value: sentinel });
+  for (const [kind, code] of Object.entries({ empty: 'READY', picked: 'MARKER_PRESENT', rejected: 'AUTH_REJECTED',
+    redirect: 'REDIRECT', html: 'CONTENT_TYPE', shape: 'COLLECTION_INVALID', marker: 'MARKER_FIELD_INVALID',
+    json: 'INVALID_JSON', timeout: 'TIMEOUT' })) {
+    responseKind = kind;
+    assert.equal(await check(), code, kind);
+  }
+  assert.equal(reads, 9);
+});
+
+test('write approval rechecks the baseline and a failed baseline stays unverified even after explicit approval', async (t) => {
+  let reads = 0;
+  let writes = 0;
+  let records = [];
+  let rejected = false;
+  let rejectAfterWrite = false;
+  const app = createServer((request, response) => {
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, '/api/all');
+    reads++;
+    if (rejected) response.writeHead(401).end(sentinel);
+    else response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(records));
+  }).listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const url = 'http://127.0.0.1:' + app.address().port + '/';
+  const settings = { id: 'pilot', name: 'Pilot', url, objective: 'Create one synthetic link',
+    boundaries: { authorized: true, staging: false, auth: null } };
+  const goal = { page: '/', role: 'button', name: 'Shorten!' };
+  const project = genericDefinition(settings, { persona: 'first-time', external: false, isolated: true,
+    pages: ['/'], reads: [], goal, controls: [{ ...goal, interaction: 'mutation' }],
+    write: { path: '/api/new', fields: [] }, ui: { selector: '#status', text: 'Public mode', count: 1 },
+    saved: { path: '/api/all', collection: '', markerField: 'shortlink', markerValue: 'launch',
+      count: 1, fields: [{ name: 'longlink', value: 'synthetic' }], complete: true, auth: null } }, 1);
+  const session = createSession(project, {}, { discover: () => ({ pages: [] }),
+    workflow(_scope, plan, fixture, { observerPreflight }) {
+      return { expected: plan.expected, timeouts: { journeyMs: 1000, observerMs: 1000 },
+        async journey(signal) {
+          const seed = await fixture.setup('execution', signal, observerPreflight);
+          writes++;
+          records.push({ shortlink: 'launch', longlink: 'synthetic' });
+          rejected ||= rejectAfterWrite;
+          return seed;
+        },
+        observers: [
+          { id: 'visible-result', observe: () => ({ status: 'ok', authorized: true, independentOfAction: true,
+            scoped: true, fresh: true, complete: true, refreshed: true, records: [{ text: 'Public mode' }] }) },
+          { id: 'saved-result', observe: fixture.saved['saved-result'] },
+        ] };
+    },
+  });
+  await session.command('discover', { id: settings.id, url, objective: settings.objective });
+  const plan = { schemaVersion: 1, workflowId: settings.id, contractRevision: 'r1', objective: settings.objective,
+    steps: [{ action: 'navigate', path: '/' }, { action: 'click', locator: { role: 'button', name: 'Shorten!' } }],
+    preconditions: [], uiOutcomes: [], savedEvidence: [], unknowns: [], expected: project.defaults };
+  const prepare = () => session.command('review', { plan, resolved: true });
+  const latest = async () => { await session.settle(); return (await session.command('state', {})).reports.at(-1); };
+
+  const approval = await prepare();
+  assert.equal(approval.observerPreflight, 'READY');
+  rejected = true;
+  const execute = { id: approval.id, approved: true };
+  const blocked = await session.command('execute', { ...execute, allowUnverifiedObserver: true });
+  assert.equal(blocked.blockedObserver, 'AUTH_REJECTED');
+  assert.equal((await session.command('execute', execute)).blockedObserver, 'AUTH_REJECTED');
+  assert.deepEqual([writes, reads, blocked.reports.length], [0, 3, 0]);
+  await session.command('execute', { ...execute, allowUnverifiedObserver: true });
+  const unverified = await latest();
+  assert.deepEqual([writes, reads], [1, 4], 'A failed baseline prevents using a post-write read as proof of freshness');
+  assert.equal(unverified.decision.verdict, 'INCONCLUSIVE');
+  assert.equal(unverified.decision.reason, 'SOURCE_UNAVAILABLE');
+  assert.deepEqual(unverified.decision.assessments.map(({ check }) => check), ['MATCH', 'UNKNOWN']);
+
+  rejected = false;
+  const reused = await prepare();
+  assert.equal(reused.observerPreflight, 'MARKER_PRESENT');
+  assert.equal((await session.command('execute', { id: reused.id, approved: true, allowUnverifiedObserver: true })).blockedObserver, 'MARKER_PRESENT');
+  assert.equal(writes, 1);
+
+  records = [];
+  rejectAfterWrite = true;
+  const fresh = await prepare();
+  assert.equal(fresh.observerPreflight, 'READY');
+  await session.command('execute', { id: fresh.id, approved: true });
+  const postWriteFailure = await latest();
+  assert.deepEqual([writes, reads], [2, 9]);
+  assert.equal(postWriteFailure.decision.reason, 'SOURCE_UNAUTHORIZED');
+  assert.doesNotMatch(JSON.stringify(postWriteFailure), new RegExp(sentinel, 'u'));
+});
 
 test('rejects rebinding host, cross-origin requests, direct API visits and missing capability', async (t) => {
   const { origin, command, bootstrap } = await fixture(t);

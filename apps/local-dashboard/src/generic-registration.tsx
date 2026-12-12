@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { command, type Connection } from './author';
+import { observerMessages, type ObserverCode } from './observer-preflight';
 
 type Control = { page: string; role: string; name: string; target?: string; submit?: boolean; disabled?: boolean };
 type Resource = { path: string; type: string };
@@ -20,6 +21,26 @@ const routeKey = ({ path, type }: Resource) => type + ' ' + path;
 const unique = <T,>(entries: T[], identify: (entry: T) => string) => [...new Map(entries.map((entry) => [identify(entry), entry])).values()];
 const lines = (value: string) => value.split(/\s+/u).filter(Boolean);
 const observerField = /^[a-z][a-z0-9-]{0,63}$/u;
+const readForm = (values: FormData, name: string) => String(values.get(name) ?? '').trim();
+
+function savedConfig(values: FormData): Config['saved'] {
+  const read = (name: string) => readForm(values, name);
+  const path = read('saved-path');
+  if (!path) return null;
+  const fields = read('field-names').split(/\r?\n/u).filter((line) => line.trim()).map((line) => {
+    const position = line.indexOf('=');
+    if (position < 1) throw new Error('Enter one comparison per line using field=JSON value.');
+    const name = line.slice(0, position).trim();
+    if (!observerField.test(name)) {
+      throw new Error('Comparison field names must start with a lowercase letter and use only lowercase letters, numbers or hyphens.');
+    }
+    try { return { name, value: JSON.parse(line.slice(position + 1)) as Scalar }; }
+    catch { throw new Error('Enter a valid JSON value for each field comparison.'); }
+  });
+  return { path, collection: read('collection'), markerField: read('marker-field'), markerValue: read('marker-value'),
+    count: Number(read('saved-count')), complete: values.has('complete'), fields, auth: read('saved-cookie') || read('saved-env')
+      ? { cookie: read('saved-cookie'), environment: read('saved-env') } : null };
+}
 
 export function GenericRegistration({ connection, select }: {
   connection: Connection; select: (id: string, options?: Connection) => Promise<void>;
@@ -35,6 +56,7 @@ export function GenericRegistration({ connection, select }: {
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [goal, setGoal] = useState('');
   const [review, setReview] = useState<{ reviewId: string; revision: number; config: Config }>();
+  const [observer, setObserver] = useState<ObserverCode>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const current = state?.current?.config;
@@ -82,10 +104,21 @@ export function GenericRegistration({ connection, select }: {
     setMapId(result.mapId);
     setCatalog(result.catalog);
   });
+  const testObserver = (form: HTMLFormElement) => {
+    const values = new FormData(form);
+    void act('Testing observer connection', async () => {
+      setObserver(undefined);
+      const saved = savedConfig(values);
+      if (!saved) throw new Error('Enter a read-only API path before testing the observer.');
+      if (!saved.complete || !values.has('isolated')) throw new Error('Confirm the authorized read and isolated test application before testing the observer.');
+      const { code } = await command<{ code: ObserverCode }>(connection, 'genericobserver', { saved, isolated: true });
+      setObserver(code);
+    });
+  };
   const prepare = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const read = (name: string) => String(values.get(name) ?? '').trim();
+    const read = (name: string) => readForm(values, name);
     void act('Preparing configuration review', async () => {
       const terminal = choices.find((control) => key(control) === goal);
       if (!terminal || writes.length > 1) throw new Error('Choose one goal control and at most one write.');
@@ -100,19 +133,7 @@ export function GenericRegistration({ connection, select }: {
         write: writes.length ? { path: read('write-path'), fields: fields.filter(({ page, selector }) => page === writes[0].page && inputs[selector])
           .map(({ selector }) => ({ selector, value: inputs[selector] })) } : null,
         ui: { selector: read('ui-selector'), text: read('ui-text'), count: Number(read('ui-count')) },
-        saved: read('saved-path') ? {
-          path: read('saved-path'), collection: read('collection'), markerField: read('marker-field'), markerValue: read('marker-value'),
-          count: Number(read('saved-count')), complete: values.has('complete'), auth: read('saved-cookie') || read('saved-env')
-            ? { cookie: read('saved-cookie'), environment: read('saved-env') } : null,
-          fields: read('field-names').split(/\r?\n/u).filter((line) => line.trim()).map((line) => {
-            const position = line.indexOf('=');
-            if (position < 1) throw new Error('Enter one comparison per line using field=JSON value.');
-            if (!observerField.test(line.slice(0, position).trim())) {
-              throw new Error('Comparison field names must start with a lowercase letter and use only lowercase letters, numbers or hyphens.');
-            }
-            return { name: line.slice(0, position).trim(), value: JSON.parse(line.slice(position + 1)) as Scalar };
-          }),
-        } : null,
+        saved: savedConfig(values),
       };
       setReview(await command(connection, 'genericreview', { mapId, config }));
     });
@@ -152,7 +173,7 @@ export function GenericRegistration({ connection, select }: {
           {catalog.forms?.map(({ path, method, page }, index) => <p key={index}>Form on {page} / declared {method} {path ?? '(destination not a supported exact path)'}</p>)}
           {!visible.length && <p>Review the proposed script paths and run discovery again to render client-side controls.</p>}
         </div>}
-        {!!visible.length && <form onSubmit={prepare} onChange={() => setReview(undefined)} className="generic-form">
+        {!!visible.length && <form onSubmit={prepare} onChange={() => { setReview(undefined); setObserver(undefined); }} className="generic-form">
           <h3>Approve interactions and routes</h3>
           <p>Newly visible controls remain local proposals until this configuration is reviewed and saved. A new revision requires a fresh exploration session.</p>
           <div className="author-inline">
@@ -209,6 +230,9 @@ export function GenericRegistration({ connection, select }: {
               <label>Observer cookie name<input name="saved-cookie" defaultValue={current?.saved?.auth?.cookie} /></label>
               <label>Observer environment variable<input name="saved-env" defaultValue={current?.saved?.auth?.environment} /></label></details>
             <label className="checkbox"><input name="complete" type="checkbox" defaultChecked={current?.saved?.complete} />This explicitly authorized read returns all matching records and is independent of the write response</label>
+            <button type="button" className="secondary-button"
+              onClick={(event) => { if (event.currentTarget.form) testObserver(event.currentTarget.form); }}>Test observer connection</button>
+            {observer && <p role="status">{observerMessages[observer]}</p>}
             <p>Leave the path blank when no independent read is available. The business result will be INCONCLUSIVE.</p>
           </div>
           <label className="checkbox"><input name="isolated" type="checkbox" required />This is an authorized, isolated application with synthetic accounts and test data</label>
