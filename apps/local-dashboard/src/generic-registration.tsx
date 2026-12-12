@@ -63,7 +63,8 @@ export function GenericRegistration({ connection, select }: {
     ...(current?.write?.fields ?? []).map(({ selector }) => ({ selector, page: current?.controls.find(({ interaction }) => interaction === 'mutation')?.page ?? '/', name: selector, required: true })),
     ...(catalog?.fields ?? []), ...(state?.emerging?.fields ?? []),
   ], ({ page, selector }) => page + selector);
-  const allowedPages = [...new Set([...(current?.pages ?? []), ...(catalog?.pages ?? [])])];
+  const allowedPages = [...new Set([...(current?.pages ?? []), ...(catalog?.pages ?? [])])]
+    .filter((path) => lines(pages).includes(path));
   const choices = visible.filter((entry) => controls[key(entry)]);
   const writes = choices.filter((entry) => controls[key(entry)] === 'mutation');
   const act = async (label: string, fn: () => Promise<unknown>) => {
@@ -119,6 +120,10 @@ export function GenericRegistration({ connection, select }: {
       {busy && <p role="status">{busy} {busy === 'Discovering application' && <button className="secondary-button"
         onClick={() => void command(connection, 'cancel', {})}>Cancel discovery</button>}</p>}
       {error && <p className="author-error" role="alert">{error}</p>}
+      {state?.current && <button type="button" className="secondary-button" disabled={Boolean(busy)}
+        onClick={() => void act('Refreshing local proposals', async () => {
+          setState(await command<State>(connection, 'genericconfig', {}));
+        })}>Refresh newly discovered controls</button>}
       {state?.current && <details><summary>Approved revision {state.current.revision} / {state.revisions.length} saved revisions</summary>
         {state.revisions.map(({ revision, at, config }) => <details key={revision}>
           <summary>Revision {revision} / {new Date(at).toLocaleString()}</summary><pre>{JSON.stringify(config, null, 2)}</pre>

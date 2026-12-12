@@ -188,6 +188,7 @@ export function Dashboard() {
   const [verdict, setVerdict] = useState<Verdict | ''>('');
   const [selected, setSelected] = useState<number>();
   const [view, setView] = useState<'history' | 'compare' | 'author' | 'agent' | 'external'>('history');
+  const [showGeneric, setShowGeneric] = useState(false);
   const [connection, setConnection] = useState<Connection>();
   const [runDiagnostics, setRunDiagnostics] = useState(new Map<string, RunDiagnostic>());
   const [message, setMessage] = useState('');
@@ -331,8 +332,10 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
-      {connection?.project.generic && view === 'external' && <details className="generic-settings">
-        <summary>Manage application permissions</summary><GenericRegistration connection={connection} select={selectProject} />
+      {connection?.project.generic && view === 'external' && <details className="generic-settings"
+        onToggle={(event) => setShowGeneric(event.currentTarget.open)}>
+        <summary>Manage application permissions</summary>
+        {showGeneric && <GenericRegistration key={connection.project.id} connection={connection} select={selectProject} />}
       </details>}
       {connection && <div hidden={view !== 'author' && view !== 'external' && !(view === 'agent' && connection.project.discovery)}>{connection.project.discovery ?
         <DiscoveryStudio key={connection.project.id} connection={connection} select={selectProject}

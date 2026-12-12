@@ -112,7 +112,7 @@ export function AdaptiveExploration({ connection, load }: {
               <li key={role + label}>{label} ({role}){matches > 1 ? ` / ${matches} matches` : !enabled ? ' / disabled' : ''}</li>)}</ul>
               {!!observation.actions.length && <><h4>Available at this observation</h4><ul>{observation.actions.map((action, index) =>
                 <li key={index}>{action.label}{action.kind === 'mutation' ? ' / requires approval' : ''}</li>)}</ul></>}</>}
-            {session.proposed && <p>Proposed action <strong>{session.proposed.label}</strong>. Awaiting a reviewed candidate and fresh human approval.</p>}
+            {session.proposed && <p>Proposed action <strong>{session.proposed.label}</strong>. {session.candidateId ? 'Included in the candidate journey.' : 'Awaiting a reviewed candidate and fresh human approval.'}</p>}
           </div>
           <div className="review-box">
             <h3>Agent timeline</h3>
