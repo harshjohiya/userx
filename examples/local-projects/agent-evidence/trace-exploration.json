@@ -1,0 +1,35 @@
+{
+  "application": "trace",
+  "objective": "Find the sign in screen for a new user",
+  "mode": "Read-only document exploration",
+  "status": "blocked",
+  "persona": "first-time",
+  "timeline": [
+    {
+      "event": "navigate",
+      "ref": "page-1"
+    },
+    {
+      "event": "observe",
+      "ref": "page-1",
+      "controls": 0,
+      "choices": 0
+    },
+    {
+      "event": "stop",
+      "reason": "blocked"
+    }
+  ],
+  "findings": [
+    {
+      "category": "observed",
+      "code": "UNRESOLVED_PREREQUISITES",
+      "ref": null,
+      "detail": "No unique supported target satisfied the objective within the mapped pages."
+    }
+  ],
+  "pages": 1,
+  "requests": 1,
+  "bytes": 1071,
+  "durationMs": 542
+}

@@ -1,6 +1,8 @@
+import { GenericRegistration } from './generic-registration';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { executionReasons, parseExecutionDiagnostic, type ExecutionDiagnostic } from './execution';
 import { Author, command, type Connection, type ProjectSettings } from './author';
+import { ConnectApplication, DiscoveryStudio, RegisteredAgent } from './discovery';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
@@ -99,14 +101,15 @@ function Projects({ connection, select }: { connection: Connection; select: (id:
         const first = profiles[0];
         setEditing({ id: '', name: '', profileId: first.id, url: first.url }); setAdding(true);
       }}>Add project</button>
-      <button className="secondary-button" disabled={pending || !current} onClick={() => {
+      <button className="secondary-button" disabled={pending || !current || Boolean(current.boundaries)} onClick={() => {
         setEditing(current && { ...current }); setAdding(false);
       }}>Edit project</button>
+      <ConnectApplication connection={connection} select={select} />
     </div>
     {editing && <div className="review-box">
       {adding && <label>Project ID<input value={editing.id} onChange={(event) => setEditing({ ...editing, id: event.target.value })} /></label>}
       <label>Project name<input value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label>
-      <label>Trusted integration<select value={editing.profileId} disabled={!adding} onChange={(event) => {
+      <label>Trusted integration<select value={editing.profileId ?? ''} disabled={!adding} onChange={(event) => {
         const next = profiles.find(({ id }) => id === event.target.value);
         if (next) setEditing({ ...editing, profileId: next.id, url: next.url });
       }}>{profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
@@ -184,7 +187,8 @@ export function Dashboard() {
   const [workflow, setWorkflow] = useState('');
   const [verdict, setVerdict] = useState<Verdict | ''>('');
   const [selected, setSelected] = useState<number>();
-  const [view, setView] = useState<'history' | 'compare' | 'author'>('history');
+  const [view, setView] = useState<'history' | 'compare' | 'author' | 'agent' | 'external'>('history');
+  const [showGeneric, setShowGeneric] = useState(false);
   const [connection, setConnection] = useState<Connection>();
   const [runDiagnostics, setRunDiagnostics] = useState(new Map<string, RunDiagnostic>());
   const [message, setMessage] = useState('');
@@ -201,7 +205,7 @@ export function Dashboard() {
       if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
       const data = await response.json() as Connection;
       if (data.token && data.project) {
-        activeWorkflow.current = data.project.workflowId; setConnection(data); setView('author');
+        activeWorkflow.current = data.project.workflowId; setConnection(data); setView(data.externalEnabled ? 'external' : 'author');
       }
     }).catch(() => {});
     return () => controller.abort();
@@ -242,9 +246,9 @@ export function Dashboard() {
     activeWorkflow.current = selected.project.workflowId;
     setRuns([]); setSelected(undefined); setWorkflow(''); setVerdict(''); setMessage(''); setRunDiagnostics(new Map());
     lastLabels.current = '';
-    setLabels(emptyLabels);
+    setLabels({ ...emptyLabels, project: selected.project.name });
     setConnection({ ...available, ...selected });
-    setView('author');
+    setView((current) => selected.project.discovery ? 'agent' : selected.project.generic || current === 'external' ? 'external' : 'author');
   }
 
   async function importReports(event: ChangeEvent<HTMLInputElement>) {
@@ -314,6 +318,10 @@ export function Dashboard() {
       <nav className="navigation" aria-label="Dashboard views">
         {connection && <button aria-current={view === 'author' ? 'page' : undefined} onClick={() => setView('author')}>
           <span className="nav-symbol">＋</span>Author a workflow</button>}
+        {connection && <button aria-current={view === 'agent' ? 'page' : undefined} onClick={() => setView('agent')}>
+          <span className="nav-symbol" aria-hidden="true">⌕</span>Testing agent</button>}
+        {connection && !connection.project.discovery && <button aria-current={view === 'external' ? 'page' : undefined}
+          onClick={() => setView('external')}>External AI Agent</button>}
         <button aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}><span className="nav-symbol">▤</span>Run history</button>
         <button aria-current={view === 'compare' ? 'page' : undefined} onClick={() => setView('compare')}><span className="nav-symbol">⇄</span>Compare runs</button>
       </nav>
@@ -324,11 +332,22 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
-      {connection && <div hidden={view !== 'author'}><Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
-        connection={connection} onReports={receiveRuns}
+      {connection?.project.generic && view === 'external' && <details className="generic-settings"
+        onToggle={(event) => setShowGeneric(event.currentTarget.open)}>
+        <summary>Manage application permissions</summary>
+        {showGeneric && <GenericRegistration key={connection.project.id} connection={connection} select={selectProject} />}
+      </details>}
+      {connection && <div hidden={view !== 'author' && view !== 'external' && !(view === 'agent' && connection.project.discovery)}>{connection.project.discovery ?
+        <DiscoveryStudio key={connection.project.id} connection={connection} select={selectProject}
+          projectEditor={<Projects connection={connection} select={selectProject} />} /> :
+        <Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
+        connection={connection} onReports={receiveRuns} externalMode={view === 'external'}
         projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : undefined}
-        viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} /></div>}
-      <div hidden={view === 'author'}>
+        viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} />}</div>}
+      {connection && !connection.project.discovery && view === 'agent' && <RegisteredAgent key={connection.project.id} connection={connection}
+        active={view === 'agent'} author={() => setView('author')}
+        projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : null} />}
+      <div hidden={view === 'author' || view === 'agent' || view === 'external'}>
       <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">
         {connection ? 'Local workspace history · Imported reports stay in this tab and are unverified' : 'Imported reports · Unverified · Kept in this tab'}
       </p></div></div>

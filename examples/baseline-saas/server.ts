@@ -17,6 +17,8 @@ const modes: Mode[] = ['correct', 'missing-after-refresh', 'wrong-owner-project'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const html = readFileSync(fileURLToPath(new URL('./index.html', import.meta.url)), 'utf8');
 const client = readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)), 'utf8');
+const guide = readFileSync(fileURLToPath(new URL('./adaptive-guide.html', import.meta.url)), 'utf8');
+const guideScript = readFileSync(fileURLToPath(new URL('./adaptive-guide.js', import.meta.url)), 'utf8');
 const port = Number(process.env.BASELINE_PORT ?? 4178);
 
 function send(res: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}): void {
@@ -53,6 +55,14 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
     if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true });
+    if (req.method === 'GET' && ['/guide', '/guide-detour'].includes(url.pathname)) {
+      return send(res, 200, url.pathname === '/guide' ? guide :
+        '<!doctype html><h1>Setup is unavailable</h1><a href="/guide">Return to workspace guide</a>',
+      { 'content-type': 'text/html; charset=utf-8' });
+    }
+    if (req.method === 'GET' && url.pathname === '/adaptive-guide.js') {
+      return send(res, 200, guideScript, { 'content-type': 'text/javascript; charset=utf-8' });
+    }
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(html);

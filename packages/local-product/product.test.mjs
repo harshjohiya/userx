@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { anthropicPlan, modelDraft } from './anthropic.mjs';
+import { baselineTasksProject } from '../../examples/local-projects/baseline-tasks.mjs';
+import { createSession } from './session.mjs';
 import { traceProject } from '../../examples/local-projects/trace.mjs';
 import { localServer } from './server.mjs';
 import { buildRegistry } from './registry.mjs';
@@ -133,7 +135,9 @@ test('Claude adapter sends bounded structured requests and rejects failed or inc
   const value = { steps: [], preconditions: [], uiOutcomes: [], savedEvidence: [], unknowns: [], expected: [] };
   const input = { objective: 'Upload synthetic audio', workflowId: 'synthetic', contractRevision: 'r1' };
   const settings = { key: sentinel, model: 'fixture-model' };
-  const plan = await anthropicPlan(input, { ...settings, request: async (url, options) => {
+  const calls = [];
+  const onUsage = (usage) => calls.push(usage);
+  const plan = await anthropicPlan(input, { ...settings, onUsage, request: async (url, options) => {
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     assert.equal(options.redirect, 'error');
     assert.equal(options.headers['x-api-key'], sentinel);
@@ -142,15 +146,24 @@ test('Claude adapter sends bounded structured requests and rejects failed or inc
     assert.equal(body.output_config.format.type, 'json_schema');
     assert.deepEqual(JSON.parse(body.messages[0].content), input);
     assert.doesNotMatch(options.body, /PRIVATE_SENTINEL/u);
-    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(value) }] });
+    return Response.json({ model: 'fixture-model-revision', usage: { input_tokens: 13, output_tokens: 7 },
+      stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(value) }] });
   } });
   assert.equal(modelDraft(input, plan).schemaVersion, 1);
-  await assert.rejects(anthropicPlan(input, { ...settings, request: async () => new Response('', { status: 403 }) }), /MODEL_REQUEST_FAILED/u);
+  await assert.rejects(anthropicPlan(input, { ...settings, onUsage, request: async () => new Response('', { status: 403 }) }), /MODEL_REQUEST_FAILED/u);
   await assert.rejects(anthropicPlan(input, { ...settings, request: async () => Response.json({ stop_reason: 'max_tokens' }) }), /MODEL_INVALID_OUTPUT/u);
   await assert.rejects(anthropicPlan(input, { ...settings, timeoutMs: 15,
     request: async (_url, { signal }) => delay(200, undefined, { signal }) }), /MODEL_TIMEOUT/u);
   await assert.rejects(anthropicPlan(input, { ...settings,
     request: async () => new Response('x'.repeat(70_000)) }), /MODEL_INVALID_OUTPUT/u);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(({ httpStatus, model, inputTokens, outputTokens, error }) =>
+    ({ httpStatus, model, inputTokens, outputTokens, error })), [
+    { httpStatus: 200, model: 'fixture-model-revision', inputTokens: 13, outputTokens: 7, error: null },
+    { httpStatus: 403, model: null, inputTokens: null, outputTokens: null, error: 'MODEL_REQUEST_FAILED' },
+  ]);
+  assert.ok(calls.every(({ durationMs }) => Number.isFinite(durationMs) && durationMs >= 0));
+  assert.doesNotMatch(JSON.stringify(calls), /PRIVATE_SENTINEL/u);
 });
 
 test('registered projects isolate plans and runs, retain revisions, and reopen without retaining approval', async (t) => {
@@ -293,11 +306,13 @@ test('a second process cannot open the same workspace, and the last saved update
   }
 
   const lock = file + '.lock';
-  await assert.rejects(openWorkspace(file), /WORKSPACE_LOCKED/u);
-  assert.equal((await readFile(lock, 'utf8')).trim(), String(worker.pid));
-  // Recovery is explicit after verifying the owning process has exited.
-  await rm(lock);
-  const recovered = await openWorkspace(file);
+  assert.match(await readFile(lock, 'utf8'), new RegExp(`^${worker.pid} `));
+  const attempts = await Promise.allSettled([openWorkspace(file), openWorkspace(file)]);
+  const [winner] = attempts.filter(({ status }) => status === 'fulfilled');
+  const [loser] = attempts.filter(({ status }) => status === 'rejected');
+  assert.equal(attempts.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.match(loser?.reason.message, /WORKSPACE_LOCKED/u);
+  const recovered = winner.value;
   try {
     assert.deepEqual(recovered.settings(), [{ id: 'fixture', name: 'Saved fixture' }]);
     const pending = recovered.update('fixture', { id: 'fixture', name: 'Recovered fixture' }, () => {});
@@ -309,4 +324,121 @@ test('a second process cannot open the same workspace, and the last saved update
   const reopened = await openWorkspace(file);
   try { assert.deepEqual(reopened.settings(), [{ id: 'fixture', name: 'Recovered fixture' }]); }
   finally { await reopened.close(); }
+  await writeFile(lock, `${process.pid}\n`);
+  await assert.rejects(openWorkspace(file), /WORKSPACE_LOCKED/u);
+  assert.equal(await readFile(lock, 'utf8'), `${process.pid}\n`);
+  await writeFile(lock, 'unknown lock owner');
+  await assert.rejects(openWorkspace(file), /WORKSPACE_LOCKED/u);
+  assert.equal(await readFile(lock, 'utf8'), 'unknown lock owner');
+  await writeFile(lock, `${worker.pid}\n`);
+  const legacy = await openWorkspace(file);
+  try { assert.equal(legacy.settings()[0].name, 'Recovered fixture'); }
+  finally { await legacy.close(); }
+});
+
+
+test('candidate ownership, reviewed snapshots and cancellation survive restarts without backfilling older runs', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'userx-candidates-'));
+  const file = join(dir, 'workspace.json');
+  let workspace = await openWorkspace(file);
+  t.after(async () => { await workspace.close(); await rm(dir, { recursive: true, force: true }); });
+  const project = baselineTasksProject();
+  project.fixture = { setup: async () => ({}) };
+  const { id, name, scope } = project;
+  const settings = { id, name, url: scope.url, profileId: id };
+  const access = { allowed: () => true, lastSeen: () => null };
+  const inventory = { pages: [{ path: '/', forms: [], links: [], controls: [
+    { kind: 'input', id: 'task-title' }, { kind: 'input', id: 'task-marker' },
+    { kind: 'control', role: 'button', name: 'Add task' },
+  ] }] };
+  let hold = false;
+  let executions = 0;
+  const hooks = { discover: async () => inventory, workflow: (_scope, plan) => ({
+    expected: plan.expected, timeouts: { journeyMs: 5000, observerMs: 1000 },
+    async journey(signal) { executions++; if (hold) await delay(4000, undefined, { signal }); },
+    observers: plan.expected.map(({ id, count, fields }) => ({ id, observe: () => ({
+      status: 'ok', records: Array.from({ length: count }, () => fields), authorized: true,
+      independentOfAction: true, scoped: true, fresh: true, complete: true, refreshed: true,
+    }) })),
+  }) };
+  const open = () => createSession(project, {}, hooks, { workspace, settings }, access);
+  let session = open();
+  const command = (name, args = {}) => session.command(name, args);
+  const call = (name, args = {}) => session.external.tool(name, { projectId: id, ...args }, new AbortController().signal);
+  const status = (candidateId) => call('get_execution_status', { candidateId });
+  const result = (candidateId, runId) => call('get_findings_report', { candidateId, runId });
+  const execute = (id) => command('execute', { id, approved: true });
+  const restart = async () => {
+    await workspace.close();
+    workspace = await openWorkspace(file);
+    session = open();
+  };
+  await command('discover', { id, url: scope.url, objective: scope.objective });
+  const { input } = await command('externalpreview', { mode: 'semantic' });
+  await command('externalrelease', { contextId: input.contextId });
+  const { actions, contextId } = await call('get_planning_context');
+  const draft = { steps: actions.filter(({ step }) => step.action !== 'wait-visible').map(({ step }) => step),
+    preconditions: [], uiOutcomes: [], savedEvidence: [], expected: [], unknowns: [] };
+  const submit = () => call('submit_candidate', { contextId, draft, hypotheses: [] });
+  const first = await submit();
+  const second = await submit();
+  assert.notEqual(first.candidateId, second.candidateId);
+  const load = ({ candidateId }) => command('externalload', { contextId, candidateId });
+  const original = (await load(first)).plan;
+  const plan = { ...original, expected: project.defaults, steps: [...original.steps, { action: 'wait-visible', locator: project.completionTargets[0] }] };
+  const unlinked = await command('review', { plan, resolved: true });
+  await execute(unlinked.id);
+  await session.settle();
+  const historical = (await call('get_findings_report')).report;
+  assert.equal(historical.verdict, 'PASS');
+  assert.equal(historical.provenance, undefined);
+  assert.equal((await result(first.candidateId)).report, null);
+  await assert.rejects(result(first.candidateId, historical.runId), /RUN_NOT_FOUND/u);
+
+  const review = (candidateId) => command('review', { plan, resolved: true, candidateId });
+  const stale = await review(first.candidateId);
+  const secondReview = await review(second.candidateId);
+  await assert.rejects(execute(stale.id), /PLAN_REVIEW_REQUIRED/u);
+  assert.equal((await status(first.candidateId)).candidate.state, 'APPROVAL_EXPIRED');
+  const competing = await Promise.allSettled([execute(secondReview.id), execute(secondReview.id)]);
+  assert.equal(competing.filter(({ status }) => status === 'fulfilled').length, 1);
+  await session.settle();
+  await assert.rejects(execute(secondReview.id), /PLAN_REVIEW_REQUIRED/u);
+  const secondRun = (await result(second.candidateId)).report;
+  assert.equal(secondRun.verdict, 'PASS');
+  assert.deepEqual(secondRun.assessments.map(({ status }) => status), ['MATCH', 'MATCH']);
+  assert.equal(secondRun.provenance.approvalId, secondReview.id);
+  assert.equal(secondRun.provenance.humanModified, true);
+  assert.notEqual(stale.journeyId, secondReview.journeyId);
+  assert.deepEqual(workspace.read(id).candidates.find(({ id }) => id === first.candidateId).plan, original);
+
+  const ready = await review(first.candidateId);
+  await restart();
+  assert.equal((await status(first.candidateId)).candidate.state, 'APPROVAL_EXPIRED');
+  await assert.rejects(execute(ready.id), /PLAN_REVIEW_REQUIRED/u);
+  assert.deepEqual((await result(second.candidateId)).report, secondRun);
+  await assert.rejects(result(first.candidateId, secondRun.runId), /RUN_NOT_FOUND/u);
+  const reopened = await command('openjourney', { id: ready.journeyId });
+  assert.equal(reopened.candidateId, first.candidateId);
+  const fresh = await command('review', { plan: reopened.plan, resolved: true, journeyId: ready.journeyId });
+  hold = true;
+  await execute(fresh.id);
+  for (let i = 0; executions < 3 && i < 100; i++) await delay(10);
+  assert.equal(executions, 3);
+  const running = await status(first.candidateId);
+  assert.equal(running.candidate.state, 'EXECUTING');
+  const interrupted = open();
+  assert.equal((await interrupted.external.tool('get_execution_status', { candidateId: first.candidateId },
+    new AbortController().signal)).candidate.state, 'INTERRUPTED');
+  await command('cancel');
+  await session.settle();
+  const cancelled = await status(first.candidateId);
+  assert.equal(cancelled.candidate.state, 'CANCELLED');
+  assert.equal(cancelled.latest.runId, running.candidate.execution.runId);
+  assert.equal(cancelled.latest.verdict, 'INCONCLUSIVE');
+  assert.equal(cancelled.latest.journey, 'UNTESTED');
+  await restart();
+  assert.deepEqual(await status(first.candidateId), cancelled);
+  assert.deepEqual((await result(second.candidateId)).report, secondRun);
+  assert.equal((await call('get_findings_report', { runId: historical.runId })).report.provenance, undefined);
 });

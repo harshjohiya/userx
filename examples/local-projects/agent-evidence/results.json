@@ -1,0 +1,127 @@
+{
+  "application": "Baseline Tasks",
+  "clock": "Windows test driver wall time",
+  "deterministic": {
+    "proposed": [
+      "navigate",
+      "fill title",
+      "fill marker",
+      "submit"
+    ],
+    "correctlyProposed": 4,
+    "missing": [
+      "explicit terminal wait"
+    ],
+    "invalid": 0,
+    "draftClickToRenderedMs": 116
+  },
+  "scriptedReviewCorrections": [
+    "Add a visible wait",
+    "Apply the evidence template",
+    "Review the trusted registration",
+    "Approve each run"
+  ],
+  "integration": [
+    "Four read rules",
+    "Synthetic session",
+    "One write route",
+    "Two synthetic field bindings",
+    "Refreshed UI observer",
+    "Saved-state observer"
+  ],
+  "manualPlaywright": {
+    "actions": [
+      "navigate",
+      "fill title",
+      "fill marker",
+      "submit",
+      "refresh",
+      "confirm UI",
+      "read independent state"
+    ],
+    "navigationToVerifiedStateMs": 143,
+    "observationsMatched": true
+  },
+  "runs": [
+    {
+      "case": "baseline",
+      "verdict": "PASS",
+      "journey": "COMPLETED",
+      "assessments": [
+        {
+          "ref": "source-1",
+          "role": "ui",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        },
+        {
+          "ref": "source-2",
+          "role": "saved",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        }
+      ],
+      "approvalToReportMs": 927
+    },
+    {
+      "case": "duplicate-control",
+      "verdict": "FAIL",
+      "journey": "COMPLETED",
+      "assessments": [
+        {
+          "ref": "source-1",
+          "role": "ui",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        },
+        {
+          "ref": "source-2",
+          "role": "saved",
+          "check": "MISMATCH",
+          "reason": "SOURCE_COUNT_MISMATCH"
+        }
+      ],
+      "approvalToReportMs": 942
+    },
+    {
+      "case": "fresh-recovery",
+      "verdict": "PASS",
+      "journey": "COMPLETED",
+      "assessments": [
+        {
+          "ref": "source-1",
+          "role": "ui",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        },
+        {
+          "ref": "source-2",
+          "role": "saved",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        }
+      ],
+      "approvalToReportMs": 941
+    },
+    {
+      "case": "observer-unavailable",
+      "verdict": "INCONCLUSIVE",
+      "journey": "COMPLETED",
+      "assessments": [
+        {
+          "ref": "source-1",
+          "role": "ui",
+          "check": "MATCH",
+          "reason": "SOURCE_MATCHED"
+        },
+        {
+          "ref": "source-2",
+          "role": "saved",
+          "check": "UNKNOWN",
+          "reason": "SOURCE_UNAVAILABLE"
+        }
+      ],
+      "approvalToReportMs": 943
+    }
+  ]
+}
