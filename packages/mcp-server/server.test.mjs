@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -8,6 +9,94 @@ import { localServer } from '../local-product/server.mjs';
 import { buildRegistry } from '../local-product/registry.mjs';
 import { openWorkspace } from '../local-product/workspace.mjs';
 import { baselineTasksProject } from '../../examples/local-projects/baseline-tasks.mjs';
+
+test('MCP configuration proposals need an exact dashboard release and cannot grant permissions', async (t) => {
+  const hits = [];
+  const app = createServer((request, response) => {
+    hits.push([request.method, request.url]);
+    response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<form method="post" action="/api/new">
+      <label>Title <input id="title" value="private-input-fixture-value"></label>
+      <details><summary>More options</summary><label>Hidden notes <textarea id="notes"></textarea></label></details>
+      <button>Submit record</button></form>
+      <p id="status">Ready to submit</p><script src="/client.js"></script>`);
+  }).listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  const project = baselineTasksProject();
+  const workspace = await openWorkspace();
+  const token = randomBytes(32).toString('hex');
+  const service = localServer({ profiles: buildRegistry([project]), workspace, external: { token, projects: [project.id] } }).listen(0, '127.0.0.1');
+  await once(service, 'listening');
+  const client = new Client({ name: 'configuration-regression', version: '1' });
+  t.after(async () => {
+    await client.close();
+    for (const server of [service, app]) {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    await workspace.close();
+  });
+  const port = service.address().port;
+  const origin = 'http://127.0.0.1:' + port;
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['packages/mcp-server/server.ts'],
+    env: { USERX_PORT: String(port), USERX_EXTERNAL_TOKEN: token } }));
+  const projectId = 'configuration-fixture';
+  const url = 'http://127.0.0.1:' + app.address().port + '/';
+  const bootstrap = await fetch(origin + '/api/bootstrap', { headers: { 'Sec-Fetch-Site': 'same-origin' } }).then((response) => response.json());
+  const dashboard = (action, payload) => fetch(origin + '/api/' + action, { method: 'POST',
+    headers: { 'Sec-Fetch-Site': 'same-origin', Origin: origin, 'Content-Type': 'application/json',
+      'X-UserX-Token': bootstrap.token, 'X-UserX-Project': projectId }, body: JSON.stringify(payload) })
+    .then((response) => response.json());
+  await dashboard('connect', { id: projectId, name: 'Configuration Fixture', url, profileId: null, objective: 'Submit one synthetic record',
+    boundaries: { authorized: true, staging: false, paths: ['/'], reads: [], pages: 1, requests: 8, depth: 0, seconds: 5, scripts: false, auth: null } });
+  const { mapId } = await dashboard('genericdiscover', { paths: ['/'], reads: [], scripts: false });
+  const { context } = await dashboard('genericassistantpreview', { mapId });
+  const args = { projectId, contextId: context.contextId };
+  const call = (name, extra = {}) => client.callTool({ name, arguments: { ...args, ...extra } });
+  const rejected = async (name, extra, message) => {
+    const result = await call(name, extra);
+    assert.equal(result.isError, true);
+    if (message) assert.equal(result.content[0].text, message);
+  };
+  await rejected('get_configuration_context', {}, 'CONTEXT_REVIEW_REQUIRED');
+  assert.deepEqual(await dashboard('genericassistantshare', { contextId: context.contextId }), { shared: true });
+  await rejected('get_configuration_context', { contextId: randomUUID() }, 'STALE_CONTEXT');
+  await rejected('get_configuration_context', { projectId: project.id }, 'CONTEXT_REVIEW_REQUIRED');
+  const released = (await call('get_configuration_context')).structuredContent;
+  assert.deepEqual(released, context);
+  assert.doesNotMatch(JSON.stringify(released), /private-input-fixture-value|127\.0\.0\.1|#status/u);
+  assert.deepEqual(released.inputs.map(({ label }) => label), ['Title']);
+  assert.equal(released.reads[0].approvedForDiscovery, false);
+  const goal = released.controls.find(({ label }) => label === 'Submit record');
+  const proposal = { goal: { ref: goal.ref, interaction: 'mutation' }, reads: released.reads.map(({ ref }) => ref),
+    writeForm: goal.form, inputs: [{ ref: released.inputs[0].ref, kind: 'text' }],
+    ui: { kind: 'observed', ref: released.signals[0].ref }, completion: null, possibleObserver: null };
+  await rejected('submit_configuration_proposal', { proposal: { ...proposal, reads: ['read-99'] } }, 'INVALID_CONFIGURATION_PROPOSAL');
+  await rejected('submit_configuration_proposal', { proposal: { ...proposal, possibleObserver: released.reads[0].ref } },
+    'INVALID_CONFIGURATION_PROPOSAL');
+  await rejected('submit_configuration_proposal', { proposal: { ...proposal, auth: { value: 'secret' } } });
+  const { proposalId, state } = (await call('submit_configuration_proposal', { proposal })).structuredContent;
+  assert.equal(state, 'HUMAN_REVIEW_REQUIRED');
+  await rejected('submit_configuration_proposal', { proposal }, 'STALE_CONTEXT');
+  assert.equal(workspace.read(projectId).registrations, undefined);
+  assert.deepEqual(await dashboard('genericsave', { reviewId: proposalId }), { error: 'PLAN_REVIEW_REQUIRED' });
+  assert.deepEqual(hits, [['GET', '/']]);
+  const terminal = { page: '/', role: 'button', name: 'Submit record' };
+  const { proposal: draft } = await dashboard('genericassistantstatus', { contextId: args.contextId });
+  assert.equal(draft.writePath, '/api/new');
+  assert.equal(draft.possibleObserver, null);
+  const config = { persona: 'first-time', external: false, isolated: true, pages: ['/'], reads: draft.reads,
+    goal: terminal, controls: [{ ...terminal, interaction: 'mutation' }], write: { path: '', fields: [] },
+    ui: { selector: draft.ui.selector, text: draft.ui.text, count: 1 }, saved: null };
+  assert.deepEqual(await dashboard('genericreview', { mapId, proposalId, config }), {
+    issues: ['Enter an exact same-origin POST path, such as /api/records.'],
+  });
+  config.write.path = draft.writePath;
+  const { reviewId } = await dashboard('genericreview', { mapId, proposalId, config });
+  await dashboard('genericsave', { reviewId });
+  assert.equal(workspace.read(projectId).registrations[0].configurationProposalId, proposalId);
+  await rejected('get_configuration_context', {}, 'CONTEXT_REVIEW_REQUIRED');
+  assert.deepEqual(hits, [['GET', '/']]);
+});
 
 test('stdio uses reviewed context, rejects unauthorized calls, and never reaches execution', async (t) => {
   const token = randomBytes(32).toString('hex');
@@ -43,7 +132,7 @@ test('stdio uses reviewed context, rejects unauthorized calls, and never reaches
     if (expected) assert.equal(result.content[0].text, expected);
   };
   const list = await client.listTools();
-  assert.equal(list.tools.length, 19);
+  assert.equal(list.tools.length, 21);
   assert(list.tools.every(({ inputSchema, outputSchema }) => inputSchema.additionalProperties === false && outputSchema));
   assert.deepEqual((await call('list_projects', {})).structuredContent.projects, [{ ...args, kind: 'registered', reviewed: false }]);
   await error('get_planning_context', { projectId: 'other-project' }, 'INVALID_PROJECT');

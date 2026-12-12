@@ -33,6 +33,29 @@ const configSchema = z.strictObject({
 });
 
 const fail = () => { throw new Error('INVALID_GENERIC_REGISTRATION'); };
+const invalidReview = (issues) => { throw Object.assign(new Error('INVALID_GENERIC_REGISTRATION'), { issues }); };
+const invalidField = (path) => {
+  if (path[0] === 'write') return path[1] === 'path' ? 'Enter an exact same-origin POST path, such as /api/records.' :
+    'Use non-empty synthetic input values of at most 150 characters.';
+  if (path[0] === 'ui') {
+    if (path[1] === 'selector') return 'Enter a simple visible result selector, such as #status or .record-title.';
+    if (path[1] === 'text') return 'Enter exact visible text of at most 150 characters for the refreshed result.';
+    return 'Enter a whole-number expected UI count from 0 to 100.';
+  }
+  if (path[0] === 'saved') {
+    if (path[1] === 'auth') return 'For separate credentials, enter a valid cookie name and a USERX_DISCOVERY_ environment variable.';
+    if (path[1] === 'complete') return 'Confirm that the saved-state read is authorized, independent and complete.';
+    if (path[1] === 'path') return 'Enter an exact same-origin GET path for the saved-state observer.';
+    if (path[1] === 'markerValue') return 'Enter a synthetic marker value of at most 150 characters.';
+    if (path[1] === 'count') return 'Enter a whole-number expected saved count from 0 to 100.';
+    return 'Use lowercase letters, numbers and hyphens for the marker, collection and comparison field names.';
+  }
+  if (path[0] === 'isolated') return 'Confirm that the application and test data are isolated.';
+  if (path[0] === 'pages') return 'Discover and keep at least one reviewed page.';
+  if (path[0] === 'reads') return 'Select at most 20 exact discovered read routes.';
+  if (path[0] === 'controls' || path[0] === 'goal') return 'Choose a goal from the discovered controls and review at most 24 controls.';
+  return 'Check the default persona and the selected completion control.';
+};
 export const controlKey = ({ page, role, name }) => JSON.stringify([page, role, name]);
 const attested = { status: 'ok', authorized: true, independentOfAction: true, scoped: true, fresh: true, complete: true };
 const unavailable = { status: 'unavailable' };
@@ -82,31 +105,53 @@ export async function checkSavedObserver(origin, saved, signal) {
   return records?.length ? 'MARKER_PRESENT' : code;
 }
 
-export function catalogFor(map) {
+export function catalogFor(map, { assistant = false } = {}) {
   return { pages: map.pages.map(({ path }) => path), suggestedPages: [...new Set(map.pages.flatMap(({ suggestedPaths }) => suggestedPaths))],
     controls: map.pages.flatMap((page) => page.controls.filter(({ locator, name, field: isField }) => locator && !isField && safeText(name, 90))
-      .map(({ role, name, submit, disabled, target }) => ({ page: page.path, role, name, submit, disabled, ...(target ? { target } : {}) }))).slice(0, 48),
+      .map(({ role, name, submit, disabled, target, form }) => ({ page: page.path, role, name, submit, disabled,
+        ...(assistant && { form }), ...(target ? { target } : {}) }))).slice(0, 48),
     fields: map.pages.flatMap((page) => page.controls.filter(({ field, selector, type }) => field && selector &&
       ['text', 'search', 'textarea', 'email', 'tel', 'url', 'number'].includes(type))
-      .map(({ selector, name, required }) => ({ selector, name: safeText(name, 90) ? name : selector, required, page: page.path }))).slice(0, 24),
-    resources: map.resources, forms: map.pages.flatMap(({ path, forms }) => forms.map((form) => ({ page: path, ...form }))),
+      .map(({ selector, name, required, type, form, disabled }) => ({ selector, name: safeText(name, 90) ? name : selector,
+        required, page: page.path, ...(assistant && { type, form, disabled }) }))).slice(0, 24),
+    resources: map.resources, forms: map.pages.flatMap(({ path, forms }) => forms.map((form, index) =>
+      ({ page: path, ...(assistant && { index }), ...form }))),
+    ...(assistant && { signals: map.pages.flatMap(({ path, signals }) => (signals ?? []).filter(({ text }) => safeText(text, 90))
+      .map((signal) => ({ page: path, ...signal }))).slice(0, 24) }),
     authenticatedBoundary: map.authBoundary === true, redirects: map.redirects };
 }
 
 export function reviewGeneric(raw, proposal) {
   const config = configSchema.safeParse(raw);
-  if (!config.success) fail();
+  if (!config.success) invalidReview([...new Set(config.error.issues.map(({ path }) => invalidField(path)))]);
   const value = config.data;
   const proposed = new Map(proposal.controls.map((control) => [controlKey(control), control]));
-  if (value.pages.some((page) => !proposal.pages.includes(page)) ||
-      value.controls.some((item) => {
-        const match = proposed.get(controlKey(item));
-        return !match || item.target !== match.target || (item.interaction === 'read' && match.submit) ||
-          !value.pages.includes(item.page);
-      }) ||
-      value.reads.some(({ path, type }) => !proposal.resources.some((item) => item.path === path && item.type === type)) ||
-      value.write?.fields.some(({ selector }) => !proposal.fields.some((entry) => entry.selector === selector &&
-        value.controls.some((control) => control.interaction === 'mutation' && control.page === entry.page)))) fail();
+  const issues = [];
+  if (value.pages.some((page) => !proposal.pages.includes(page))) issues.push('Discover every selected page before saving it.');
+  if (value.controls.some((item) => {
+    const match = proposed.get(controlKey(item));
+    return !match || item.target !== match.target || (item.interaction === 'read' && match.submit) || !value.pages.includes(item.page);
+  })) issues.push('Choose controls on discovered pages. Submit buttons require a write review.');
+  if (!value.controls.some((control) => controlKey(control) === controlKey(value.goal))) {
+    issues.push('Include the selected goal in the reviewed controls.');
+  }
+  if (value.reads.some(({ path, type }) => !proposal.resources.some((item) => item.path === path && item.type === type))) {
+    issues.push('Discover the selected resource paths before including them as reads.');
+  }
+  if (value.write?.fields.some(({ selector }) => !proposal.fields.some((entry) => entry.selector === selector &&
+    value.controls.some((control) => control.interaction === 'mutation' && control.page === entry.page)))) {
+    issues.push('Choose synthetic inputs from the discovered page containing the write control.');
+  }
+  if (value.controls.filter(({ interaction }) => interaction === 'mutation').length !== (value.write ? 1 : 0)) {
+    issues.push('Review one write button and its exact POST path, or leave writes out of this configuration.');
+  }
+  if (value.completion && !value.controls.some(({ role, name }) => role === value.completion.role && name === value.completion.name)) {
+    issues.push('Choose a completion signal from the reviewed controls.');
+  }
+  if (new Set(value.saved?.fields.map(({ name }) => name)).size !== (value.saved?.fields.length ?? 0)) {
+    issues.push('Enter each saved-state comparison field once.');
+  }
+  if (issues.length) invalidReview(issues);
   return value;
 }
 

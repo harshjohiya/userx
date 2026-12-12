@@ -51,10 +51,18 @@ From the UserX checkout, start the dashboard for an already running test applica
 ```
 
 1. Choose **Connect application**, enter the authorized URL, application name and objective, then confirm isolation. Use an anonymous test instance or supply a server-side synthetic cookie through **Synthetic session cookie**.
-2. In **Application onboarding**, run discovery with scripts off to inspect initial markup. Review any proposed pages, scripts, styles and fetch routes before adding them to the next discovery pass. A GET route requires the same review as any other resource.
+2. In **Application onboarding**, discover the entry page. Review the listed resources and approve the next read pass. Use **Advanced discovery boundaries** to narrow the pages or paths. A GET route requires the same review as any other resource.
 3. Pick a persona, choose which controls may be observed or activated, and approve exact read routes. For a mutation candidate, approve one POST path and enter synthetic text values for its discovered fields.
 4. Choose a visible completion signal if one is available. Configure the refreshed UI check with a selector, exact text and expected count. Set up independent saved evidence with an explicitly authorized JSON GET, a synthetic marker, a record count, and comparisons such as `completed=false`. Leave the API path blank when independent evidence is unavailable. The business verdict will be **INCONCLUSIVE**.
 5. Review and save the configuration. Enable the local MCP connection for this project, run the launcher's printed `-Connect` command, and share the reviewed adaptive context. Give Codex the displayed project and review ID.
+
+### Draft the configuration with MCP
+
+Once discovery shows the relevant controls, choose **Preview assistant context** and review the projection. Choose **Share reviewed assistant context**, then use **Copy assistant prompt** in the existing connected Codex session. The assistant reads the released snapshot with `get_configuration_context` and submits references through `submit_configuration_proposal`. The release is project-scoped and expires after five minutes. New discovery revokes the previous release.
+
+Choose **Load assistant proposal** and review the goal, exact read routes, synthetic inputs and possible UI checks. Fill any missing route or selector. A potential observer route is a lead for investigation. Set up and verify its credentials, marker and complete response separately using **Test observer connection**. Review the plain-language scope and approve the application configuration. **Configure manually** remains available.
+
+A proposal has no execution permission. A separate journey review authorizes any write. Required observers are preflighted again before execution, and the existing explicit unverified-test control applies when the observer is unavailable. [Measured onboarding comparison](validation/assisted-configuration.md)
 6. Open **Manage application permissions** to review newly visible controls. End the current exploration before saving another revision. Share a fresh context to use new permissions.
 7. After an approved run, **Share historical evidence with agent** authorizes `get_exploration_history` for the candidate or its exact run ID. The share survives restarts and has its own revocation control.
 

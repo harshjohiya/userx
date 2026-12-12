@@ -47,6 +47,8 @@ const errors: Record<string, string> = {
   INVALID_OBSERVER_CONFIGURATION: 'Check the exact API path, marker field and value, and both credential settings if authentication is required.',
   MAP_REVIEW_REQUIRED: 'Discovery has changed. Run discovery again and review the new permissions.',
   CONTEXT_REVIEW_REQUIRED: 'The exploration review is missing or expired. Review and share fresh context.',
+  STALE_CONTEXT: 'The shared context is stale or already used. Close it and create a fresh preview.',
+  DISCOVERY_REQUIRED: 'Discover the application before preparing a configuration or journey.',
   WORKSPACE_FULL: 'This local workspace has reached its limit. Start UserX with a separate workspace for new sessions.',
   BUSY: 'A local operation is still running. Wait for it to finish or use its cancellation control.',
   INVALID_PLAN: 'Check the plan and evidence fields. Start with a navigation step.',

@@ -11,6 +11,8 @@ import { openWorkspace } from './workspace.mjs';
 import { discoverySettings, onboardingSession, transferCandidate } from './onboarding.mjs';
 import { staticReads } from '../assisted-journey/browser.mjs';
 import { tools, bridgeErrors } from '../mcp-server/tools.mjs';
+import { configurationTools } from '../mcp-server/configuration-tools.mjs';
+import { previewConfiguration, resolveConfigurationProposal } from './configuration-assistant.mjs';
 
 const registrationBinding = ({ id, integrationRevision, scope, completionTargets, observers, defaults }) =>
   createHash('sha256').update(JSON.stringify({ id, integrationRevision, scope, completionTargets, observers, defaults, staticReads })).digest('hex');
@@ -124,17 +126,41 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
   });
   async function command(action, payload, requested) {
-    if (['genericdiscover', 'genericconfig', 'genericobserver', 'genericreview', 'genericsave'].includes(action) && profiles) {
+    if (['genericdiscover', 'genericconfig', 'genericobserver', 'genericreview', 'genericsave',
+      'genericassistantpreview', 'genericassistantshare', 'genericassistantstatus', 'genericassistantrevoke'].includes(action) && profiles) {
       const prior = settings.get(requested);
       const session = sessions.get(requested);
       if (!prior?.boundaries || prior.profileId !== null || !session) throw new Error('INVALID_PROJECT');
       const draft = genericDrafts.get(requested);
       const { generic, ...base } = prior;
       if (action === 'genericconfig') {
-        return { current: generic ?? null, revisions: workspace.read(requested).registrations ?? [], proposals: draft?.catalog ?? null, emerging: session.discoveryProposals?.() ?? null,
-          boundaries: { paths: base.boundaries.paths, reads: base.boundaries.reads, scripts: base.boundaries.scripts } };
+        const boundaries = draft?.base?.boundaries ?? base.boundaries;
+        return { current: generic ?? null, revisions: workspace.read(requested).registrations ?? [], proposals: draft?.catalog ?? null,
+          mapId: draft?.mapId ?? generic?.revision ?? null, assistantAvailable: Boolean(external), emerging: session.discoveryProposals?.() ?? null,
+          boundaries: { paths: boundaries.paths, reads: boundaries.reads, scripts: boundaries.scripts } };
       }
       if (configuring.has(requested) || session.busy()) throw new Error('BUSY');
+      if (action.startsWith('genericassistant')) {
+        if (!external || !draft?.catalog) throw new Error('DISCOVERY_REQUIRED');
+        if (action === 'genericassistantpreview') {
+          if (payload?.mapId !== draft.mapId) throw new Error('MAP_REVIEW_REQUIRED');
+          const assistant = previewConfiguration(draft.catalog, draft.base);
+          draft.assistant = assistant;
+          return { context: assistant.input };
+        }
+        const assistant = draft.assistant;
+        if (!assistant || assistant.input.contextId !== payload?.contextId) throw new Error('CONTEXT_REVIEW_REQUIRED');
+        if (action === 'genericassistantshare') {
+          if (assistant.expires !== null) throw new Error('STALE_CONTEXT');
+          assistant.expires = Date.now() + 300_000;
+          return { shared: true };
+        }
+        if (action === 'genericassistantrevoke') {
+          delete draft.assistant;
+          return { shared: false };
+        }
+        return { shared: assistant.expires > Date.now(), proposal: assistant.proposal };
+      }
       if (action === 'genericobserver') {
         const input = observerProbeInput.safeParse(payload);
         if (!input.success) throw new Error('INVALID_OBSERVER_CONFIGURATION');
@@ -156,7 +182,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
         genericTasks.set(requested, controller);
         try {
           const map = await discoverApplication(config.scope, config.settings.boundaries, controller.signal);
-          const catalog = catalogFor(map);
+          const catalog = catalogFor(map, { assistant: true });
           genericDrafts.set(requested, { catalog, mapId: randomUUID(), base: config.settings });
           return { catalog, mapId: genericDrafts.get(requested).mapId };
         } finally { configuring.delete(requested); genericTasks.delete(requested); }
@@ -165,6 +191,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
         const runtime = session.discoveryProposals?.();
         const currentId = draft?.mapId ?? generic?.revision;
         if (!currentId || payload?.mapId !== currentId) throw new Error('MAP_REVIEW_REQUIRED');
+        if (draft) delete draft.review;
         const approved = generic?.config;
         const priorCatalog = approved ? {
           pages: approved.pages, controls: approved.controls, resources: approved.reads,
@@ -176,13 +203,19 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
           controls: [...priorCatalog.controls, ...observed.controls, ...(runtime?.controls ?? [])],
           fields: [...priorCatalog.fields, ...observed.fields, ...(runtime?.fields ?? [])],
           resources: [...priorCatalog.resources, ...observed.resources, ...(runtime?.resources ?? [])] };
-        const config = reviewGeneric(payload.config, proposals);
+        let config;
+        try { config = reviewGeneric(payload.config, proposals); }
+        catch (error) { if (error.issues) return { issues: error.issues }; throw error; }
+        const proposalId = payload.proposalId;
+        if (proposalId !== undefined && (!draft?.assistant?.proposal || proposalId !== draft.assistant.proposal.id)) {
+          throw new Error('STALE_CONTEXT');
+        }
         const revision = (generic?.revision ?? 0) + 1;
         if (revision > 30) throw new Error('REVISION_LIMIT');
         const next = { ...(draft?.base ?? base), generic: { revision, config } };
         genericDefinition(draft?.base ?? base, config, revision);
         const reviewId = randomUUID();
-        genericDrafts.set(requested, { ...draft, mapId: currentId, review: { reviewId, prior, next, expires: Date.now() + 300_000 } });
+        genericDrafts.set(requested, { ...draft, mapId: currentId, review: { reviewId, prior, next, proposalId, expires: Date.now() + 300_000 } });
         return { reviewId, revision, config, url: next.url };
       }
       const reviewed = draft?.review;
@@ -191,7 +224,8 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
       configuring.add(requested);
       try {
         await workspace.update(requested, reviewed.next, (entry) => {
-          entry.registrations = [...(entry.registrations ?? []), { ...reviewed.next.generic, at: new Date().toISOString() }];
+          entry.registrations = [...(entry.registrations ?? []), { ...reviewed.next.generic, at: new Date().toISOString(),
+            ...(reviewed.proposalId && { configurationProposalId: reviewed.proposalId }) }];
         });
         register(reviewed.next);
         return capabilities();
@@ -307,6 +341,18 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
           result = { projects: [...sessions].filter(([id]) => access.allowed(id)).map(([id, session]) => ({ projectId: id,
             kind: session.external ? 'registered' : 'discovery', reviewed: session.external?.reviewed() ?? false })) };
           for (const { projectId: id } of result.projects) recent.set(id, new Date().toISOString());
+        } else if (Object.hasOwn(configurationTools, envelope.tool)) {
+          const assistant = genericDrafts.get(projectId)?.assistant;
+          if (!assistant || assistant.expires === null) throw new Error('CONTEXT_REVIEW_REQUIRED');
+          if (assistant.input.contextId !== args.data.contextId || assistant.expires <= Date.now()) throw new Error('STALE_CONTEXT');
+          if (configuring.has(projectId)) throw new Error('BUSY');
+          if (envelope.tool === 'get_configuration_context') result = assistant.input;
+          else {
+            if (assistant.proposal) throw new Error('STALE_CONTEXT');
+            assistant.proposal = resolveConfigurationProposal(assistant, args.data.proposal);
+            result = { proposalId: assistant.proposal.id, state: 'HUMAN_REVIEW_REQUIRED' };
+          }
+          recent.set(projectId, new Date().toISOString());
         } else {
           const session = sessions.get(projectId);
           if (!access.allowed(projectId) || !session?.external) throw new Error('INVALID_PROJECT');

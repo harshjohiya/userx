@@ -87,6 +87,7 @@ test('onboards an unmodified Notes app and reviews controls discovered after a m
     await page.getByLabel('I authorize these reads', { exact: false }).check();
     await page.getByRole('button', { name: 'Create discovery project' }).click();
     const wizard = page.getByRole('region', { name: 'Application onboarding' });
+    await wizard.getByText('Advanced discovery boundaries', { exact: true }).click();
     const discover = wizard.getByRole('button', { name: 'Discover with these read boundaries' });
     await discover.click();
     await expect(wizard.getByText('script /static/script.js', { exact: true })).toBeVisible();
@@ -97,6 +98,7 @@ test('onboards an unmodified Notes app and reviews controls discovered after a m
     const routes = ['stylesheet /static/style.css', 'script /static/script.js', 'fetch /api/categories', 'fetch /api/sub_categories', 'fetch /api/notes'];
     await wizard.getByLabel('Discovery resource paths').fill(routes.map((route) => route.split(' ')[1]).join('\n'));
     await discover.click();
+    await wizard.getByRole('button', { name: 'Configure manually' }).click();
     await wizard.getByRole('combobox', { name: 'Permission for ' + newNote, exact: true }).selectOption('read');
     await wizard.getByLabel('Goal control').selectOption({ label: newNote + ' (/)' });
     await wizard.getByLabel('Enable the local MCP connection for this application').check();

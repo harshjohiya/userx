@@ -66,6 +66,7 @@ test('registers an unmodified Todo app, approves a Codex journey and shares only
     await page.getByLabel('I authorize these reads', { exact: false }).check();
     await page.getByRole('button', { name: 'Create discovery project' }).click();
     const wizard = page.getByRole('region', { name: 'Application onboarding' });
+    await wizard.getByText('Advanced discovery boundaries', { exact: true }).click();
     await wizard.getByRole('button', { name: 'Discover with these read boundaries' }).click();
     await expect(wizard.getByRole('heading', { name: 'Discovery proposals' })).toBeVisible();
     const staticResources = await wizard.locator('code').allTextContents();
@@ -77,6 +78,7 @@ test('registers an unmodified Todo app, approves a Codex journey and shares only
     await expect(wizard.getByText('fetch /api/todos', { exact: true })).toBeVisible();
     await wizard.getByLabel('Discovery resource paths').fill([...approved, '/api/todos'].join('\n'));
     await wizard.getByRole('button', { name: 'Discover with these read boundaries' }).click();
+    await wizard.getByRole('button', { name: 'Configure manually' }).click();
     await expect(wizard.getByRole('combobox', { name: 'Permission for Active', exact: true })).toBeVisible();
     await wizard.getByRole('combobox', { name: 'Permission for Active', exact: true }).selectOption('read');
     await wizard.getByRole('combobox', { name: 'Permission for Add', exact: true }).selectOption('mutation');

@@ -18,13 +18,19 @@ export function discoverySeed(config, origin) {
 export async function mapPage(page, allowedPages) {
   const candidate = await page.evaluate((allowed) => {
     const clean = (value, limit = 90) => (value ?? '').replace(/[\x00-\x1f\x7f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, limit);
-    const visible = (node) => node && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+    const visible = (node) => {
+      if (!node || !node.getClientRects().length || getComputedStyle(node).visibility !== 'visible') return false;
+      const closed = node.closest('details:not([open])');
+      return !closed || closed.querySelector(':scope > summary')?.contains(node) === true;
+    };
     const target = (value) => {
       try {
         const url = new URL(value, location.href);
         return url.origin === location.origin && !url.search && !url.hash && !url.username && !url.password ? url.pathname : null;
       } catch { return null; }
     };
+    const idSelector = (node) => /^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/u.test(node.id) &&
+      document.querySelectorAll('#' + node.id).length === 1 ? '#' + node.id : null;
     const named = (node) => clean(node.getAttribute('aria-labelledby')?.split(/\s+/u)
       .map((id) => document.getElementById(id)?.textContent ?? '').join(' ') ||
       node.getAttribute('aria-label') || [...(node.labels ?? [])].map((label) => label.textContent).join(' ') ||
@@ -43,7 +49,7 @@ export async function mapPage(page, allowedPages) {
           button: 'button', reset: 'button', image: 'button', file: 'button', password: null })[type] ?? (type === 'password' ? null : 'textbox'),
       })[tag] ?? (/^H[1-6]$/u.test(tag) ? 'heading' : null);
       if (!role && !field) return [];
-      const selectorId = /^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/u.test(node.id) && document.querySelectorAll('#' + node.id).length === 1 ? '#' + node.id : null;
+      const selectorId = idSelector(node);
       return [{ role, name: named(node), type, field, selector: selectorId, required: node.required === true,
         disabled: node.matches(':disabled,[aria-disabled="true"],[aria-disabled="true"] *') || node.readOnly === true,
         form: forms.includes(node.form) ? forms.indexOf(node.form) : null,
@@ -68,8 +74,17 @@ export async function mapPage(page, allowedPages) {
         const path = target(node.src || node.href);
         return path ? [{ path, type: node.tagName === 'SCRIPT' ? 'script' : node.tagName === 'LINK' ? 'stylesheet' : 'image' }] : [];
       });
+    const signals = [...document.querySelectorAll('output,[role="status"],[role="alert"],[aria-live],p[id],span[id],h1[id],h2[id]')]
+      .slice(0, 80).filter((node) => visible(node) && !node.matches('input,textarea,select') &&
+        (node.matches('output,[role="status"],[role="alert"],[aria-live]') ||
+          /status|result|message|loading|success|notice|feedback/iu.test(node.id)))
+      .flatMap((node) => {
+        const selector = idSelector(node);
+        const text = node.textContent.trim();
+        return selector && text.length <= 90 ? [{ selector, text }] : [];
+      }).slice(0, 8);
     return { declaredResources, authenticationForm: Boolean(document.querySelector('input[type=password]')), title: clean(document.title), landmarks, controls, links, navigation, suggestedPaths, validation,
-      forms: forms.map((form) => ({ method: form.method.toUpperCase(), path: target(form.action), controls: form.elements.length })) };
+      forms: forms.map((form) => ({ method: form.method.toUpperCase(), path: target(form.action), controls: form.elements.length })), signals };
   }, allowedPages);
   const controls = await Promise.all(candidate.controls.map(async (control) => {
     const locatorMatches = control.name && [...roles, 'tab', 'menuitem', 'dialog'].includes(control.role)

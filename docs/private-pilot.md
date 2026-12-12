@@ -36,6 +36,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-UserX.ps1 -Connect -
 3. Configure a stable refreshed UI check. For an outcome that depends on saved state, supply an independent read-only endpoint, synthetically scoped marker, expected count and field comparisons. Confirm that the endpoint returns the complete matching set and choose **Test observer connection**. Use a reviewed visible completion signal when appropriate.
 4. Enable the local agent connection, approve the configuration, and use the sample's review and execution steps. The agent proposes a write. A fresh dashboard approval authorizes one execution. To share findings, inspect the report and use **Export Markdown**, **Export JSON**, or **Copy for coding agent**. Choose separately whether to allow the MCP agent to read historical evidence.
 
+Choose **Preview assistant context** after discovery to draft the application configuration through an existing MCP client. Review the released scope, load the proposal, and supply the remaining evidence settings before saving. [Assisted configuration](external-ai-mcp.md#draft-the-configuration-with-mcp) · [Measured comparison](validation/assisted-configuration.md)
+
 ### Supported application requirements
 
 - Use a reviewed same-origin browser entry point, bounded read routes and unique accessible control names. Applications should work with the explicitly reviewed paths and without third-party redirects.
