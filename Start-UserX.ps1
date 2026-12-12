@@ -117,7 +117,7 @@ try {
     }
     @"
 import { chromium } from '@playwright/test';
-const browser = await chromium.launch({ timeout: 5000 });
+const browser = await chromium.launch({ timeout: 20000 });
 await browser.close();
 "@ | & $node --input-type=module -
     if ($LASTEXITCODE -ne 0) { throw 'Chromium could not start. Run .\Start-UserX.ps1 -Setup -Check -DashboardOnly to reinstall and check it.' }

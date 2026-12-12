@@ -175,12 +175,17 @@ async function inventory(page, scope, paths) {
 
 export async function discover(scope, seed = {}, signal, { multiple = false } = {}) {
   const bound = boundScope(scope, seed);
-  return withPage(bound.active, seed, true, signal, async (page) => {
+  const bounded = scope.adaptive?.exact ? signal ?? AbortSignal.timeout(30_000) : signal;
+  const boundary = scope.adaptive?.exact
+    ? adaptiveReadBoundary(bound.active, seed, bounded, performance.now() + 30_000)
+    : undefined;
+  return withPage(bound.active, seed, true, bounded, async (page) => {
     const first = new URL(scope.url).pathname;
     const paths = multiple ? [first, ...scope.pages.filter((path) => path !== first)].slice(0, 4) : [first];
     const pages = [];
     for (const path of paths) {
       await navigate(page, bound.active, bound.bind(path));
+      if (boundary) await page.waitForLoadState('networkidle', { timeout: Math.min(1_500, boundary.remaining()) }).catch(() => {});
       const heading = seed.readyHeadings?.[path] ?? (path === first && seed.readyHeading);
       if (scope.labels.includes(heading)) await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
       const readyInput = scope.inputs?.find(({ id }) => id === seed.readyFields?.[path]);
@@ -191,7 +196,7 @@ export async function discover(scope, seed = {}, signal, { multiple = false } = 
     return { ...reviewedDiscovery(scope, {
       controls: pages.flatMap(({ controls }) => controls), links: pages.flatMap(({ links }) => links), forms: pages.flatMap(({ forms }) => forms),
     }), pages };
-  });
+  }, boundary);
 }
 
 const handledFailures = new Set(['NAVIGATION_BLOCKED', 'INVALID_SYNTHETIC_ASSET',

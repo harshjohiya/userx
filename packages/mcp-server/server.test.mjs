@@ -9,6 +9,14 @@ import { localServer } from '../local-product/server.mjs';
 import { buildRegistry } from '../local-product/registry.mjs';
 import { openWorkspace } from '../local-product/workspace.mjs';
 import { baselineTasksProject } from '../../examples/local-projects/baseline-tasks.mjs';
+import { agentEnvironment } from '../../scripts/connect-userx-codex.mjs';
+
+test('the Codex launcher excludes server-only observer credentials from the child environment', () => {
+  const local = { USERX_PORT: '4179', USERX_EXTERNAL_TOKEN: 'synthetic-mcp-token', Path: 'fixture-path' };
+  const server = { ...local, USERX_DISCOVERY_SESSION: 'synthetic-observer-cookie', userx_discovery_other: 'another-cookie' };
+  assert.deepEqual(agentEnvironment(server), local);
+  assert.equal(server.USERX_DISCOVERY_SESSION, 'synthetic-observer-cookie');
+});
 
 test('MCP configuration proposals need an exact dashboard release and cannot grant permissions', async (t) => {
   const hits = [];
