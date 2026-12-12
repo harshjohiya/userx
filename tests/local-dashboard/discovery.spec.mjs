@@ -269,6 +269,7 @@ test('discovers unregistered Baseline Tasks and detects a hidden duplicate after
     let local = await listen(service);
     await page.goto(local);
     await page.getByRole('button', { name: 'Connect application' }).click();
+    await page.getByText('Advanced discovery settings', { exact: true }).click();
     const fill = async (name, value) => page.getByLabel(name, { exact: true }).fill(value);
     await fill('Application ID', 'new-tasks');
     await fill('Application name', 'Discovered Tasks');

@@ -58,10 +58,12 @@ export function ConnectApplication({ connection, select }: { connection: Connect
         setOpen(false);
       })().catch((cause: Error) => setError(cause.message)).finally(() => setPending(false));
     }}>
-      <label>Application ID<input name="id" pattern="[a-z][a-z0-9\-]{0,63}" placeholder="example-tasks" /></label>
       <label>Application name<input name="name" required maxLength={64} /></label>
       <label>Authorized URL<input name="url" type="url" required placeholder="http://127.0.0.1:4178/" /></label>
       <label>Testing objective<textarea name="objective" required maxLength={320} rows={2} /></label>
+      <p className="muted">Start with the app on a test instance and a synthetic account. You can review discovered routes before allowing them.</p>
+      <details><summary>Advanced discovery settings</summary>
+      <label>Application ID<input name="id" pattern="[a-z][a-z0-9\-]{0,63}" placeholder="example-tasks" /></label>
       <label>Additional allowed pages<textarea name="paths" rows={2} placeholder="/settings" /></label>
       <label>Allowed GET and HEAD resource paths<textarea name="reads" rows={2} placeholder="/assets/app.css" /></label>
       <div className="author-inline">
@@ -70,13 +72,14 @@ export function ConnectApplication({ connection, select }: { connection: Connect
         <label>Link depth<input name="depth" type="number" min="0" max="3" defaultValue="2" required /></label>
         <label>Seconds<input name="seconds" type="number" min="1" max="20" defaultValue="12" required /></label>
       </div>
-      <label className="checkbox"><input name="staging" type="checkbox" />This is an authorized HTTPS staging application</label>
       <label className="checkbox"><input name="scripts" type="checkbox" />Render application scripts with the declared read rules</label>
       <details><summary>Synthetic session cookie</summary>
         <label>Cookie name<input name="cookie" autoComplete="off" /></label>
         <label>Server environment variable<input name="environment" placeholder="USERX_DISCOVERY_SESSION" autoComplete="off" /></label>
         <p className="muted">Use a server-side JSON value with the authorized origin, cookie name and synthetic session value.</p>
       </details>
+      </details>
+      <label className="checkbox"><input name="staging" type="checkbox" />This is an authorized HTTPS staging application</label>
       <p className="muted">An authorized GET or HEAD can still have side effects in the application.</p>
       <label className="checkbox"><input name="authorized" type="checkbox" required />I authorize these reads on an isolated local or staging application</label>
       <button className="primary-button dark" disabled={pending}>Create discovery project</button>

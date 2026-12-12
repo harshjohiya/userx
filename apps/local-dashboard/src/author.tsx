@@ -18,7 +18,7 @@ type Project = { id: string; name: string; url: string; objective: string; contr
   explorationBounds?: { pages: number; depth: number; seconds: number; requests: number; scripts: boolean; reads: string[] };
   defaults: Source[]; observers: { id: string; role: Source['role']; label: string; fields: string[] }[] };
 export type ProjectSettings = { id: string; name: string; url: string; profileId: string | null; boundaries?: object };
-export type Connection = { project: Project; token: string; model: boolean; externalEnabled?: boolean; projects?: ProjectSettings[];
+export type Connection = { project: Project; token: string; model: boolean; startAtProjects?: boolean; externalEnabled?: boolean; projects?: ProjectSettings[];
   profiles?: { id: string; name: string; url: string; origin: string; pages: string[] }[] };
 type Inventory = { pages: { path: string; links: string[]; controls: ({ kind: 'file' | 'input' | 'select'; id: string } |
   { kind: 'control'; role: string; name: string })[]; forms: { method: string; controls: number }[] }[] };
@@ -40,6 +40,12 @@ const available = (project: Project) => Object.entries(actions).filter(([action]
   (action !== 'read-click' || readControls(project).length) && (action !== 'wait-visible' || project.labels.length));
 const readControls = (project: Project) => (project.adaptive?.controls ?? []).filter(({ interaction }) => interaction === 'read');
 const errors: Record<string, string> = {
+  INVALID_PROJECT: 'Check the application name, isolated test URL and project ID. Local URLs use localhost or loopback. Staging URLs require HTTPS and explicit authorization.',
+  INVALID_GENERIC_REGISTRATION: 'Choose a reviewed goal, a valid visible-result check and at most one write. Review any new routes or controls before saving.',
+  MAP_REVIEW_REQUIRED: 'Discovery has changed. Run discovery again and review the new permissions.',
+  CONTEXT_REVIEW_REQUIRED: 'The exploration review is missing or expired. Review and share fresh context.',
+  WORKSPACE_FULL: 'This local workspace has reached its limit. Start UserX with a separate workspace for new sessions.',
+  BUSY: 'A local operation is still running. Wait for it to finish or use its cancellation control.',
   INVALID_PLAN: 'Check the plan and evidence fields. Start with a navigation step.',
   INVALID_STEP: 'Choose a registered locator, fixture or page.',
   INVALID_WAIT_TARGET: 'Choose the registered completion control for the wait step before approving.',

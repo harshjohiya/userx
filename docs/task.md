@@ -1,5 +1,14 @@
 # UserX task tracker
 
+## Private MVP pilot
+
+| Task | Status | Acceptance evidence |
+| --- | --- | --- |
+| UX-044 Windows clean-start and guided first run | In Progress | Reproduce setup and recovery from a clean checkout. |
+| UX-045 Session UX and export | In Progress | Verify linked findings, reproduction steps, independent evidence, and redacted Markdown and JSON export. |
+| UX-046 Unfamiliar application checks | In Progress | Repeat the pinned Todo control and use the same generic workflow for an unmodified Notes app. Record limits and measured effort. |
+| UX-047 Independent pilot | Blocked | Owner approval of recipients and distribution route, then participant consent. Follow the [pilot protocol](private-pilot.md#independent-pilot-protocol). |
+
 ## CURRENT FOCUS
 
 - Current phase: Phase 1 - private Playwright developer integration.

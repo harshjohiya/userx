@@ -4,6 +4,8 @@ UserX investigates whether reusable outcome checks make important SaaS workflows
 
 **Private experimental repository. Product hypothesis unvalidated; NEEDS CLARIFICATION.** The tools run locally.
 
+For first-time Windows setup, connect an authorized test application or start with the included synthetic demo. The [private pilot quick-start](docs/private-pilot.md#start-on-windows) covers installation, Codex, an approved run, and sharing the findings.
+
 Try the [private local CLI](packages/cli/README.md) from this checkout to list registered workflows and run one with a redacted JSON report.
 
 Open the [local dashboard](apps/local-dashboard/README.md) to import saved CLI reports, inspect evidence, and compare runs. The dashboard includes six sanitized reports from the isolated Trace evaluation.

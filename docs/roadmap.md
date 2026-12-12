@@ -2,6 +2,10 @@
 
 Audited 2026-11-21 against main `c154730` (PR #20 merged after PR #21). This is the direction document; [task.md](task.md) owns actionable work and progress. GitHub Issues own significant task discussion. No product GO, public release or measured helper advantage is implied by this plan. Phases 4 onward are conditional, not a committed feature backlog.
 
+## Active standalone private pilot experiment
+
+The standalone dashboard now supports configuration-driven onboarding, adaptive MCP sessions, human-approved single-write runs, and linked findings. The next milestone is a private Windows pilot focused on whether independent developers can install UserX, onboard an authorized application, and reproduce a useful finding. Track first-run usability, setup failures, evidence gaps, and comparison effort when measured. Three to five independent sessions are planned. Synthetic controls and founder runs inform engineering readiness. The [private pilot guide](private-pilot.md) defines the procedure and the [active tasks](task.md#private-mvp-pilot) track readiness.
+
 ## Bounded experiment after alpha.1
 
 The maintainer authorized a private multi-source evidence experiment after the Trace founder run. It tests whether named required observations and redacted per-source diagnostics make a real storage contradiction easier to identify. The initial proof is Trace meeting deletion across the refreshed UI and six storage surfaces, with unchanged native Playwright and alpha.1 comparisons. The package remains local and experimental. See [UX-036–UX-038](task.md#ux-036) and [Issue #19](https://github.com/harshjohiya/userx/issues/19#issuecomment-7544312790).

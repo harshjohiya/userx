@@ -58,6 +58,7 @@ test('registers an unmodified Todo app, approves a Codex journey and shares only
     await start();
     await page.goto(dashboard);
     await page.getByRole('button', { name: 'Connect application' }).click();
+    await page.getByText('Advanced discovery settings', { exact: true }).click();
     await page.getByLabel('Application ID').fill(projectId);
     await page.getByLabel('Application name').fill('Unfamiliar Todo');
     await page.getByLabel('Authorized URL').fill(target);

@@ -2,23 +2,17 @@
 
 UserX can use an authenticated Codex CLI or Claude Code session for journey planning. The TypeScript MCP server runs over stdio and forwards a fixed tool list to the local UserX service. The service owns discovery, workspace writes, saved plans, Playwright execution, and outcome classification. Planning through MCP makes zero UserX model API requests.
 
+For an authorized Windows checkout, start with the [private pilot quick-start](private-pilot.md#start-on-windows) and use **Settings** in the dashboard for connection status.
+
 ## Windows setup
 
-From the private checkout, install Node.js 24.12 or later and sign in to the Codex CLI with your existing account. Install the local dependencies once.
+From the private checkout, install Node.js 24.12 or later and sign in to the Codex CLI with your existing account. Install the local dependencies and start the synthetic application, dashboard and Codex together.
 
 ```powershell
-npm ci --ignore-scripts
-npm --prefix apps/local-dashboard ci --ignore-scripts
-npx playwright install chromium
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-UserX.ps1 -Setup
 ```
 
-Start the synthetic application, dashboard and Codex together.
-
-```powershell
-.\Start-UserX.ps1
-```
-
-The launcher checks Node, npm, Codex, Chromium and the loopback ports before starting the dashboard and fixture. It opens the dashboard and runs Codex in the same terminal with the MCP server configured for this session. Keep the terminal open while using UserX. Press Ctrl+C to stop it.
+The launcher checks Node, npm, Codex, Chromium and the loopback ports before starting the dashboard and fixture. It opens the dashboard and runs Codex in the same terminal with the MCP server configured for this session. Omit `-Setup` on repeat starts. Keep the terminal open while using UserX. Press Ctrl+C to stop it.
 
 Use `-DashboardOnly` to start without opening Codex. Copy the connection command printed by the launcher to connect from any PowerShell terminal. For the default port, that command is equivalent to:
 
@@ -28,7 +22,7 @@ Use `-DashboardOnly` to start without opening Codex. Copy the connection command
 
 The connection command uses a Windows user-encrypted credential under ignored `.artifacts`. Each launch generates a fresh credential. No shared shell environment or global Codex configuration is required. In Codex, `/mcp` shows the active server.
 
-Use `-Port`, `-FixturePort`, or `-Workspace` to select another local port or workspace. For an already running authorized application, use `-NoFixture` with `-ProjectRegistry` and a comma-separated `-Projects` allowlist. The default external allowlist contains the two loopback fixtures, `baseline-tasks` and `adaptive-tasks`. A workspace uses one local server at a time. UserX automatically recovers a lock whose recorded local process has exited, including the previous PID-only lock format. Active, unknown and foreign-host locks remain in place. Use a local filesystem for the workspace.
+Use `-Port`, `-FixturePort`, or `-Workspace` to select another local port or workspace. For an already running authorized application, use `-NoFixture` and connect it through Projects. Existing trusted integrations can still use `-ProjectRegistry` and `-Projects`. A workspace uses one local server at a time. UserX automatically recovers a lock whose recorded local process has exited, including the previous PID-only lock format. Active, unknown and foreign-host locks remain in place. Use a local filesystem for the workspace.
 
 ### Claude Code
 

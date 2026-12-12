@@ -216,3 +216,15 @@ th:first-child, td:first-child { padding-left: 17px; }
 .generic-form label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .generic-form input:not([type="checkbox"]), .generic-form select, .generic-form textarea { min-width: 160px; max-width: 100%; }
 .adaptive-body pre { max-height: 430px; overflow: auto; }
+.pilot-page { display: grid; gap: 16px; padding-bottom: 24px; }
+.pilot-page .page-title { margin-bottom: 0; }
+.pilot-report { display: grid; gap: 14px; padding: 20px; }
+.pilot-page > label, .pilot-report .evidence-editor > label { display: grid; gap: 5px; }
+.pilot-page select { min-width: 0; max-width: 100%; width: fit-content; }
+.pilot-report header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pilot-report h2, .pilot-report h3, .pilot-report p { margin: 0; }
+.pilot-report details { padding: 8px 0; }
+.pilot-report section { border-top: 1px solid var(--line); padding-top: 12px; }
+.pilot-report pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+.pilot-secondary { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pilot-secondary > summary { color: var(--muted); cursor: pointer; padding: 7px 10px; font-size: 13px; }

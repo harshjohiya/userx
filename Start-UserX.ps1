@@ -5,6 +5,8 @@ param(
     [Parameter(ParameterSetName = 'Start')][string]$Workspace = '.artifacts/userx-workspace/workspace.json',
     [Parameter(ParameterSetName = 'Start')][string]$ProjectRegistry = 'examples/local-projects/with-baseline-tasks.mjs',
     [Parameter(ParameterSetName = 'Start')][ValidatePattern('^[a-z][a-z0-9-]{0,63}(,[a-z][a-z0-9-]{0,63})*$')][string]$Projects = 'baseline-tasks,adaptive-tasks',
+    [Parameter(ParameterSetName = 'Start')][switch]$Setup,
+    [Parameter(ParameterSetName = 'Start')][switch]$Check,
     [Parameter(ParameterSetName = 'Start')][switch]$DashboardOnly,
     [Parameter(ParameterSetName = 'Start')][switch]$NoFixture,
     [Parameter(ParameterSetName = 'Start')][switch]$NoBrowser,
@@ -64,11 +66,13 @@ $children = @()
 $descriptor = $null
 $record = $null
 try {
-    $node = (Get-Command node.exe -ErrorAction Stop).Source
+    $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
+    if (!$nodeCommand) { throw 'Install Node.js 24.12 or later, then reopen PowerShell and rerun UserX setup.' }
+    $node = $nodeCommand.Source
     $nodeVersion = [version]((& $node -p 'process.versions.node').Trim())
     if ($nodeVersion -lt [version]'24.12.0') { throw 'Install Node.js 24.12 or later.' }
-    if (!$DashboardOnly) { $codex = Find-Codex }
-    foreach ($name in @('BASELINE_PORT', 'USERX_PORT', 'USERX_WORKSPACE', 'USERX_PROJECT_REGISTRY', 'USERX_EXTERNAL_PROJECTS', 'USERX_EXTERNAL_TOKEN')) {
+    if (!$DashboardOnly -and !$Check) { $codex = Find-Codex }
+    foreach ($name in @('BASELINE_PORT', 'USERX_PORT', 'USERX_WORKSPACE', 'USERX_PROJECT_REGISTRY', 'USERX_EXTERNAL_PROJECTS', 'USERX_EXTERNAL_TOKEN', 'USERX_PILOT_START')) {
         $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
     $env:USERX_PORT = [string]$Port
@@ -87,17 +91,43 @@ try {
         return
     }
 
-    $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
+    $npmCommand = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (!$npmCommand) { throw 'The Node.js installation needs npm. Reinstall Node.js with npm enabled, then reopen PowerShell.' }
+    $npm = $npmCommand.Source
+    Write-Host "Node.js $nodeVersion and npm are available."
+    if ($Setup) {
+        if (!$Check) {
+            Assert-PortFree $Port
+            if (!$NoFixture) {
+                if ($Port -eq $FixturePort) { throw 'Choose different ports for UserX and its fixture.' }
+                Assert-PortFree $FixturePort
+            }
+        }
+        Write-Host 'Installing locked dependencies and Chromium.'
+        & $npm ci --ignore-scripts
+        if ($LASTEXITCODE -ne 0) { throw 'Installing UserX dependencies failed. Check npm network access and rerun -Setup.' }
+        & $npm --prefix apps/local-dashboard ci --ignore-scripts
+        if ($LASTEXITCODE -ne 0) { throw 'Installing dashboard dependencies failed. Check npm network access and rerun -Setup.' }
+        & $node node_modules/@playwright/test/cli.js install chromium
+        if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed. Check access to the Playwright download and rerun -Setup.' }
+    }
     if (!(Test-Path 'node_modules/@modelcontextprotocol/sdk/package.json') -or
         !(Test-Path 'node_modules/@playwright/test/cli.js') -or !(Test-Path 'apps/local-dashboard/node_modules/vite/package.json')) {
-        throw 'Install dependencies with npm ci --ignore-scripts and npm --prefix apps/local-dashboard ci --ignore-scripts.'
+        throw 'Run .\Start-UserX.ps1 -Setup -DashboardOnly to install the locked dependencies.'
     }
     @"
-import { existsSync } from 'node:fs';
 import { chromium } from '@playwright/test';
-process.exitCode = existsSync(chromium.executablePath()) ? 0 : 1;
+const browser = await chromium.launch({ timeout: 5000 });
+await browser.close();
 "@ | & $node --input-type=module -
-    if ($LASTEXITCODE -ne 0) { throw 'Install Chromium with npx playwright install chromium.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Chromium could not start. Run .\Start-UserX.ps1 -Setup -Check -DashboardOnly to reinstall and check it.' }
+    Write-Host 'UserX dependencies and Chromium are available.'
+    if ($Check) {
+        try { [void](Find-Codex); Write-Host 'Codex CLI is available. Use codex login status to verify sign-in.' }
+        catch { Write-Host 'Codex is optional for manual testing. Install and sign in to use agent exploration.' }
+        return
+    }
+    $env:USERX_PILOT_START = '1'
     Assert-PortFree $Port
     if (!$NoFixture) {
         if ($Port -eq $FixturePort) { throw 'Choose different ports for UserX and its fixture.' }

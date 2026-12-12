@@ -342,6 +342,8 @@ export function adaptiveAgent({ scope, fixture, allowed, ensureIdle, acquire, pe
     fail('INVALID_COMMAND');
   }
   return {
+    localArchive: timeline,
+    localSession: () => latest ? timeline(latest) : null,
     discoveryProposals: () => fixed({ ...localCatalog, resources: live?.boundary?.proposals ?? [] }),
     running: () => Boolean(live && !live.closed),
     settle: () => live?.done,

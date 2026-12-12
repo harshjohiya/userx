@@ -1,3 +1,4 @@
+import { sessionReview, sessionSummary } from './session-review.mjs';
 import { randomUUID } from 'node:crypto';
 import { approve, deterministicPlanner, plannerInput, readApproval, validatePlan, validateSession } from '../assisted-journey/plan.mjs';
 import { discover, staticReads, workflowFromApproval, workflowLimits } from '../assisted-journey/browser.mjs';
@@ -190,6 +191,19 @@ export function createSession(project, model, hooks = {}, storage, access) {
     allowed: () => Boolean(access?.allowed(id)), lastSeen: () => access?.lastSeen(id) ?? null,
     candidates, lifecycle, openCandidate, updateCandidate, reportEntries, historyShares });
   async function command(action, payload) {
+    if (action === 'testingsessions' || action === 'sessionreport') {
+      exact(payload, action === 'testingsessions' ? [] : ['sessionId']);
+      const archived = storage?.workspace.read(id).explorations ?? [];
+      const current = adaptive.localSession();
+      const available = (current ? [...archived.filter(({ sessionId }) => sessionId !== current.sessionId), current] : archived)
+        .slice().reverse();
+      if (action === 'testingsessions') return { sessions: available.map(sessionSummary) };
+      const session = available.find(({ sessionId }) => sessionId === payload.sessionId);
+      if (!session) fail('EXPLORATION_NOT_FOUND');
+      const candidate = candidates.get(session.candidateId);
+      const view = current?.sessionId === session.sessionId ? current : adaptive.localArchive(session);
+      return sessionReview(view, candidate ? lifecycle(candidate) : null, reportEntries());
+    }
     if (action === 'sharehistory') {
       exact(payload, ['candidateId', 'shared']);
       if (typeof payload.shared !== 'boolean' || !access?.allowed(id) || !historical(payload.candidateId)) fail('HISTORY_REVIEW_REQUIRED');

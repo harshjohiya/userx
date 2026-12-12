@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -192,6 +192,24 @@ test('adaptive observations unlock the guide, produce a candidate and verify an 
         ...(live ? { codexCalls } : { toolCounts }),
       }, approvedOutcome: outcome, duplicateControl: duplicate, outcomeHumanInterventions: 2 }, null, 2) + '\n');
     }
+    await page.getByRole('button', { name: 'Findings', exact: true }).click();
+    const sessionReport = page.getByRole('article', { name: 'Testing session report' });
+    await expect(sessionReport.getByText('Saved-state evidence contradicted the expected outcome.')).toBeVisible();
+    await expect(sessionReport.getByText('Several controls have the same accessible name.').first()).toBeVisible();
+    if (!live) await expect(sessionReport.getByText('Hypothesis to verify')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await sessionReport.getByRole('button', { name: 'Export JSON' }).click();
+    const report = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    expect(report.runs.map(({ verdict, evidenceState }) => [verdict, evidenceState])).toEqual([['PASS', 'MATCH'], ['FAIL', 'MISMATCH']]);
+    expect(report.sessionId).toBe(sessionId);
+    expect(report.candidateId).toBe(candidateId);
+    expect(JSON.stringify(report)).not.toMatch(/https?:|reviewId|actionRef|mutationRef|authorization|fixtureId/u);
+    const markdownFile = page.waitForEvent('download');
+    await sessionReport.getByRole('button', { name: 'Export Markdown' }).click();
+    const markdown = await readFile(await (await markdownFile).path(), 'utf8');
+    expect(markdown).toContain('## Reproduced in approved tests');
+    expect(markdown).toContain('The observed record count differed from the declared count.');
+    if (output) await page.screenshot({ path: resolve(output, 'pilot-session-report.png'), fullPage: true });
   } finally {
     await client.close();
     service.closeAllConnections();

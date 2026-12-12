@@ -19,6 +19,7 @@ const key = ({ page, role, name }: Control) => JSON.stringify([page, role, name]
 const routeKey = ({ path, type }: Resource) => type + ' ' + path;
 const unique = <T,>(entries: T[], identify: (entry: T) => string) => [...new Map(entries.map((entry) => [identify(entry), entry])).values()];
 const lines = (value: string) => value.split(/\s+/u).filter(Boolean);
+const observerField = /^[a-z][a-z0-9-]{0,63}$/u;
 
 export function GenericRegistration({ connection, select }: {
   connection: Connection; select: (id: string, options?: Connection) => Promise<void>;
@@ -105,7 +106,10 @@ export function GenericRegistration({ connection, select }: {
             ? { cookie: read('saved-cookie'), environment: read('saved-env') } : null,
           fields: read('field-names').split(/\r?\n/u).filter((line) => line.trim()).map((line) => {
             const position = line.indexOf('=');
-            if (position < 1) throw new Error('Enter field comparisons as field=JSON value.');
+            if (position < 1) throw new Error('Enter one comparison per line using field=JSON value.');
+            if (!observerField.test(line.slice(0, position).trim())) {
+              throw new Error('Comparison field names must start with a lowercase letter and use only lowercase letters, numbers or hyphens.');
+            }
             return { name: line.slice(0, position).trim(), value: JSON.parse(line.slice(position + 1)) as Scalar };
           }),
         } : null,

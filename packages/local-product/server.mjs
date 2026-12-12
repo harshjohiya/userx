@@ -117,7 +117,7 @@ export function localServer({ project, profiles, workspace, model = {}, dist, ho
   }
   const defaultId = sessions.keys().next().value;
   const capabilities = () => ({
-    token, ...sessions.get(defaultId).capabilities, externalEnabled: Boolean(access.allowed(defaultId) && sessions.get(defaultId).external),
+    token, ...sessions.get(defaultId).capabilities, startAtProjects: process.env.USERX_PILOT_START === '1', externalEnabled: Boolean(access.allowed(defaultId) && sessions.get(defaultId).external),
     projects: [...settings.values()],
     profiles: profiles ? [...profiles.values()].map(({ id, name, scope }) => ({ id, name, url: scope.url,
       origin: new URL(scope.url).origin, pages: scope.pages })) : [],
