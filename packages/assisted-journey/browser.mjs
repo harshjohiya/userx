@@ -1,3 +1,5 @@
+import { adaptiveReadBoundary } from './adaptive-transport.mjs';
+import { readClick, syntheticTextField } from './adaptive-policy.mjs';
 import { chromium, errors } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bindFixturePath, reviewedDiscovery } from './plan.mjs';
@@ -32,15 +34,24 @@ export function allowsRequest(scope, request, { discovery = true, permitWrite = 
   return scope.requests.some((rule) => matchesRoute(rule) && rule.method === (request.method === 'HEAD' ? 'GET' : request.method));
 }
 
-async function withPage(scope, seed, discovery, signal, body) {
+export async function withPage(scope, seed, discovery, signal, body, exploration) {
   if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
-  const browser = await chromium.launch({ timeout: 8_000 });
+  const browser = await chromium.launch({ timeout: exploration ? exploration.remaining() : 8_000, ...(exploration && {
+    args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+  }) });
   const cancel = () => { void browser.close().catch(() => {}); };
   signal?.addEventListener('abort', cancel, { once: true });
   try {
     if (signal?.aborted) throw new Error('BROWSER_CANCELLED');
-    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState });
+    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, storageState: seed.storageState,
+      ...(exploration && { offline: true, javaScriptEnabled: exploration.scripts }) });
+    if (exploration?.scripts) await context.addInitScript(() => {
+      for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) {
+        Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+      }
+    });
     const page = await context.newPage();
+    if (exploration) context.on('page', (opened) => { void opened.close().catch(() => {}); });
     page.setDefaultTimeout(7_000);
     const write = { armed: false, started: false, finished: false, accepted: false, competing: false };
     await context.routeWebSocket('**/*', (socket) => socket.close());
@@ -48,8 +59,30 @@ async function withPage(scope, seed, discovery, signal, body) {
       const req = route.request();
       let isWrite = false;
       try {
-        const request = { url: req.url(), method: req.method(), resourceType: req.resourceType(),
-          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame() };
+        const resourceType = req.resourceType();
+        // Preserve explicit JSON negotiation without forwarding browser-controlled header values.
+        const request = { url: req.url(), method: req.method(), resourceType,
+          mainFrame: req.isNavigationRequest() && req.frame() === page.mainFrame(),
+          acceptJson: Boolean(exploration) && ['fetch', 'xhr'].includes(resourceType) &&
+            req.headers().accept?.trim().toLowerCase() === 'application/json' };
+        const approvedWrite = exploration?.approvedReplay && write.armed &&
+          request.method === 'POST' && allowsRequest(scope, request, { discovery: false, permitWrite: true });
+        if (exploration && !approvedWrite && (!exploration.approvedReplay || scope.adaptive?.exact || (!write.armed && !write.started))) {
+          if (!exploration.allow(request)) return await route.abort('blockedbyclient');
+          const { status, headers, body } = await exploration.read(request);
+          if (status >= 300 && status < 400) {
+            exploration.redirects++;
+            return await route.abort('blockedbyclient');
+          }
+          // Suppress application-controlled reporting and out-of-band navigation.
+          for (const name of ['refresh', 'link', 'reporting-endpoints', 'report-to', 'nel', 'content-security-policy-report-only',
+            'set-cookie', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade']) delete headers[name];
+          const discoveryCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'";
+          headers['content-security-policy'] = [headers['content-security-policy'], discoveryCsp].filter(Boolean).join(', ');
+          if (status >= 200 && status < 300 && /\bapplication\/(?:[^;]+\+)?json\b/iu.test(headers['content-type'] ?? '')) exploration.observed(request);
+          await route.fulfill({ status, headers, body });
+          return;
+        }
         const isCandidate = request.method === 'POST' && allowsRequest(scope, request, { discovery, permitWrite: true });
         const fromPage = !isCandidate || req.frame() === page.mainFrame();
         if (write.armed && isCandidate && write.started) write.competing = true;
@@ -81,7 +114,7 @@ async function withPage(scope, seed, discovery, signal, body) {
   }
 }
 
-async function navigate(page, scope, path) {
+export async function navigate(page, scope, path) {
   const response = await page.goto(new URL(path, scope.url).href, { timeout: 8_000, waitUntil: 'domcontentloaded' });
   if (!response?.ok() || !allowedPage(scope, new URL(page.url()))) throw new Error('NAVIGATION_BLOCKED');
 }
@@ -142,12 +175,17 @@ async function inventory(page, scope, paths) {
 
 export async function discover(scope, seed = {}, signal, { multiple = false } = {}) {
   const bound = boundScope(scope, seed);
-  return withPage(bound.active, seed, true, signal, async (page) => {
+  const bounded = scope.adaptive?.exact ? signal ?? AbortSignal.timeout(30_000) : signal;
+  const boundary = scope.adaptive?.exact
+    ? adaptiveReadBoundary(bound.active, seed, bounded, performance.now() + 30_000)
+    : undefined;
+  return withPage(bound.active, seed, true, bounded, async (page) => {
     const first = new URL(scope.url).pathname;
     const paths = multiple ? [first, ...scope.pages.filter((path) => path !== first)].slice(0, 4) : [first];
     const pages = [];
     for (const path of paths) {
       await navigate(page, bound.active, bound.bind(path));
+      if (boundary) await page.waitForLoadState('networkidle', { timeout: Math.min(1_500, boundary.remaining()) }).catch(() => {});
       const heading = seed.readyHeadings?.[path] ?? (path === first && seed.readyHeading);
       if (scope.labels.includes(heading)) await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
       const readyInput = scope.inputs?.find(({ id }) => id === seed.readyFields?.[path]);
@@ -158,11 +196,11 @@ export async function discover(scope, seed = {}, signal, { multiple = false } = 
     return { ...reviewedDiscovery(scope, {
       controls: pages.flatMap(({ controls }) => controls), links: pages.flatMap(({ links }) => links), forms: pages.flatMap(({ forms }) => forms),
     }), pages };
-  });
+  }, boundary);
 }
 
 const handledFailures = new Set(['NAVIGATION_BLOCKED', 'INVALID_SYNTHETIC_ASSET',
-  'COMPETING_SUBMIT', 'SUBMIT_NOT_OBSERVED', 'SUBMIT_REJECTED']);
+  'COMPETING_SUBMIT', 'SUBMIT_NOT_OBSERVED', 'SUBMIT_REJECTED', 'ACTION_NOT_PERMITTED', 'READ_BOUNDARY_BLOCKED']);
 
 function executionReason(action, error) {
   if (handledFailures.has(error?.message)) return error.message;
@@ -173,7 +211,7 @@ function executionReason(action, error) {
   return 'OPERATION_FAILED';
 }
 
-export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs, onExecution } = {}) {
+export function workflowFromApproval(scope, plan, fixture, { submitMs = workflowLimits.submitMs, onExecution, observerPreflight } = {}) {
   return {
     expected: plan.expected,
     timeouts: { journeyMs: workflowLimits.journeyMs, observerMs: workflowLimits.observerMs },
@@ -185,14 +223,19 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
       };
       begin('fixture-setup');
       try {
-        const seed = await fixture.setup('execution', signal);
+        const seed = await fixture.setup('execution', signal, observerPreflight);
         begin('browser-setup');
         const bound = boundScope(scope, seed);
+        const replay = scope.adaptive?.exact || plan.steps.some(({ action }) => action === 'read-click')
+          ? adaptiveReadBoundary(scope, seed, signal, performance.now() + workflowLimits.journeyMs) : undefined;
+        if (replay) replay.approvedReplay = true;
         return await withPage(bound.active, seed, false, signal, async (page, write) => {
           for (const [index, step] of plan.steps.entries()) {
             begin(step.action, index + 1);
             if (signal.aborted) throw new Error('BROWSER_CANCELLED');
+            if (replay && !write.started && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
             if (step.action === 'navigate') await navigate(page, bound.active, bound.bind(step.path));
+            else if (step.action === 'read-click') await readClick(page, scope, step.locator);
             else if (step.action === 'attach') {
               const asset = seed.assets?.[step.fixture];
               if (!asset || !Buffer.isBuffer(asset.buffer)) throw new Error('INVALID_SYNTHETIC_ASSET');
@@ -202,6 +245,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               const field = fields.find(({ id }) => id === step.inputId);
               const value = field.entries.find(({ id }) => id === step.fixture).value;
               const target = page.locator(field.selector);
+              if (scope.adaptive?.exact && !await syntheticTextField(target)) throw new Error('ACTION_NOT_PERMITTED');
               if (step.action === 'fill') await target.fill(value);
               else await target.selectOption({ value });
             } else {
@@ -209,6 +253,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               const target = control ? page.locator(control.selector) : page.getByRole(step.locator.role, { name: step.locator.name, exact: true });
               if (step.action === 'click') {
                 await target.click({ trial: true });
+                if (replay && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
                 write.armed = true;
                 await target.click();
                 const deadline = performance.now() + submitMs;
@@ -221,6 +266,7 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
               } else await target.waitFor({ state: 'visible', timeout: workflowLimits.visibleMs });
             }
           }
+          if (replay && (replay.invalid || replay.exhausted)) throw new Error('READ_BOUNDARY_BLOCKED');
           if (write.accepted && fixture.afterJourney) {
             begin('post-submit-fixture');
             await fixture.afterJourney(seed, signal);
@@ -232,8 +278,9 @@ export function workflowFromApproval(scope, plan, fixture, { submitMs = workflow
             try { if (typeof observer === 'function') ui.set(source.id, await observer(page, seed, signal)); } catch { /* remains unavailable */ }
           }
           if (write.competing) throw new Error('COMPETING_SUBMIT');
+          if (scope.adaptive?.exact && (replay?.invalid || replay?.exhausted)) ui.clear();
           return { seed, ui };
-        });
+        }, replay);
       } catch (error) {
         onExecution?.({ ...operation, reason: executionReason(operation.action, error) });
         throw error;

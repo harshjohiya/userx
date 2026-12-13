@@ -24,6 +24,30 @@ const reviewed = { ...draft, unknowns: [], expected: [
 ] };
 const click = { action: 'click', locator: { role: 'button', name: 'Submit' } };
 
+test('manual discovery in an exact registration loads only its reviewed resources', async () => {
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push(request.url);
+    if (request.url === '/start') {
+      response.writeHead(200, { 'Content-Type': 'text/html' }).end(
+        '<h1>Loading</h1><script src="/assets/unreviewed.js"></script><script src="/assets/reviewed.js"></script>');
+    } else {
+      response.writeHead(200, { 'Content-Type': 'text/javascript' }).end("document.querySelector('h1').textContent = 'Done';");
+    }
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const goal = { page: '/start', role: 'heading', name: 'Done' };
+    const exact = validateSession({ ...raw, url: origin + '/start', pages: ['/start'], requests: [{ origin, method: 'GET', path: '/assets/reviewed.js' }],
+      labels: ['Done'], clicks: [], fileInputs: [], adaptive: { synthetic: true, exact: true, pages: ['/start'],
+        reads: [{ path: '/assets/reviewed.js', type: 'script' }], controls: [goal], goal } });
+    const result = await discover(exact);
+    assert.deepEqual(result.controls, [{ kind: 'control', role: 'heading', name: 'Done' }]);
+    assert.deepEqual(seen, ['/start', '/assets/reviewed.js']);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
 test('requires explicit local or HTTPS staging authorization and exact paths', () => {
   for (const edit of [
     { authorized: false }, { url: 'https://example.test/start' }, { staging: true, url: 'http://example.test/start' },
