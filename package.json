@@ -32,7 +32,7 @@
     "pack:private-alpha": "node scripts/pack-private-alpha.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.12",
     "@playwright/test": "1.65.1",
     "typescript": "5.9.3"
   },
