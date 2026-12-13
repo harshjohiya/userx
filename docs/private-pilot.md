@@ -1,5 +1,7 @@
 # UserX private pilot
 
+Start with the [participant quick-start](pilot/quick-start.md) and [session worksheet](pilot/session-template.md). Engineering evidence and maintainer gates are in the [private release candidate record](pilot/release-candidate.md).
+
 ## Founder acceptance of PR #42
 
 Recorded 2026-12-12. The founder confirmed completing the manual workflow in [PR #42](https://github.com/harshjohiya/userx/pull/42). Adaptive exploration produced a candidate, the founder approved execution, and the resulting run and evidence were linked in Findings. Markdown download, JSON download, and **Copy for coding agent** all worked. This is maintainer acceptance of the product workflow. Independent pilot sessions remain pending.
