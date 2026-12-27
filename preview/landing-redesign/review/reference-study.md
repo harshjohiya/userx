@@ -10,6 +10,8 @@ Typography observed: Inter, with a 92.88px desktop hero at weight 570, 64px prin
 
 Transitions observed in computed styles range from 150–300ms. Local illustration animations include 320–550ms entrances and several repeating sequences of 3.2–14 seconds. Its demo has restart/pause controls and carrier, spreadsheet and chat views. The mobile version stacks the product panel beneath the browser and condenses navigation into a menu.
 
+The follow-up rendered interaction study exercised play/pause, restart, each browser-demo view, the use-case comparison, process steps two and three, a FAQ disclosure, the footer and the mobile menu. A final capture pass scrolled through the page first to settle lazy-loaded artwork. The initial screenshots preceded implementation; these settled captures are the review artifacts returned with the final design.
+
 ## Original UserX direction
 
 - Warm off-white paper, charcoal ink, muted forest green, and clay red reserved for contradictions.

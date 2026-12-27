@@ -1,0 +1,57 @@
+# Landing redesign validation
+
+Verified on Windows, 2026-12-27, with Node 24.12.0, the preview's pinned Playwright 1.65.1 and the installed Chromium executable. `USERX_CHROMIUM` selected the existing browser; no engine dependency or source was changed.
+
+**Result: PASS.** The machine-readable [QA record](qa-results.json) contains the exact checks, viewport observations, accessibility findings and nine-stage captions. These checks validate the landing preview and its simulation, not a fresh execution of the UserX testing engine.
+
+## Browser behavior
+
+- All nine manual demo stages matched their expected visible state. A single visible task plus two independently illustrated saved rows produced FAIL; developer repair and a fresh one-record retest produced PASS under `create-task.v1`.
+- Real-time playback ran through the complete authored sequence. Typing, pause/resume, progress, replay and fresh evidence reset passed. No time acceleration or hidden test-only stage API was used.
+- Reduced-motion preference starts paused with a complete objective, no active animations and no cursor motion. Manual controls remain available.
+- The three use cases, UI-only/evidence toggles, arrow/Home/End tab navigation and native keyboard-operated FAQ disclosures passed.
+- Mobile menu opens, closes after navigation, and closes on Escape with focus returned to the toggle.
+- The Windows download remains disabled, with no executable or ZIP URL in a link. Candidate checksum metadata and asynchronous clipboard copy passed.
+- Direct-file offline playback passed. With JavaScript disabled, the page provides a static explanation and an evidence-walkthrough link.
+- No external landing-page network requests, broken local links, missing image resources, console errors or runtime errors were observed.
+
+## Responsive inspection
+
+| Width | Inspection | Result |
+| --- | --- | --- |
+| 320px | Narrow mobile; layout and menu controls | PASS |
+| 390px | Mobile; full-page, hero, stacked demo and section captures | PASS |
+| 768px | Tablet; full-page and side-by-side product demo | PASS |
+| 1280px | Laptop; full-page and hero | PASS |
+| 1440px | Desktop; full-page, hero, sections and demo states | PASS |
+| 1920px | Wide desktop; layout containment | PASS |
+
+Every tested width had `scrollWidth === viewport width`, complete images and the saved-state readout contained within the application pane. Visual review identified and corrected a tablet readout/control overlap before the final run. Desktop, mobile and process typography and small-label contrast were refined after comparing rendered screenshots.
+
+## Accessibility
+
+axe-core reported **zero violations** with WCAG 2 A/AA, WCAG 2.1 AA, WCAG 2.2 AA and best-practice tags in five rendered views: desktop FAIL, desktop PASS, mobile PASS, documentation and evidence pages. Keyboard behavior and reduced motion were additionally exercised directly.
+
+The automated report retains manual-review entries for contrast around text glyphs: decorative return arrows, flow arrows and redundant checkmarks. Their foregrounds were darkened and reviewed against the rendered backgrounds; meaning is also conveyed by text and evidence counts. An automated result is not a complete accessibility certification or a screen-reader conformance claim.
+
+## Reference review and visual artifacts
+
+[Open the visual comparison](comparison.html). The live reference was inspected in a real Chromium browser at desktop and mobile sizes. Interactions included play/pause/restart, three browser-demo tabs, both use-case views, process illustrations, FAQ, mobile navigation and footer. Initial captures preceded implementation; the final reference captures settle lazy-loaded content.
+
+The comparison uses attributed reference screenshots only as review materials. None is requested or loaded by the UserX landing page. UserX's logo, diagrams, simulation, visual identity and copy are original to this redesign.
+
+## Release boundary
+
+The diff is confined to `preview/landing-redesign/`. No UserX engine, existing root package files, release tags, deployment workflows or frozen distribution files were changed. Public downloads remain gated. No site was deployed, no package was published and no paid service was introduced.
+
+The existing Windows candidate ZIP was read and hashed after implementation. Its SHA-256 matches the pre-existing release manifest:
+
+```text
+cc13bbbb5f547972e88448edaba11cfff16d5104aabc1f11f16bb173ca58650f
+```
+
+The installation guide and dependency inventory also match their companion recorded checksums. The broader UserX product, pilot review and public-release gates remain separate from this landing-page work.
+
+## Reproduce
+
+From `preview/landing-redesign/`, run `npm ci`, install Chromium with `npx playwright install chromium`, then run `npm test`. `npm run capture:reference` followed by `npm run capture` regenerates the reference study and responsive comparison screenshots. The server and test dependencies are local development tools; the website itself has no runtime dependencies.

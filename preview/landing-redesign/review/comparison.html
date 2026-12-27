@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>UserX × OpenBUA — Visual review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #eeeee8;
+        color: #243229;
+        font-family: "Segoe UI", Arial, sans-serif;
+      }
+      main {
+        max-width: 1512px;
+        margin: auto;
+        padding: 38px 36px 70px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 30px;
+        margin-bottom: 25px;
+      }
+      h1 {
+        font-size: 34px;
+        font-weight: 550;
+        letter-spacing: -0.05em;
+        margin: 8px 0;
+      }
+      p {
+        font-size: 13px;
+        line-height: 1.8;
+        color: #54614f;
+        margin: 6px 0;
+      }
+      .eyebrow {
+        font:
+          10px Consolas,
+          monospace;
+        letter-spacing: 0.1em;
+        color: #516d43;
+      }
+      a {
+        color: #245747;
+        text-underline-offset: 3px;
+      }
+      nav {
+        display: flex;
+        gap: 18px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 23px;
+      }
+      .frame {
+        margin: 0;
+        min-width: 0;
+      }
+      figcaption {
+        font-size: 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 13px 0;
+        font-weight: 600;
+      }
+      figcaption span {
+        font-weight: 400;
+        font-size: 11px;
+        color: #617058;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid #d5dbcc;
+        border-radius: 5px;
+        background: #fff;
+      }
+      .annotation {
+        padding: 15px 0 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 23px;
+      }
+      .annotation p {
+        font-size: 12px;
+      }
+      .annotation b {
+        display: block;
+        color: #364c2f;
+        font-weight: 600;
+        margin-bottom: 3px;
+      }
+      section {
+        margin-top: 52px;
+        padding-top: 25px;
+        border-top: 1px solid #cfd7c4;
+      }
+      h2 {
+        font-size: 27px;
+        font-weight: 550;
+        letter-spacing: -0.04em;
+        margin: 0 0 8px;
+      }
+      .mobile-pair {
+        max-width: 850px;
+        margin: 20px auto 0;
+        gap: 60px;
+      }
+      .mobile-pair img {
+        border-radius: 9px;
+      }
+      .links {
+        display: flex;
+        gap: 23px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        padding-top: 20px;
+      }
+      .notes {
+        max-width: 800px;
+        margin-top: 28px;
+      }
+      .notes p {
+        font-size: 12px;
+      }
+      table {
+        font-size: 12px;
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 23px;
+      }
+      th,
+      td {
+        padding: 14px;
+        text-align: left;
+        border-bottom: 1px solid #d3dac9;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        font-size: 11px;
+        color: #536a45;
+        font-weight: 500;
+      }
+      footer {
+        margin-top: 38px;
+        padding-top: 22px;
+        border-top: 1px solid #d3dac9;
+        font-size: 11px;
+        color: #586b4e;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 25px 17px 40px;
+        }
+        header {
+          display: block;
+        }
+        h1 {
+          font-size: 28px;
+        }
+        nav {
+          margin-top: 15px;
+        }
+        .pair,
+        .annotation {
+          grid-template-columns: 1fr;
+        }
+        .mobile-pair {
+          max-width: 390px;
+          gap: 23px;
+        }
+        .annotation {
+          gap: 10px;
+        }
+        figcaption {
+          font-size: 11px;
+        }
+        figcaption span {
+          font-size: 10px;
+        }
+        table {
+          font-size: 10px;
+        }
+        th,
+        td {
+          padding: 10px 6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <span class="eyebrow">REFERENCE → ORIGINAL USERX DESIGN</span>
+          <h1>Borrow the clarity. Build a different identity.</h1>
+          <p>
+            Rendered Chromium captures at matching widths. Reference:
+            <a href="https://openbua.com/">OpenBUA</a> · inspected December 27,
+            2026.
+          </p>
+        </div>
+        <nav aria-label="Review navigation">
+          <a href="../index.html">Open UserX preview</a
+          ><a href="#mobile-comparison">Mobile comparison</a>
+        </nav>
+      </header>
+      <div class="pair">
+        <figure class="frame">
+          <figcaption>
+            OpenBUA · reference<span>Desktop · 1440 × 1000</span>
+          </figcaption>
+          <img
+            src="reference/openbua-desktop-hero.png"
+            width="1440"
+            height="1000"
+            alt="OpenBUA desktop reference with a landscape hero and browser automation demo"
+          />
+        </figure>
+        <figure class="frame">
+          <figcaption>
+            UserX · original redesign<span>Desktop · 1440 × 1000</span>
+          </figcaption>
+          <img
+            src="screenshots/userx-desktop-hero.png"
+            width="1440"
+            height="1000"
+            alt="UserX original warm-white hero with forest green typography and a workflow verification demo"
+          />
+        </figure>
+      </div>
+      <div class="annotation">
+        <p>
+          <b>What informed the redesign</b>One clear promise, generous spacing,
+          a focused pair of actions and a browser demonstration that explains
+          the product through a concrete task.
+        </p>
+        <p>
+          <b>What makes UserX its own</b>Warm paper and forest ink, an original
+          U/check mark, editorial rules and evidence-led diagrams. Its product
+          story turns visible success into a saved-state contradiction, then a
+          verified recovery.
+        </p>
+      </div>
+      <section id="mobile-comparison">
+        <span class="eyebrow">THE SAME STORY ON A SMALLER SCREEN</span>
+        <h2>Mobile · 390 × 844</h2>
+        <p>
+          The application and verification panel stack vertically. Play, pause,
+          replay and next-step controls remain available beneath the simulation.
+        </p>
+        <div class="pair mobile-pair">
+          <figure class="frame">
+            <figcaption>OpenBUA · reference<span>390px</span></figcaption>
+            <img
+              src="reference/openbua-mobile-hero.png"
+              width="390"
+              height="844"
+              alt="OpenBUA mobile reference showing its compact navigation and browser demo"
+            />
+          </figure>
+          <figure class="frame">
+            <figcaption>UserX · redesign<span>390px</span></figcaption>
+            <img
+              src="screenshots/userx-mobile-hero.png"
+              width="390"
+              height="844"
+              alt="UserX mobile layout with centered headline, Windows action and a responsive task application"
+            />
+          </figure>
+        </div>
+      </section>
+      <section>
+        <span class="eyebrow">PRODUCT DEMONSTRATION</span>
+        <h2>The evidence is part of the interface.</h2>
+        <p>
+          Paused at step 6 of 9: one visible task, two independently observed
+          saved records, and an explicit FAIL.
+        </p>
+        <img
+          src="screenshots/userx-desktop-demo.png"
+          width="1072"
+          height="584"
+          alt="UserX simulation shows a task saved twice and independently identifies the mismatch"
+        />
+        <div class="links">
+          <a href="screenshots/userx-desktop-stage-7.png">Developer repair</a
+          ><a href="screenshots/userx-desktop-stage-9.png"
+            >Passing fresh retest</a
+          ><a href="screenshots/userx-mobile-demo.png">Stacked mobile panel</a>
+        </div>
+      </section>
+      <section>
+        <h2>Design decisions, side by side.</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Area</th>
+              <th>Reference observation</th>
+              <th>UserX interpretation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Identity</td>
+              <td>
+                Blue landscape, illustrated mascot, mixed sans and expressive
+                italics.
+              </td>
+              <td>
+                Warm white, charcoal, forest green, a custom U/check logo and
+                restrained sans typography.
+              </td>
+            </tr>
+            <tr>
+              <td>Hero</td>
+              <td>
+                A single promise followed by an animated browser-and-agent
+                example.
+              </td>
+              <td>
+                The supplied two-line promise, Windows / demo actions and an
+                approval-to-evidence sequence.
+              </td>
+            </tr>
+            <tr>
+              <td>Use cases</td>
+              <td>
+                Three illustrated industry examples with a comparison toggle.
+              </td>
+              <td>
+                Three original interactive evidence diagrams for duplicates,
+                saved fields and Trace processing.
+              </td>
+            </tr>
+            <tr>
+              <td>Process</td>
+              <td>
+                Interactive three-step narrative with a workflow illustration.
+              </td>
+              <td>
+                Three concise illustrated steps. Separate explanations for PASS,
+                FAIL and INCONCLUSIVE.
+              </td>
+            </tr>
+            <tr>
+              <td>Founder</td>
+              <td>A personal introduction, photograph and project links.</td>
+              <td>
+                A personal note from Harsh, original monogram artwork and
+                approved social links. No generated photograph.
+              </td>
+            </tr>
+            <tr>
+              <td>Motion</td>
+              <td>
+                Short transitions and an automated multi-view browser example.
+              </td>
+              <td>
+                A nine-stage state machine with typing, cursor motion, evidence
+                changes, pause, replay and manual stepping. Reduced motion
+                starts paused.
+              </td>
+            </tr>
+            <tr>
+              <td>Final action</td>
+              <td>Calls and extension installation.</td>
+              <td>
+                A deliberately gated Windows candidate, installation guidance,
+                version and checksum metadata.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Full-page captures and review materials</h2>
+        <div class="links">
+          <a href="reference/openbua-desktop-full.png">Reference desktop</a
+          ><a href="reference/openbua-mobile-full.png">Reference mobile</a
+          ><a href="screenshots/userx-desktop-full.png">UserX desktop</a
+          ><a href="screenshots/userx-laptop-full.png">UserX laptop</a
+          ><a href="screenshots/userx-tablet-full.png">UserX tablet</a
+          ><a href="screenshots/userx-mobile-full.png">UserX mobile</a>
+        </div>
+        <div class="notes">
+          <p>
+            The reference screenshots are review materials only, attributed to
+            OpenBUA. They are not used in the UserX landing page. No source
+            code, brand assets, illustrations or marketing copy were imported.
+          </p>
+          <p>
+            Automated browser checks cover responsive overflow, controls, all
+            nine demo stages, full-timing playback, reduced motion, links,
+            release gating and accessibility rules. Automated checks support
+            this review; they are not a certification of accessibility or a
+            claim of UserX engine validation.
+          </p>
+        </div>
+      </section>
+      <footer>
+        Unpublished preview on a separate branch. The existing Windows release
+        candidate and testing engine are unchanged.
+      </footer>
+    </main>
+  </body>
+</html>
