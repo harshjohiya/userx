@@ -1,0 +1,4 @@
+# UserX private candidate metadata. Public downloads await release clearance.
+# This file does not distribute or authorize execution of an archive.
+# Platform: Windows x64. Version: 0.1.0-rc.1. Bytes: 173676506.
+cc13bbbb5f547972e88448edaba11cfff16d5104aabc1f11f16bb173ca58650f  UserX-0.1.0-rc.1-win-x64.zip
