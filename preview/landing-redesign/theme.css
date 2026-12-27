@@ -588,3 +588,135 @@ h2 {
     scroll-behavior: auto !important;
   }
 }
+
+/* Liquid-glass controls: local CSS optics, with a readable solid fallback. */
+.landing-page .glass-control:is(button, a) {
+  --glass-fill: rgb(255 255 255 / 48%);
+  --glass-solid: #f3f7ff;
+  --glass-edge: rgb(255 255 255 / 78%);
+  --glass-depth: rgb(31 67 127 / 14%);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--glass-fill);
+  background-clip: padding-box;
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 88%),
+    inset 0 -1px 2px rgb(80 123 190 / 22%),
+    0 5px 14px var(--glass-depth);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  transition:
+    transform 180ms ease,
+    background 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+.landing-page .glass-control::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 56%) 0%,
+    rgb(255 255 255 / 13%) 28%,
+    rgb(255 255 255 / 0%) 48%,
+    rgb(255 255 255 / 5%) 72%,
+    rgb(255 255 255 / 24%) 100%
+  );
+  transition:
+    transform 260ms ease,
+    opacity 220ms ease;
+}
+.landing-page .glass-control::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid rgb(255 255 255 / 32%);
+  box-shadow: inset 0 -2px 4px rgb(255 255 255 / 12%);
+}
+.landing-page .glass-control:is(.button-primary, .approval-button) {
+  --glass-fill: rgb(16 62 178 / 90%);
+  --glass-solid: #1746b5;
+  --glass-edge: rgb(255 255 255 / 55%);
+  --glass-depth: rgb(20 65 168 / 27%);
+  color: #fff;
+}
+.landing-page .glass-control:is(.header-download, .app-add) {
+  --glass-fill: rgb(10 29 58 / 86%);
+  --glass-solid: #142b49;
+  --glass-edge: rgb(255 255 255 / 43%);
+  --glass-depth: rgb(13 32 64 / 24%);
+  color: #fff;
+}
+.landing-page .glass-control.button-secondary {
+  color: #102544;
+}
+.landing-page .view-switch .glass-control[aria-pressed="true"] {
+  --glass-fill: rgb(255 255 255 / 79%);
+  --glass-solid: #fff;
+  color: #1747a7;
+}
+.landing-page .glass-control:is(.next-step, .menu-toggle),
+.landing-page .playback-buttons .glass-control {
+  border-radius: 999px;
+}
+.landing-page .glass-control.next-step,
+.landing-page .playback-buttons .glass-control {
+  --glass-fill: rgb(237 245 255 / 56%);
+  --glass-depth: rgb(31 67 127 / 7%);
+}
+.landing-page .glass-control.next-step {
+  padding-inline: 9px;
+}
+.landing-page .glass-control:focus-visible {
+  outline: 3px solid #164cc5;
+  outline-offset: 4px;
+}
+.landing-page .glass-control:disabled {
+  --glass-fill: #e5ecf5;
+  --glass-solid: #e5ecf5;
+  --glass-depth: transparent;
+  color: #53657c;
+  opacity: 0.82;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 75%);
+  transform: none;
+  cursor: not-allowed;
+}
+.landing-page .glass-control:disabled::before {
+  opacity: 0.3;
+}
+@media (hover: hover) and (pointer: fine) {
+  .landing-page .glass-control:not(:disabled):hover {
+    background: var(--glass-fill);
+    border-color: rgb(255 255 255 / 94%);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 -2px 4px rgb(255 255 255 / 24%),
+      0 8px 22px var(--glass-depth);
+    transform: translateY(-2px);
+  }
+  .landing-page .glass-control:not(:disabled):hover::before {
+    transform: translateX(7%) skewX(-7deg);
+  }
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .landing-page .glass-control:is(button, a) {
+    background: var(--glass-solid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-page .glass-control,
+  .landing-page .glass-control::before {
+    transform: none !important;
+  }
+}
