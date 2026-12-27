@@ -55,3 +55,9 @@ The installation guide and dependency inventory also match their companion recor
 ## Reproduce
 
 From `preview/landing-redesign/`, run `npm ci`, install Chromium with `npx playwright install chromium`, then run `npm test`. `npm run capture:reference` followed by `npm run capture` regenerates the reference study and responsive comparison screenshots. The server and test dependencies are local development tools; the website itself has no runtime dependencies.
+
+## Coding-harness copy follow-up
+
+The developer heading, hero metadata and handoff diagram now describe the developer's preferred coding harness. Copy names Codex, Claude Code, Antigravity and Gemini as development tools used alongside UserX. The guide retains the current candidate's specific built-in Codex setup instructions.
+
+Focused Chromium checks passed at 320, 390, 768, 1280 and 1440px, including the revised text, diagram label, layout containment and guide anchor. Landing-page and documentation axe checks reported zero WCAG A/AA violations, with no runtime errors. Responsive full-page and developer-section screenshots were refreshed. This copy follow-up did not change animation behavior, engine code or release gating.
