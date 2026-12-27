@@ -1799,7 +1799,7 @@ p {
   border: 1px solid #d9e0cc;
   border-radius: 4px;
 }
-.codex-symbol {
+.harness-symbol {
   display: grid;
   place-items: center;
   height: 36px;
@@ -2769,7 +2769,7 @@ p {
     font-size: 5px;
     padding: 2px 3px;
   }
-  .codex-symbol {
+  .harness-symbol {
     width: 28px;
     height: 28px;
   }
@@ -3711,7 +3711,7 @@ p {
     padding: 13px 11px;
     gap: 11px;
   }
-  .codex-symbol {
+  .harness-symbol {
     width: 32px;
     height: 32px;
   }
