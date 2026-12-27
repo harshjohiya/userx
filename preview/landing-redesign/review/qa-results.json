@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-27T15:56:35.250Z",
+  "date": "2026-12-27T16:11:30.631Z",
   "checks": [
     "Inter, Instrument Serif and the original scenic background load locally",
     "Reduced motion starts with a complete objective and no autoplay or moving animations",
@@ -56,6 +56,9 @@
         {
           "id": "color-contrast",
           "targets": [
+            [
+              ".header-download"
+            ],
             [
               ".status-link"
             ],
@@ -276,6 +279,12 @@
               ".principles > div > span:nth-child(4)"
             ],
             [
+              "#view-ui"
+            ],
+            [
+              "#view-evidence"
+            ],
+            [
               ".prompt-art > span"
             ],
             [
@@ -334,6 +343,9 @@
             ],
             [
               ".integration-foot"
+            ],
+            [
+              "#copy-checksum"
             ]
           ]
         }
@@ -346,6 +358,9 @@
         {
           "id": "color-contrast",
           "targets": [
+            [
+              ".header-download"
+            ],
             [
               ".status-link"
             ],
@@ -560,6 +575,12 @@
               ".principles > div > span:nth-child(4)"
             ],
             [
+              "#view-ui"
+            ],
+            [
+              "#view-evidence"
+            ],
+            [
               ".prompt-art > span"
             ],
             [
@@ -618,6 +639,9 @@
             ],
             [
               ".integration-foot"
+            ],
+            [
+              "#copy-checksum"
             ]
           ]
         }
@@ -630,6 +654,9 @@
         {
           "id": "color-contrast",
           "targets": [
+            [
+              ".header-download"
+            ],
             [
               ".status-link"
             ],
@@ -820,6 +847,12 @@
               ".principles > div > span:nth-child(4)"
             ],
             [
+              "#view-ui"
+            ],
+            [
+              "#view-evidence"
+            ],
+            [
               ".prompt-art > span"
             ],
             [
@@ -827,6 +860,9 @@
             ],
             [
               ".verdict-path > span:nth-child(4)"
+            ],
+            [
+              "#copy-checksum"
             ]
           ]
         }
