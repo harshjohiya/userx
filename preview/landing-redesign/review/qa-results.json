@@ -1,6 +1,7 @@
 {
-  "date": "2026-12-27T15:00:42.997Z",
+  "date": "2026-12-27T15:56:35.250Z",
   "checks": [
+    "Inter, Instrument Serif and the original scenic background load locally",
     "Reduced motion starts with a complete objective and no autoplay or moving animations",
     "All nine manual stages: approval → visible success → two saved records → developer repair → same-contract fresh retest → PASS",
     "Replay clears old evidence and verdicts",
@@ -56,13 +57,223 @@
           "id": "color-contrast",
           "targets": [
             [
+              ".status-link"
+            ],
+            [
+              "#hero-title"
+            ],
+            [
+              "#hero-title > span"
+            ],
+            [
+              ".hero-description"
+            ],
+            [
+              ".button-primary"
+            ],
+            [
+              "#watch-demo"
+            ],
+            [
+              ".hero-meta"
+            ],
+            [
+              ".hero-meta > span:nth-child(1)"
+            ],
+            [
+              ".hero-meta > span:nth-child(2)"
+            ],
+            [
+              ".demo-heading > p"
+            ],
+            [
+              ".demo-heading > .mono"
+            ],
+            [
+              ".browser-tab"
+            ],
+            [
+              ".task-logo[aria-hidden=\"true\"]"
+            ],
+            [
+              ".browser-tab > span[aria-hidden=\"true\"]:nth-child(2)"
+            ],
+            [
+              ".browser-address"
+            ],
+            [
+              ".browser-private"
+            ],
+            [
+              ".app-wordmark"
+            ],
+            [
+              ".app-wordmark > .task-logo"
+            ],
+            [
+              ".app-project"
+            ],
+            [
+              ".avatar"
+            ],
+            [
+              ".sidebar-label"
+            ],
+            [
+              "aside > span:nth-child(2)"
+            ],
+            [
+              ".selected"
+            ],
+            [
+              "#sidebar-count"
+            ],
+            [
+              "aside > span:nth-child(4)"
+            ],
+            [
+              ".sidebar-bottom"
+            ],
+            [
+              ".task-breadcrumb"
+            ],
+            [
+              ".tasks-title > h2"
+            ],
+            [
+              ".tasks-title > .tiny-label"
+            ],
+            [
+              ".app-subtitle"
+            ],
+            [
+              "#typed-task"
+            ],
+            [
               ".input-enter"
+            ],
+            [
+              ".saved-task-row"
+            ],
+            [
+              ".task-owner"
+            ],
+            [
+              ".saved-peek-header"
+            ],
+            [
+              ".saved-peek-header > span"
+            ],
+            [
+              "div:nth-child(1) > code"
+            ],
+            [
+              ".saved-peek-body > div:nth-child(1) > span"
+            ],
+            [
+              "div:nth-child(1) > b"
+            ],
+            [
+              ".duplicate-record > code"
+            ],
+            [
+              ".duplicate-record > span"
+            ],
+            [
+              ".duplicate-record > b"
+            ],
+            [
+              "#app-footnote"
+            ],
+            [
+              ".panel-header > span:nth-child(1)"
+            ],
+            [
+              "#panel-status"
+            ],
+            [
+              ".objective > .mono"
+            ],
+            [
+              "#objective-text"
+            ],
+            [
+              ".contract-line > span:nth-child(2)"
+            ],
+            [
+              ".contract-line > span:nth-child(2) > b"
+            ],
+            [
+              ".contract-lock"
             ],
             [
               "#check-plan > .check-node"
             ],
             [
+              "#check-plan > div"
+            ],
+            [
+              "#check-plan > div > small"
+            ],
+            [
               "#check-ui > .check-node"
+            ],
+            [
+              "#check-ui > div"
+            ],
+            [
+              "#ui-description"
+            ],
+            [
+              "#check-saved > div"
+            ],
+            [
+              "#saved-description"
+            ],
+            [
+              ".evidence-result-top > .mono"
+            ],
+            [
+              "#verdict"
+            ],
+            [
+              "#result-description"
+            ],
+            [
+              "#approval-button"
+            ],
+            [
+              "#approval-note"
+            ],
+            [
+              "#stage-number"
+            ],
+            [
+              "#stage-caption"
+            ],
+            [
+              "#next-step"
+            ],
+            [
+              ".simulation-note"
+            ],
+            [
+              ".simulation-note > a[href$=\"evidence.html\"]"
+            ],
+            [
+              ".principles > p"
+            ],
+            [
+              ".principles > div > span:nth-child(1)"
+            ],
+            [
+              ".principles > div > span:nth-child(2)"
+            ],
+            [
+              ".principles > div > span:nth-child(3)"
+            ],
+            [
+              ".principles > div > span:nth-child(4)"
             ],
             [
               ".prompt-art > span"
@@ -72,6 +283,57 @@
             ],
             [
               ".verdict-path > span:nth-child(4)"
+            ],
+            [
+              ".integration-top > .mono"
+            ],
+            [
+              ".integration-top > .tiny-label"
+            ],
+            [
+              ".code-document > div:nth-child(1)"
+            ],
+            [
+              ".code-document > div:nth-child(1) > span"
+            ],
+            [
+              ".code-document > pre > code"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(1)"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(2)"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(3)"
+            ],
+            [
+              ".reviewed-excerpt"
+            ],
+            [
+              ".flow-connection:nth-child(3) > p"
+            ],
+            [
+              ".integration-node:nth-child(4) > div > b"
+            ],
+            [
+              ".integration-node:nth-child(4) > div > small"
+            ],
+            [
+              ".outlined-badge"
+            ],
+            [
+              ".flow-connection:nth-child(5) > p"
+            ],
+            [
+              ".userx-node > div > b"
+            ],
+            [
+              ".userx-node > div > small"
+            ],
+            [
+              ".integration-foot"
             ]
           ]
         }
@@ -85,16 +347,217 @@
           "id": "color-contrast",
           "targets": [
             [
+              ".status-link"
+            ],
+            [
+              "#hero-title"
+            ],
+            [
+              "#hero-title > span"
+            ],
+            [
+              ".hero-description"
+            ],
+            [
+              ".button-primary"
+            ],
+            [
+              "#watch-demo"
+            ],
+            [
+              ".hero-meta"
+            ],
+            [
+              ".hero-meta > span:nth-child(1)"
+            ],
+            [
+              ".hero-meta > span:nth-child(2)"
+            ],
+            [
+              ".demo-heading > p"
+            ],
+            [
+              ".demo-heading > .mono"
+            ],
+            [
+              ".browser-tab"
+            ],
+            [
+              ".task-logo[aria-hidden=\"true\"]"
+            ],
+            [
+              ".browser-tab > span[aria-hidden=\"true\"]:nth-child(2)"
+            ],
+            [
+              ".browser-address"
+            ],
+            [
+              ".browser-private"
+            ],
+            [
+              ".app-wordmark"
+            ],
+            [
+              ".app-wordmark > .task-logo"
+            ],
+            [
+              ".app-project"
+            ],
+            [
+              ".avatar"
+            ],
+            [
+              ".sidebar-label"
+            ],
+            [
+              "aside > span:nth-child(2)"
+            ],
+            [
+              ".selected"
+            ],
+            [
+              "#sidebar-count"
+            ],
+            [
+              "aside > span:nth-child(4)"
+            ],
+            [
+              ".sidebar-bottom"
+            ],
+            [
+              ".task-breadcrumb"
+            ],
+            [
+              ".tasks-title > h2"
+            ],
+            [
+              ".tasks-title > .tiny-label"
+            ],
+            [
+              ".app-subtitle"
+            ],
+            [
+              "#typed-task"
+            ],
+            [
               ".input-enter"
+            ],
+            [
+              ".saved-task-row"
+            ],
+            [
+              ".task-owner"
+            ],
+            [
+              ".saved-peek-header"
+            ],
+            [
+              ".saved-peek-header > span"
+            ],
+            [
+              "div > code"
+            ],
+            [
+              ".saved-peek-body > div > span"
+            ],
+            [
+              ".saved-peek-body > div > b"
+            ],
+            [
+              "#app-footnote"
+            ],
+            [
+              ".panel-header > span:nth-child(1)"
+            ],
+            [
+              "#panel-status"
+            ],
+            [
+              ".objective > .mono"
+            ],
+            [
+              "#objective-text"
+            ],
+            [
+              ".contract-line > span:nth-child(2)"
+            ],
+            [
+              ".contract-line > span:nth-child(2) > b"
+            ],
+            [
+              ".contract-lock"
             ],
             [
               "#check-plan > .check-node"
             ],
             [
+              "#check-plan > div"
+            ],
+            [
+              "#check-plan > div > small"
+            ],
+            [
               "#check-ui > .check-node"
             ],
             [
+              "#check-ui > div"
+            ],
+            [
+              "#ui-description"
+            ],
+            [
               "#check-saved > .check-node"
+            ],
+            [
+              "#check-saved > div"
+            ],
+            [
+              "#saved-description"
+            ],
+            [
+              ".evidence-result-top > .mono"
+            ],
+            [
+              "#verdict"
+            ],
+            [
+              "#result-description"
+            ],
+            [
+              "#approval-button"
+            ],
+            [
+              "#approval-note"
+            ],
+            [
+              "#stage-number"
+            ],
+            [
+              "#stage-caption"
+            ],
+            [
+              "#next-step"
+            ],
+            [
+              ".simulation-note"
+            ],
+            [
+              ".simulation-note > a[href$=\"evidence.html\"]"
+            ],
+            [
+              ".principles > p"
+            ],
+            [
+              ".principles > div > span:nth-child(1)"
+            ],
+            [
+              ".principles > div > span:nth-child(2)"
+            ],
+            [
+              ".principles > div > span:nth-child(3)"
+            ],
+            [
+              ".principles > div > span:nth-child(4)"
             ],
             [
               ".prompt-art > span"
@@ -104,6 +567,57 @@
             ],
             [
               ".verdict-path > span:nth-child(4)"
+            ],
+            [
+              ".integration-top > .mono"
+            ],
+            [
+              ".integration-top > .tiny-label"
+            ],
+            [
+              ".code-document > div:nth-child(1)"
+            ],
+            [
+              ".code-document > div:nth-child(1) > span"
+            ],
+            [
+              ".code-document > pre > code"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(1)"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(2)"
+            ],
+            [
+              ".code-document > pre > code > span:nth-child(3)"
+            ],
+            [
+              ".reviewed-excerpt"
+            ],
+            [
+              ".flow-connection:nth-child(3) > p"
+            ],
+            [
+              ".integration-node:nth-child(4) > div > b"
+            ],
+            [
+              ".integration-node:nth-child(4) > div > small"
+            ],
+            [
+              ".outlined-badge"
+            ],
+            [
+              ".flow-connection:nth-child(5) > p"
+            ],
+            [
+              ".userx-node > div > b"
+            ],
+            [
+              ".userx-node > div > small"
+            ],
+            [
+              ".integration-foot"
             ]
           ]
         }
@@ -117,16 +631,193 @@
           "id": "color-contrast",
           "targets": [
             [
+              ".status-link"
+            ],
+            [
+              "#hero-title"
+            ],
+            [
+              "#hero-title > span"
+            ],
+            [
+              ".hero-description"
+            ],
+            [
+              ".button-primary"
+            ],
+            [
+              "#watch-demo"
+            ],
+            [
+              ".hero-meta"
+            ],
+            [
+              ".hero-meta > span:nth-child(1)"
+            ],
+            [
+              ".hero-meta > span:nth-child(2)"
+            ],
+            [
+              ".demo-heading > p"
+            ],
+            [
+              ".browser-tab"
+            ],
+            [
+              ".task-logo[aria-hidden=\"true\"]"
+            ],
+            [
+              ".browser-tab > span[aria-hidden=\"true\"]:nth-child(2)"
+            ],
+            [
+              ".browser-address"
+            ],
+            [
+              ".app-wordmark"
+            ],
+            [
+              ".app-wordmark > .task-logo"
+            ],
+            [
+              ".app-project"
+            ],
+            [
+              ".avatar"
+            ],
+            [
+              ".task-breadcrumb"
+            ],
+            [
+              ".tasks-title > h2"
+            ],
+            [
+              ".tasks-title > .tiny-label"
+            ],
+            [
+              ".app-subtitle"
+            ],
+            [
+              "#typed-task"
+            ],
+            [
               ".input-enter"
+            ],
+            [
+              ".saved-task-row"
+            ],
+            [
+              ".task-owner"
+            ],
+            [
+              ".saved-peek-header"
+            ],
+            [
+              ".saved-peek-header > span"
+            ],
+            [
+              "div > code"
+            ],
+            [
+              ".saved-peek-body > div > span"
+            ],
+            [
+              ".saved-peek-body > div > b"
+            ],
+            [
+              "#app-footnote"
+            ],
+            [
+              ".panel-header > span:nth-child(1)"
+            ],
+            [
+              "#panel-status"
+            ],
+            [
+              ".objective > .mono"
+            ],
+            [
+              "#objective-text"
+            ],
+            [
+              ".contract-line > span:nth-child(2)"
+            ],
+            [
+              ".contract-line > span:nth-child(2) > b"
+            ],
+            [
+              ".contract-lock"
             ],
             [
               "#check-plan > .check-node"
             ],
             [
+              "#check-plan > div"
+            ],
+            [
+              "#check-plan > div > small"
+            ],
+            [
               "#check-ui > .check-node"
             ],
             [
+              "#check-ui > div"
+            ],
+            [
+              "#ui-description"
+            ],
+            [
               "#check-saved > .check-node"
+            ],
+            [
+              "#check-saved > div"
+            ],
+            [
+              "#saved-description"
+            ],
+            [
+              ".evidence-result-top > .mono"
+            ],
+            [
+              "#verdict"
+            ],
+            [
+              "#result-description"
+            ],
+            [
+              "#approval-button"
+            ],
+            [
+              "#approval-note"
+            ],
+            [
+              "#stage-number"
+            ],
+            [
+              "#stage-caption"
+            ],
+            [
+              "#next-step"
+            ],
+            [
+              ".simulation-note"
+            ],
+            [
+              ".simulation-note > a[href$=\"evidence.html\"]"
+            ],
+            [
+              ".principles > p"
+            ],
+            [
+              ".principles > div > span:nth-child(1)"
+            ],
+            [
+              ".principles > div > span:nth-child(2)"
+            ],
+            [
+              ".principles > div > span:nth-child(3)"
+            ],
+            [
+              ".principles > div > span:nth-child(4)"
             ],
             [
               ".prompt-art > span"

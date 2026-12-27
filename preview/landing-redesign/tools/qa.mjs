@@ -72,6 +72,19 @@ try {
   const page = await context.newPage();
   listen(page);
   await page.goto(origin, { waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready);
+  const loadedFonts = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((font) => font.status === "loaded")
+      .map((font) => font.family.replaceAll('"', "")),
+  );
+  assert.ok(loadedFonts.includes("Inter"));
+  assert.ok(loadedFonts.includes("Instrument Serif"));
+  const background = await page.request.get(`${origin}/assets/coastal-sky.png`);
+  assert.equal(background.status(), 200);
+  check(
+    "Inter, Instrument Serif and the original scenic background load locally",
+  );
   assert.equal(await page.locator("h1").count(), 1);
   assert.match(
     await page.locator("h1").textContent(),
@@ -223,7 +236,9 @@ try {
   );
   await page.locator(".checksum-detail summary").click();
   await page.locator("#copy-checksum").click();
-  await page.waitForFunction(() => document.getElementById('copy-status').textContent === 'Copied.');
+  await page.waitForFunction(
+    () => document.getElementById("copy-status").textContent === "Copied.",
+  );
   assert.equal(await page.locator("#copy-status").textContent(), "Copied.");
   assert.equal(
     await page.evaluate(() => navigator.clipboard.readText()),

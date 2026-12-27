@@ -12,11 +12,17 @@ const observations = {
   interactions: [],
 };
 async function settleLazyContent(page) {
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+  });
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight,
   );
   for (let y = 0; y < height; y += 700) {
-    await page.evaluate((position) => window.scrollTo(0, position), y);
+    await page.evaluate(
+      (position) => window.scrollTo({ top: position, behavior: "instant" }),
+      y,
+    );
     await page.waitForTimeout(250);
   }
   await page.evaluate(async () => {
@@ -28,7 +34,7 @@ async function settleLazyContent(page) {
       ),
       new Promise((resolve) => setTimeout(resolve, 1500)),
     ]);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
   });
   await page.waitForTimeout(400);
 }

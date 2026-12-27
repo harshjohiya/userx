@@ -1,10 +1,10 @@
 # UserX landing redesign preview
 
-An isolated, unpublished replacement for the existing distribution landing page. This directory does not change the testing engine, Windows candidate, package scripts, or deployment configuration. Branch: `design/landing-evidence-story`, based on `main` at `8f1692e`.
+An isolated, unpublished replacement for the existing distribution landing page. This directory does not change the testing engine, Windows candidate, root package scripts, or deployment configuration. The sky-theme revision is on `design/sky-theme-reference`, based on `main` at `5cec7be`, following merged redesign PR #48 and coding-harness copy PR #49.
 
 ## Preview
 
-Run `node preview/landing-redesign/tools/serve.mjs` from the repository root, then open http://127.0.0.1:4321. The website also works directly from `index.html`; it needs no runtime dependencies, external fonts, analytics, API, or hosted services. The server binds only to loopback.
+Run `node preview/landing-redesign/tools/serve.mjs` from the repository root, then open http://127.0.0.1:4321. The website also works directly from `index.html`; it needs no runtime dependencies, remote font requests, analytics, API, or hosted services. The server binds only to loopback.
 
 Public downloads stay unavailable. The page offers candidate metadata and checksum verification instructions without distributing an executable. Publishing, replacing the frozen distribution landing directory, and release clearance require a separate maintainer decision.
 
@@ -36,7 +36,8 @@ An existing Chromium executable can be selected with `USERX_CHROMIUM`. `USERX_PL
 
 ## File map
 
-- `index.html`, `styles.css`, `app.js`, `logo.svg`: the complete static replacement landing page.
+- `index.html`, `styles.css`, `theme.css`, `app.js`, `logo.svg`: the complete static replacement landing page.
+- `assets/`: original coastal-sky background, locally hosted Inter and Instrument Serif, and their [provenance, prompt and licenses](assets/README.md).
 - `docs.html`, `evidence.html`, `checksums.txt`: offline documentation, claim provenance and gated candidate metadata.
 - `tools/`: loopback preview server, reproducible QA and screenshot capture.
 - `review/`: design study, review screenshots, visual comparison and validation results; not runtime landing assets.
