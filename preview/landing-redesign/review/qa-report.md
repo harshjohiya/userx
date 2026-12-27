@@ -32,7 +32,7 @@ Every tested width had `scrollWidth === viewport width`, complete images and the
 
 axe-core reported **zero violations** with WCAG 2 A/AA, WCAG 2.1 AA, WCAG 2.2 AA and best-practice tags in five rendered views: desktop FAIL, desktop PASS, mobile PASS, documentation and evidence pages. Keyboard behavior and reduced motion were additionally exercised directly.
 
-The automated report retains manual-review entries for contrast around text glyphs: decorative return arrows, flow arrows and redundant checkmarks. Their foregrounds were darkened and reviewed against the rendered backgrounds; meaning is also conveyed by text and evidence counts. An automated result is not a complete accessibility certification or a screen-reader conformance claim.
+The automated report retains manual-review entries for contrast over the scenic background and around text glyphs such as decorative return arrows, flow arrows and redundant checkmarks. Hero text was visually reviewed against the rendered artwork at desktop and mobile sizes, with dark navy body copy and large blue display type; evidence and verdicts also retain explicit text labels. An automated result is not a complete accessibility certification or a screen-reader conformance claim.
 
 ## Reference review and visual artifacts
 
@@ -61,3 +61,9 @@ From `preview/landing-redesign/`, run `npm ci`, install Chromium with `npx playw
 The developer heading, hero metadata and handoff diagram now describe the developer's preferred coding harness. Copy names Codex, Claude Code, Antigravity and Gemini as development tools used alongside UserX. The guide retains the current candidate's specific built-in Codex setup instructions.
 
 Focused Chromium checks passed at 320, 390, 768, 1280 and 1440px, including the revised text, diagram label, layout containment and guide anchor. Landing-page and documentation axe checks reported zero WCAG A/AA violations, with no runtime errors. Responsive full-page and developer-section screenshots were refreshed. This copy follow-up did not change animation behavior, engine code or release gating.
+
+## Sky-theme follow-up
+
+The requested theme revision uses locally hosted Inter and Instrument Serif italic, a navy-and-blue palette, white/pale-blue sections and an original generated coastal-sky background. The background's provenance and complete built-in image-generation prompt are recorded in [asset notes](../assets/README.md); unmodified font binaries ship with their original OFL license texts.
+
+The complete QA suite was rerun for the theme, adding a local-font and background-loading check. All 14 check groups passed, including the nine-stage simulation at real timing, reduced motion, offline behavior, navigation, checksum controls and release gating. Zero axe violations were reported in the five tested views. Background-image contrast entries remain explicitly identified for visual review. No external asset requests or runtime errors were observed. Captures at 390, 768, 1280 and 1440px, and overflow checks through 1920px, were refreshed.

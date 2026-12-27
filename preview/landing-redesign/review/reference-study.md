@@ -12,13 +12,21 @@ Transitions observed in computed styles range from 150–300ms. Local illustrati
 
 The follow-up rendered interaction study exercised play/pause, restart, each browser-demo view, the use-case comparison, process steps two and three, a FAQ disclosure, the footer and the mobile menu. A final capture pass scrolled through the page first to settle lazy-loaded artwork. The initial screenshots preceded implementation; these settled captures are the review artifacts returned with the final design.
 
-## Original UserX direction
+## First-pass UserX direction (superseded by the requested theme revision)
 
 - Warm off-white paper, charcoal ink, muted forest green, and clay red reserved for contradictions.
 - An original U/check logo, strong sans-serif typography and compact monospace evidence labels.
 - Central browser demonstration with a task application, approval, independent evidence and a developer-authored repair. No landscape, copied logo, reference illustrations or reused marketing copy.
 - Editorial rules and generous spacing instead of a grid of decorative cards. Original HTML/CSS diagrams remain legible and interactive on mobile.
 - One state machine for playback and stepping, readable evidence, explicit simulation labels, semantic controls, and a static initial view for reduced motion.
+
+## Current sky-theme revision
+
+The maintainer requested a closer visual reference for the theme, fonts and background after merging PR #49. A fresh Chromium inspection confirmed Inter variable for primary text, Instrument Serif 400 italic for display accents, navy `#0b1629`, vivid blue `#1955e9`, white and very pale blue section surfaces.
+
+UserX now uses those font families from independently obtained, locally hosted OFL font files, navy-and-blue typography, rounded actions and white/pale-blue sections. Its original coastal-garden illustration supplies the scenic hero atmosphere; no background artwork is copied from the reference. [Asset provenance, exact generation prompt and font licenses](../assets/README.md).
+
+The original UserX U/check mark, verification simulation, evidence diagrams and coding-harness wording remain. FAIL retains a distinct red treatment, PASS remains labeled in text, and all execution and download approval boundaries stay unchanged.
 
 ## Verified claim sources
 
