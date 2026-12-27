@@ -1,0 +1,169 @@
+{
+  "date": "2026-12-27T15:00:42.997Z",
+  "checks": [
+    "Reduced motion starts with a complete objective and no autoplay or moving animations",
+    "All nine manual stages: approval → visible success → two saved records → developer repair → same-contract fresh retest → PASS",
+    "Replay clears old evidence and verdicts",
+    "Three use cases, keyboard tab navigation and UI-only / independent-evidence comparisons",
+    "Native FAQ disclosures open and close by keyboard",
+    "Download stays disabled; no executable link; checksum metadata and copy control work",
+    "Responsive layout and images at 320, 390, 768, 1280, 1440 and 1920px; mobile menu link and Escape behavior",
+    "Local page links, anchor targets, documentation, evidence and checksum routes",
+    "Zero axe violations across five rendered states/pages (WCAG A/AA and best-practice rules)",
+    "Direct-file offline playback works; JavaScript-disabled visitors receive an evidence walkthrough link",
+    "Real typing animation and pause freeze text, stage and progress",
+    "Full animation reaches PASS through the authored nine-stage sequence",
+    "No external website requests or browser console/runtime errors"
+  ],
+  "viewports": [
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "brokenImages": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "brokenImages": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "brokenImages": []
+    },
+    {
+      "width": 1280,
+      "scrollWidth": 1280,
+      "brokenImages": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "brokenImages": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "brokenImages": []
+    }
+  ],
+  "accessibility": [
+    {
+      "label": "desktop failure state",
+      "violations": [],
+      "needsManualReview": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              ".input-enter"
+            ],
+            [
+              "#check-plan > .check-node"
+            ],
+            [
+              "#check-ui > .check-node"
+            ],
+            [
+              ".prompt-art > span"
+            ],
+            [
+              ".verdict-path > span:nth-child(2)"
+            ],
+            [
+              ".verdict-path > span:nth-child(4)"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "desktop passed state",
+      "violations": [],
+      "needsManualReview": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              ".input-enter"
+            ],
+            [
+              "#check-plan > .check-node"
+            ],
+            [
+              "#check-ui > .check-node"
+            ],
+            [
+              "#check-saved > .check-node"
+            ],
+            [
+              ".prompt-art > span"
+            ],
+            [
+              ".verdict-path > span:nth-child(2)"
+            ],
+            [
+              ".verdict-path > span:nth-child(4)"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "mobile passed state",
+      "violations": [],
+      "needsManualReview": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              ".input-enter"
+            ],
+            [
+              "#check-plan > .check-node"
+            ],
+            [
+              "#check-ui > .check-node"
+            ],
+            [
+              "#check-saved > .check-node"
+            ],
+            [
+              ".prompt-art > span"
+            ],
+            [
+              ".verdict-path > span:nth-child(2)"
+            ],
+            [
+              ".verdict-path > span:nth-child(4)"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "docs.html",
+      "violations": [],
+      "needsManualReview": []
+    },
+    {
+      "label": "evidence.html",
+      "violations": [],
+      "needsManualReview": []
+    }
+  ],
+  "errors": [],
+  "externalRequests": [],
+  "manualStages": [
+    "Describe the outcome",
+    "Prepare a reviewable workflow",
+    "Developer approves execution",
+    "The application reports success",
+    "Independently read saved state",
+    "Two saved records. Verification fails.",
+    "Developer repairs the extra insert",
+    "Retest. Same contract, fresh fixture.",
+    "Required evidence matches. Verification passes."
+  ],
+  "status": "PASS"
+}

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>UserX — Preview documentation</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="document-header">
+      <div class="shell">
+        <a class="brand" href="index.html"
+          ><img src="logo.svg" width="32" height="32" alt="" />UserX</a
+        >
+        <nav class="document-navigation" aria-label="Documentation navigation">
+          <a href="index.html">← Landing page</a
+          ><a href="evidence.html">Evidence</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="document-main">
+      <p class="eyebrow">PRIVATE EXPERIMENTAL PREVIEW</p>
+      <h1>A small guide<br />to your first check.</h1>
+      <p class="document-lead">
+        Start with a disposable application, a clear expected outcome and a
+        trustworthy way to read what was saved.
+      </p>
+      <div class="document-callout">
+        <p>
+          Public downloads are gated until release clearance. These instructions
+          describe the existing private Windows candidate for authorized
+          recipients. They do not grant distribution or production-testing
+          approval.
+        </p>
+      </div>
+      <h2 id="windows">Install on Windows</h2>
+      <ol>
+        <li>
+          Confirm the candidate identity with its owner. The current private
+          candidate is <strong>0.1.0-rc.1</strong>, Windows x64, portable ZIP,
+          173,676,506 bytes.
+        </li>
+        <li>
+          Compute the SHA-256 of your existing archive and compare it with
+          <a href="checksums.txt">the candidate checksum</a>.
+        </li>
+        <li>
+          Extract the complete ZIP to a writable local folder. Keep the files
+          together.
+        </li>
+        <li>
+          Open <strong>UserX.exe</strong>. The launcher opens the local
+          dashboard in your browser. Keep the launcher running during tests.
+        </li>
+        <li>
+          Choose the included demo, prepare a test, review the contract, and
+          explicitly approve the synthetic submission.
+        </li>
+        <li>
+          Exit UserX from the launcher when finished. The workspace and run
+          history remain under <code>%LOCALAPPDATA%\UserX</code>.
+        </li>
+      </ol>
+      <pre><code>Get-FileHash -Algorithm SHA256 .\UserX-0.1.0-rc.1-win-x64.zip</code></pre>
+      <p>
+        The private build bundles Node.js and Chromium. Its launcher is unsigned
+        and uses Windows desktop .NET Framework 4.x support. Follow your
+        organization’s Windows security policy. A checksum checks identity
+        against the supplied metadata; it does not establish release approval or
+        trusted publisher status.
+      </p>
+      <h3>If startup fails</h3>
+      <p>
+        Check that the archive is fully extracted and the launcher’s
+        <strong>Startup log</strong> identifies the failing stage. Logs are
+        stored in <code>%LOCALAPPDATA%\UserX\logs</code>. Close a conflicting
+        UserX instance, check missing or quarantined browser files, and consult
+        the candidate owner before retrying an uncertain write.
+      </p>
+      <h2 id="compatibility">Choose a supported workflow</h2>
+      <p>
+        The candidate includes Adaptive Tasks and reviewed profiles for pinned
+        Todo and Chhoto URL fixtures. External target applications and observer
+        credentials are supplied separately. Trace meeting workflows use a
+        separate reviewed developer integration.
+      </p>
+      <p>
+        Guided unfamiliar-app onboarding covers one anonymous, same-origin form
+        POST with synthetic text inputs, a refreshed visible result and an
+        independently authorized GET that returns a complete JSON collection.
+        Use a disposable, authorized loopback application. Authentication, file
+        uploads, asynchronous jobs, multiple writes and separate origins can
+        require a trusted adapter or remain unsupported.
+      </p>
+      <h2 id="codex">Prepare with your existing Codex client</h2>
+      <ol>
+        <li>
+          Check the existing signed-in Codex CLI connection in UserX Settings.
+          Supported deterministic tests work without an AI account.
+        </li>
+        <li>
+          For unfamiliar-app preparation, choose the source files that explain
+          the form, submit handler, refreshed result and independent read route.
+        </li>
+        <li>
+          Review the exact excerpts. Remove secrets and private material, then
+          explicitly authorize sharing with your existing Codex client.
+        </li>
+        <li>
+          Review the proposed integration: controls, synthetic input, allowed
+          reads and write, expected fields and counts. A proposed observer route
+          still needs separate authorization and validation.
+        </li>
+        <li>
+          Validate the reviewed integration and install its declarative contract
+          locally.
+        </li>
+        <li>
+          Separately approve the exact application write. Codex preparation
+          alone does not authorize execution.
+        </li>
+      </ol>
+      <p>
+        This describes the private candidate and its reviewed pilot workflow,
+        not an integration already merged into every version of UserX. Your
+        existing Codex account’s terms and usage limits apply. No other
+        coding-agent compatibility is claimed by this page.
+      </p>
+      <h2 id="verdicts">Read the result</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>PASS</strong></td>
+            <td>The required valid observations match the declared checks.</td>
+          </tr>
+          <tr>
+            <td><strong>FAIL</strong></td>
+            <td>
+              Valid evidence establishes a contradiction under the classifier’s
+              rules.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>INCONCLUSIVE</strong></td>
+            <td>Required evidence is missing, invalid or insufficient.</td>
+          </tr>
+          <tr>
+            <td><strong>UNTESTED</strong></td>
+            <td>A separate journey state when the workflow did not execute.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Execution errors are not automatically product defects. A matching
+        success toast does not prove that saved state matches. A PASS is limited
+        to the declared workflow and its evidence. When retesting, keep the
+        logical contract and use a fresh isolated fixture and separate approval.
+      </p>
+      <h2 id="privacy">Local execution and privacy</h2>
+      <p>
+        UserX’s local services bind to loopback. Workspace state and reports
+        stay on the machine. Optional Codex preparation shares the context you
+        review and approve through your existing client. This landing preview
+        makes no external asset requests, uses no analytics, and performs no
+        actual test writes.
+      </p>
+      <p>
+        Use synthetic data, narrowly scoped app permissions and separately
+        authorized observers. Reports redact raw values, but objectives and
+        labels can still contain sensitive words. Inspect exports before
+        sharing, and keep raw traces and the full workspace private.
+      </p>
+      <h2 id="limits">Current limits</h2>
+      <p>
+        UserX remains an experimental private preview. Independent developer
+        usefulness, broad compatibility, total setup effort and productivity
+        advantages remain unvalidated. It does not replace security testing,
+        usability research or comprehensive QA. The Trace controls use
+        deterministic substitutes for AI processing and do not establish
+        semantic AI quality.
+      </p>
+      <h2>Further reading</h2>
+      <ul>
+        <li>
+          <a href="evidence.html"
+            >Recorded controls and simulation provenance</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/harshjohiya/userx/blob/8f1692e/README.md"
+            >Repository overview at the reviewed base</a
+          >
+        </li>
+        <li>
+          <a href="https://github.com/harshjohiya/userx/pull/42"
+            >Private developer-pilot review</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://github.com/harshjohiya/userx/blob/7b2993e/docs/validation/assisted-configuration.md"
+            >Codex preparation evaluation on the pilot branch</a
+          >
+        </li>
+      </ul>
+    </main>
+    <footer class="document-footer">
+      UserX · Private preview · <a href="index.html#download">Release status</a>
+    </footer>
+  </body>
+</html>

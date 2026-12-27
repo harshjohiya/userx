@@ -1,0 +1,20 @@
+{
+  "name": "userx-landing-redesign-preview",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unpublished static landing-page preview; no UserX engine changes",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tools/qa.mjs",
+    "capture": "node tools/capture-preview.mjs",
+    "capture:reference": "node tools/capture-reference.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.65.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
