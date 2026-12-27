@@ -1,0 +1,79 @@
+{
+  "status": "workflow-entry-found",
+  "persona": "first-time",
+  "timeline": [
+    {
+      "event": "navigate",
+      "ref": "page-1"
+    },
+    {
+      "event": "observe",
+      "ref": "page-1",
+      "controls": 11,
+      "choices": 1
+    },
+    {
+      "event": "stop",
+      "reason": "workflow-entry-found"
+    }
+  ],
+  "findings": [
+    {
+      "category": "hypothesis",
+      "code": "COMPLETION_FEEDBACK_UNVERIFIED",
+      "ref": "page-1",
+      "detail": "Verify that the approved action visibly confirms completion, then check refreshed UI and independently saved state."
+    },
+    {
+      "category": "hypothesis",
+      "code": "EVIDENCE_REQUIRED",
+      "ref": null,
+      "detail": "Register refreshed UI and independent saved-state observers scoped to the synthetic run."
+    }
+  ],
+  "candidates": [
+    {
+      "provider": "deterministic",
+      "mode": null,
+      "actions": [
+        {
+          "action": "navigate",
+          "ref": "/page-1"
+        },
+        {
+          "action": "fill",
+          "ref": "control-1-8"
+        },
+        {
+          "action": "fill",
+          "ref": "control-1-9"
+        },
+        {
+          "action": "click",
+          "ref": "control-1-10"
+        }
+      ],
+      "unresolved": 3,
+      "incomplete": true
+    }
+  ],
+  "responses": {
+    "response": 2097152,
+    "total": 8388608,
+    "headers": 16384,
+    "bytes": 5782,
+    "rejected": 0,
+    "exhausted": false
+  },
+  "requests": 5,
+  "calls": [],
+  "observations": [
+    {
+      "ref": "page-1",
+      "controls": 11,
+      "forms": 2,
+      "links": 0,
+      "validation": 0
+    }
+  ]
+}

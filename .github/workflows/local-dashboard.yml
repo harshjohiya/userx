@@ -8,13 +8,21 @@ on:
       - 'packages/cli/**'
       - 'packages/assisted-journey/**'
       - 'packages/local-product/**'
+      - 'packages/mcp-server/**'
       - 'examples/assisted-trace/**'
+      - 'examples/baseline-saas/**'
       - 'examples/local-projects/**'
       - 'packages/outcome-core/src/**'
       - 'playwright.dashboard.config.mjs'
       - 'tests/local-dashboard/**'
+      - 'scripts/evaluate-first-time-agent.mjs'
+      - 'scripts/evaluate-userx-codex.mjs'
       - 'package.json'
       - 'package-lock.json'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -31,6 +39,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/local-dashboard/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps/local-dashboard ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps/local-dashboard audit --audit-level=low
@@ -41,5 +53,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:authoring
       - run: npm run test:local-product
+      - run: npm run test:mcp
+      - run: npm run typecheck:mcp
+      - run: node scripts/evaluate-first-time-agent.mjs --fixture
       - run: npx playwright test --config playwright.dashboard.config.mjs
       - run: npm run example:outcome-core

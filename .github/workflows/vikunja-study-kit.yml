@@ -14,6 +14,10 @@ on:
       - 'experiments/real-app-vikunja/**'
       - 'package-lock.json'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -30,6 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.12.0'
+          cache: npm
       - name: Verify pinned source and file allowlist
         env:
           STUDY_HEAD: ${{ github.event.pull_request.head.sha }}

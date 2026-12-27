@@ -1,0 +1,140 @@
+{
+  "goalDirected": {
+    "status": "workflow-entry-found",
+    "persona": "non-technical",
+    "timeline": [
+      {
+        "event": "navigate",
+        "ref": "page-1"
+      },
+      {
+        "event": "observe",
+        "ref": "page-1",
+        "controls": 3,
+        "choices": 0
+      },
+      {
+        "event": "navigate",
+        "ref": "page-2"
+      },
+      {
+        "event": "observe",
+        "ref": "page-2",
+        "controls": 5,
+        "choices": 1
+      },
+      {
+        "event": "stop",
+        "reason": "workflow-entry-found"
+      }
+    ],
+    "findings": [
+      {
+        "category": "observed",
+        "code": "VISIBLE_VALIDATION",
+        "ref": "page-2",
+        "detail": "The page displays validation or alert text before any submitted action. Inspect the application map for the observed message."
+      },
+      {
+        "category": "hypothesis",
+        "code": "COMPLETION_FEEDBACK_UNVERIFIED",
+        "ref": "page-2",
+        "detail": "Verify that the approved action visibly confirms completion, then check refreshed UI and independently saved state."
+      },
+      {
+        "category": "hypothesis",
+        "code": "EVIDENCE_REQUIRED",
+        "ref": null,
+        "detail": "Register refreshed UI and independent saved-state observers scoped to the synthetic run."
+      }
+    ],
+    "candidates": [
+      {
+        "provider": "fixture",
+        "mode": "semantic",
+        "actions": [
+          {
+            "action": "navigate",
+            "ref": "/page-1"
+          }
+        ],
+        "unresolved": 1,
+        "incomplete": true
+      },
+      {
+        "provider": "deterministic",
+        "mode": null,
+        "actions": [
+          {
+            "action": "navigate",
+            "ref": "/page-2"
+          },
+          {
+            "action": "fill",
+            "ref": "control-2-2"
+          },
+          {
+            "action": "click",
+            "ref": "control-2-3"
+          }
+        ],
+        "unresolved": 3,
+        "incomplete": true
+      }
+    ],
+    "responses": {
+      "response": 2097152,
+      "total": 8388608,
+      "headers": 16384,
+      "bytes": 265,
+      "rejected": 0,
+      "exhausted": false
+    },
+    "requests": 2,
+    "calls": [],
+    "observations": [
+      {
+        "ref": "page-1",
+        "controls": 3,
+        "forms": 0,
+        "links": 2,
+        "validation": 0
+      },
+      {
+        "ref": "page-2",
+        "controls": 5,
+        "forms": 1,
+        "links": 1,
+        "validation": 1
+      }
+    ]
+  },
+  "unsupported": "unsupported-mutations",
+  "blocked": [
+    {
+      "category": "observed",
+      "code": "AMBIGUOUS_CONTROL",
+      "ref": "page-2",
+      "detail": "Multiple accessible controls share a role and name. Open the page and inspect their roles and labels."
+    },
+    {
+      "category": "observed",
+      "code": "VISIBLE_VALIDATION",
+      "ref": "page-3",
+      "detail": "The page displays validation or alert text before any submitted action. Inspect the application map for the observed message."
+    },
+    {
+      "category": "hypothesis",
+      "code": "COMPLETION_FEEDBACK_UNVERIFIED",
+      "ref": "page-3",
+      "detail": "Verify that the approved action visibly confirms completion, then check refreshed UI and independently saved state."
+    },
+    {
+      "category": "observed",
+      "code": "UNRESOLVED_PREREQUISITES",
+      "ref": null,
+      "detail": "No unique supported target satisfied the objective within the mapped pages."
+    }
+  ],
+  "limit": "budget-exhausted"
+}

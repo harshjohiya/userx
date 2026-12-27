@@ -1,0 +1,28 @@
+{
+  "application": "vikunja",
+  "objective": "Find the sign in screen for a new user",
+  "mode": "Read-only document exploration",
+  "status": "budget-exhausted",
+  "persona": "first-time",
+  "timeline": [
+    {
+      "event": "navigate",
+      "ref": "page-1"
+    },
+    {
+      "event": "observe",
+      "ref": "page-1",
+      "controls": 0,
+      "choices": 0
+    },
+    {
+      "event": "stop",
+      "reason": "budget-exhausted"
+    }
+  ],
+  "findings": [],
+  "pages": 1,
+  "requests": 6,
+  "bytes": 5487,
+  "durationMs": 327
+}

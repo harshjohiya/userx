@@ -1,0 +1,114 @@
+{
+  "source": "scripted MCP fixture",
+  "results": [
+    {
+      "variant": "correct",
+      "report": {
+        "runId": "edd08544-dc78-4c18-a5ce-52c180104eac",
+        "verdict": "PASS",
+        "journey": "EXECUTED",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "variant": "duplicate",
+      "report": {
+        "runId": "d31449ea-a010-4c4d-8dfa-82a62826af46",
+        "verdict": "FAIL",
+        "journey": "EXECUTED",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "reason": "SOURCE_COUNT_MISMATCH"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "runId": "d31449ea-a010-4c4d-8dfa-82a62826af46",
+          "code": "SOURCE_COUNT_MISMATCH",
+          "ref": "source-2"
+        }
+      ]
+    },
+    {
+      "variant": "correct",
+      "report": {
+        "runId": "fe08a478-2f41-4118-8583-5ce047e65913",
+        "verdict": "PASS",
+        "journey": "EXECUTED",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "variant": "observer-unavailable",
+      "report": {
+        "runId": "0682511e-1072-4e85-9dad-b4496240609a",
+        "verdict": "INCONCLUSIVE",
+        "journey": "EXECUTED",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "reason": "SOURCE_UNAVAILABLE"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "runId": "0682511e-1072-4e85-9dad-b4496240609a",
+          "code": "SOURCE_UNAVAILABLE",
+          "ref": "source-2"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "compatibility": "compatible",
+    "first": {
+      "runId": "d31449ea-a010-4c4d-8dfa-82a62826af46",
+      "verdict": "FAIL",
+      "journey": "EXECUTED"
+    },
+    "second": {
+      "runId": "fe08a478-2f41-4118-8583-5ce047e65913",
+      "verdict": "PASS",
+      "journey": "EXECUTED"
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { adaptiveScope, readControl } from './adaptive-policy.mjs';
 import { classifyEvidence } from '../outcome-core/src/evidence.ts';
 import { createHash } from 'node:crypto';
 
@@ -6,7 +7,7 @@ const slug = /^[a-z][a-z0-9-]{0,63}$/u;
 const revision = /^r[1-9]\d{0,5}$/u;
 const pathPattern = /^\/(?:[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*)?$/u;
 const selectorId = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/u;
-const selector = /^(?:[.#][a-zA-Z][a-zA-Z0-9_-]* +)?(?:[.#]?[a-zA-Z][a-zA-Z0-9_-]*)$/u;
+const selector = /^(?:[.#][a-zA-Z][a-zA-Z0-9_-]* +)?(?:[.#]?[a-zA-Z][a-zA-Z0-9_-]*)(?:\[name="[a-zA-Z][a-zA-Z0-9_-]*"\])?$/u;
 const routePart = /^[a-zA-Z0-9_-]{1,80}$/u;
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -50,7 +51,7 @@ function authorizedUrl(value, staging, code) {
 
 export function validateSession(raw) {
   const code = 'INVALID_SESSION';
-  const extra = ['inputs', 'selects', 'routeParams', 'controls'].filter((key) => raw && Object.hasOwn(raw, key));
+  const extra = ['inputs', 'selects', 'routeParams', 'controls', 'adaptive'].filter((key) => raw && Object.hasOwn(raw, key));
   const session = shape(raw, ['schemaVersion', 'authorized', 'staging', 'url', 'workflowId', 'contractRevision',
     'objective', 'pages', 'requests', 'labels', 'clicks', 'fileInputs', 'fixtureModule', ...extra], code);
   if (session.schemaVersion !== 1 || session.authorized !== true || typeof session.staging !== 'boolean' ||
@@ -107,13 +108,14 @@ export function validateSession(raw) {
   for (const values of [inputs, selects, controls.map(({ name }) => ({ id: name }))]) {
     if (new Set(values.map(({ id }) => id)).size !== values.length) reject(code);
   }
-  return { schemaVersion: 1, authorized: true, staging: session.staging, url: url.href, workflowId: session.workflowId,
+  const scope = { schemaVersion: 1, authorized: true, staging: session.staging, url: url.href, workflowId: session.workflowId,
     contractRevision: session.contractRevision, objective: string(session.objective, 320, code), pages, requests,
     labels, clicks, fileInputs, fixtureModule: session.fixtureModule,
     ...(extra.includes('routeParams') ? { routeParams } : {}),
     ...(extra.includes('inputs') ? { inputs } : {}),
     ...(extra.includes('selects') ? { selects } : {}),
     ...(extra.includes('controls') ? { controls } : {}) };
+  return session.adaptive === undefined ? scope : { ...scope, adaptive: adaptiveScope(session.adaptive, scope) };
 }
 
 export function bindFixturePath(path, scope, parameters) {
@@ -145,6 +147,12 @@ function validateStep(raw, scope) {
     if (!bindings?.some((entry) => entry.id === inputId && entry.entries.some(({ id }) => id === fixture))) reject(code);
     return { action, inputId, fixture };
   }
+  if (action === 'read-click') {
+    const { locator } = shape(raw, ['action', 'locator'], code);
+    const { role, name } = shape(locator, ['role', 'name'], code);
+    if (!scope.pages.some((page) => readControl(scope, page, { role, name }))) reject(code);
+    return { action, locator: { role, name } };
+  }
   if (action !== 'click' && action !== 'wait-visible') reject(code);
   const { locator } = shape(raw, ['action', 'locator'], code);
   const { role, name } = shape(locator, ['role', 'name'], code);
@@ -153,7 +161,7 @@ function validateStep(raw, scope) {
   return { action, locator: { role, name } };
 }
 
-export function validatePlan(raw, scope, { approved = false } = {}) {
+export function validatePlan(raw, scope, { approved = false, draftOnly = false } = {}) {
   const code = 'INVALID_PLAN';
   const plan = shape(raw, ['schemaVersion', 'workflowId', 'contractRevision', 'objective', 'preconditions',
     'steps', 'uiOutcomes', 'savedEvidence', 'unknowns', 'expected'], code);
@@ -163,7 +171,11 @@ export function validatePlan(raw, scope, { approved = false } = {}) {
   const steps = list(plan.steps, 16, code).map((step) => validateStep(step, scope));
   const clicks = steps.filter(({ action }) => action === 'click');
   if (!steps.length || steps[0].action !== 'navigate' || clicks.length > 1 ||
-      (clicks.length === 1 && !scope.requests.some(({ method }) => method === 'POST'))) reject(code);
+      (clicks.length === 1 && !draftOnly && !scope.requests.some(({ method }) => method === 'POST'))) reject(code);
+  if (clicks.length) {
+    const submitIndex = steps.indexOf(clicks[0]);
+    if (steps.slice(submitIndex + 1).some(({ action }) => action === 'read-click')) reject(code);
+  }
   const unknowns = descriptions(plan.unknowns);
   const expected = list(plan.expected, 12, code);
   if (expected.length) {
@@ -181,7 +193,32 @@ export function validatePlan(raw, scope, { approved = false } = {}) {
     savedEvidence: descriptions(plan.savedEvidence), unknowns, expected: structuredClone(expected) };
 }
 
+function deterministicMapPlan(input) {
+  const ranked = input.applicationMap.flatMap((page) => page.controls.filter(({ action }) => action === 'click')
+    .map((submit) => ({ page, submit }))).sort((a, b) => b.submit.relevance - a.submit.relevance);
+  const selected = ranked[0];
+  const page = selected?.page ?? input.applicationMap[0];
+  const steps = page ? [{ action: 'navigate', path: page.path }] : [];
+  const unknowns = ['Register independently authorized refreshed UI and saved-state observers.'];
+  if (selected) {
+    const { submit } = selected;
+    const inputs = page.controls.filter(({ action, form }) => ['fill', 'select', 'attach'].includes(action) && form === submit.form);
+    for (const field of inputs.slice(0, 13)) steps.push({ action: field.action, inputId: field.id, fixture: 'synthetic' });
+    steps.push({ action: 'click', locator: { role: 'button', name: submit.id } });
+    unknowns.push('Declare synthetic field values, the exact write route and the terminal visible control.');
+    if (page.forms[submit.form]?.unresolved || inputs.length > 13) unknowns.push('The form has required fields that need manual registration.');
+  } else {
+    unknowns.push('No unambiguous supported submit was discovered. Review authentication, route coverage and required actions.');
+  }
+  return { steps, preconditions: ['Use isolated synthetic data and a clean fixture.'],
+    uiOutcomes: ['Confirm a workflow-specific completion control and verify the result after a refresh.'],
+    savedEvidence: ['Register a scoped read of all matching persisted records after the action.'],
+    unknowns, expected: [] };
+}
+
+
 export function deterministicPlanner(input) {
+  if (input.applicationMap) return deterministicMapPlan(input);
   const { workflowId, contractRevision, objective, path, controls } = input;
   const steps = [{ action: 'navigate', path }];
   const file = /\b(upload|audio|recording)\b/iu.test(objective) ? controls.find(({ kind }) => kind === 'file') : undefined;

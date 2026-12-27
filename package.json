@@ -4,12 +4,17 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Controlled native Playwright research baseline; not the UserX product",
-  "bin": { "userx": "packages/cli/userx.mjs" },
+  "bin": {
+    "userx": "packages/cli/userx.mjs"
+  },
   "scripts": {
     "userx": "node packages/cli/userx.mjs",
     "userx:local": "npm --prefix apps/local-dashboard run build && node packages/local-product/server.mjs",
     "userx:trace": "npm --prefix apps/local-dashboard run build && node examples/assisted-trace/founder/start.mjs",
     "test:local-product": "node --test packages/local-product/product.test.mjs",
+    "userx:mcp": "node packages/mcp-server/server.ts",
+    "test:mcp": "node --test packages/mcp-server/server.test.mjs",
+    "typecheck:mcp": "tsc --noEmit --allowJs --module NodeNext --moduleResolution NodeNext --target esnext --skipLibCheck packages/mcp-server/server.ts",
     "test:cli": "node --test packages/cli/userx.test.mjs",
     "test:authoring": "node --test packages/assisted-journey/authoring.test.mjs",
     "demo": "node --experimental-strip-types examples/baseline-saas/server.ts",
@@ -32,11 +37,15 @@
     "pack:private-alpha": "node scripts/pack-private-alpha.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
     "@playwright/test": "1.65.1",
+    "@types/node": "24.10.1",
     "typescript": "5.9.3"
   },
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
   }
 }

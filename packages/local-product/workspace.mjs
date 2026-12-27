@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 const initial = () => ({ schemaVersion: 1, projects: [] });
-const project = () => ({ revisions: [], reports: [], journeys: [] });
+const project = () => ({ revisions: [], reports: [], journeys: [], candidates: [], explorations: [] });
 const limit = 4 * 1024 * 1024;
 
 export async function openWorkspace(file) {
@@ -14,20 +15,47 @@ export async function openWorkspace(file) {
   file = join(directory, basename(file));
   try { file = await realpath(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const lock = `${file}.lock`;
-  let handle;
+  // The OS releases this transaction on process exit. All current openers hold it
+  // across PID validation and lock removal so only one can reclaim a dead owner.
+  const { DatabaseSync } = await import('node:sqlite');
+  const guard = new DatabaseSync(`${lock}.guard`);
+  let owned = false;
+  const unlock = async () => {
+    try { if (owned) await rm(lock); }
+    finally { guard.close(); }
+  };
   try {
-    handle = await open(lock, 'wx', 0o600);
+    try { guard.exec('BEGIN IMMEDIATE'); }
+    catch (error) { if (error.errcode === 5) throw new Error('WORKSPACE_LOCKED'); throw error; }
+    let handle;
+    try { handle = await open(lock, 'wx', 0o600); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (!await deadLocalOwner(lock)) throw new Error('WORKSPACE_LOCKED');
+      // Only the marker is removed. Older UserX versions still use exclusive creation.
+      await rm(lock);
+      try { handle = await open(lock, 'wx', 0o600); }
+      catch (error) { if (error.code === 'EEXIST') throw new Error('WORKSPACE_LOCKED'); throw error; }
+    }
+    owned = true;
+    try { await handle.writeFile(`${process.pid} ${hostname()}\n`); } finally { await handle.close(); }
+    return await loadWorkspace(file, unlock);
   } catch (error) {
-    if (error.code === 'EEXIST') throw new Error('WORKSPACE_LOCKED');
+    await unlock();
     throw error;
   }
+}
+
+async function deadLocalOwner(lock) {
   try {
-    try { await handle.writeFile(`${process.pid}\n`); } finally { await handle.close(); }
-    return await loadWorkspace(file, () => rm(lock));
-  } catch (error) {
-    await rm(lock);
-    throw error;
-  }
+    // Only local workspaces are supported. Leave unknown or foreign markers alone.
+    if (lock.startsWith('\\\\') || (await stat(lock)).size > 512) return false;
+    const owner = /^(\d+)(?: ([^\s]+))?\r?\n$/u.exec(await readFile(lock, 'utf8'));
+    const pid = Number(owner?.[1]);
+    if (!Number.isInteger(pid) || pid < 1 || pid > 2_147_483_647 || owner[2] && owner[2] !== hostname()) return false;
+    process.kill(pid, 0);
+    return false;
+  } catch (error) { return error.code === 'ESRCH'; }
 }
 
 async function loadWorkspace(file, unlock) {
@@ -43,7 +71,10 @@ async function loadWorkspace(file, unlock) {
   for (const entry of data.projects) {
     if (!entry?.settings || typeof entry.settings.id !== 'string' || ids.has(entry.settings.id) ||
         !Array.isArray(entry.revisions) || entry.revisions.length > 100 || !Array.isArray(entry.reports) || entry.reports.length > 60 ||
-        !Array.isArray(entry.journeys) || entry.journeys.length > 60) throw new Error('INVALID_WORKSPACE');
+        !Array.isArray(entry.journeys) || entry.journeys.length > 60 ||
+        (entry.candidates !== undefined && (!Array.isArray(entry.candidates) || entry.candidates.length > 60)) ||
+        (entry.registrations !== undefined && (!Array.isArray(entry.registrations) || entry.registrations.length > 30)) ||
+        (entry.explorations !== undefined && (!Array.isArray(entry.explorations) || entry.explorations.length > 68))) throw new Error('INVALID_WORKSPACE');
     ids.add(entry.settings.id);
   }
   let writes = Promise.resolve();

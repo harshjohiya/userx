@@ -1,0 +1,78 @@
+[
+  {
+    "case": "baseline",
+    "verdict": "PASS",
+    "journey": "COMPLETED",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      }
+    ]
+  },
+  {
+    "case": "duplicate-control",
+    "verdict": "FAIL",
+    "journey": "COMPLETED",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MISMATCH",
+        "reason": "SOURCE_COUNT_MISMATCH"
+      }
+    ]
+  },
+  {
+    "case": "fresh-recovery",
+    "verdict": "PASS",
+    "journey": "COMPLETED",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      }
+    ]
+  },
+  {
+    "case": "observer-unavailable",
+    "verdict": "INCONCLUSIVE",
+    "journey": "COMPLETED",
+    "assessments": [
+      {
+        "ref": "source-1",
+        "role": "ui",
+        "check": "MATCH",
+        "reason": "SOURCE_MATCHED"
+      },
+      {
+        "ref": "source-2",
+        "role": "saved",
+        "check": "UNKNOWN",
+        "reason": "SOURCE_UNAVAILABLE"
+      }
+    ]
+  }
+]

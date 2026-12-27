@@ -16,6 +16,10 @@ on:
       - 'scripts/pack-private-alpha.mjs'
       - 'scripts/stage-private-alpha-consumer.mjs'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -54,6 +58,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: examples/developer-preview/package-lock.json
       - name: Stage an independent consumer
         run: cp -R examples/developer-preview "$RUNNER_TEMP/userx-consumer"
       - name: Install, typecheck and run the developer preview
@@ -94,6 +100,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
       - name: Build, inspect and reproduce the private tarball
         run: |
           node -p "[process.platform, process.arch, process.version].join(' ')"

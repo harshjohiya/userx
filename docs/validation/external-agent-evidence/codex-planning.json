@@ -1,0 +1,386 @@
+[
+    {
+        "evaluation":  "live-codex-mcp",
+        "case":  "create-project",
+        "inputMode":  "structural",
+        "reference":  [
+                          "navigate /page-1",
+                          "fill control-1-1",
+                          "click control-1-2"
+                      ],
+        "deterministic":  {
+                              "steps":  [
+                                            "navigate /page-1",
+                                            "fill control-1-1",
+                                            "click control-1-2"
+                                        ],
+                              "correctlyOrdered":  3,
+                              "missing":  [
+
+                                          ],
+                              "extraOrOutOfOrder":  0,
+                              "minimumEdits":  0
+                          },
+        "accepted":  {
+                         "tool":  "submit_candidate",
+                         "success":  true,
+                         "invalidActions":  0,
+                         "steps":  [
+                                       "navigate /page-1",
+                                       "fill control-1-1",
+                                       "click control-1-2"
+                                   ],
+                         "correctlyOrdered":  3,
+                         "missing":  [
+
+                                     ],
+                         "extraOrOutOfOrder":  0,
+                         "minimumEdits":  0
+                     },
+        "approvalRequested":  true,
+        "otherToolCalls":  0,
+        "calls":  [
+                      {
+                          "tool":  "discover_applications",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "list_projects",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_planning_context",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "read_application_map",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "submit_candidate",
+                          "success":  true,
+                          "invalidActions":  0,
+                          "steps":  [
+                                        "navigate /page-1",
+                                        "fill control-1-1",
+                                        "click control-1-2"
+                                    ],
+                          "correctlyOrdered":  3,
+                          "missing":  [
+
+                                      ],
+                          "extraOrOutOfOrder":  0,
+                          "minimumEdits":  0
+                      },
+                      {
+                          "tool":  "prepare_approval_request",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_execution_status",
+                          "success":  true
+                      }
+                  ],
+        "corrections":  0,
+        "usage":  {
+                      "input_tokens":  131419,
+                      "cached_input_tokens":  113408,
+                      "cache_write_input_tokens":  0,
+                      "output_tokens":  528,
+                      "reasoning_output_tokens":  0
+                  },
+        "exitCode":  0,
+        "execution":  "UNTESTED"
+    },
+    {
+        "evaluation":  "live-codex-mcp",
+        "case":  "create-project",
+        "inputMode":  "semantic",
+        "reference":  [
+                          "navigate /page-1",
+                          "fill control-1-1",
+                          "click control-1-2"
+                      ],
+        "deterministic":  {
+                              "steps":  [
+                                            "navigate /page-1",
+                                            "fill control-1-1",
+                                            "click control-1-2"
+                                        ],
+                              "correctlyOrdered":  3,
+                              "missing":  [
+
+                                          ],
+                              "extraOrOutOfOrder":  0,
+                              "minimumEdits":  0
+                          },
+        "accepted":  {
+                         "tool":  "submit_candidate",
+                         "success":  true,
+                         "invalidActions":  0,
+                         "steps":  [
+                                       "navigate /page-1",
+                                       "fill control-1-1",
+                                       "click control-1-2"
+                                   ],
+                         "correctlyOrdered":  3,
+                         "missing":  [
+
+                                     ],
+                         "extraOrOutOfOrder":  0,
+                         "minimumEdits":  0
+                     },
+        "approvalRequested":  true,
+        "otherToolCalls":  0,
+        "calls":  [
+                      {
+                          "tool":  "list_projects",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "read_application_map",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "discover_applications",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_planning_context",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "submit_candidate",
+                          "success":  true,
+                          "invalidActions":  0,
+                          "steps":  [
+                                        "navigate /page-1",
+                                        "fill control-1-1",
+                                        "click control-1-2"
+                                    ],
+                          "correctlyOrdered":  3,
+                          "missing":  [
+
+                                      ],
+                          "extraOrOutOfOrder":  0,
+                          "minimumEdits":  0
+                      },
+                      {
+                          "tool":  "prepare_approval_request",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_execution_status",
+                          "success":  true
+                      }
+                  ],
+        "corrections":  0,
+        "usage":  {
+                      "input_tokens":  131116,
+                      "cached_input_tokens":  121856,
+                      "cache_write_input_tokens":  0,
+                      "output_tokens":  467,
+                      "reasoning_output_tokens":  0
+                  },
+        "exitCode":  0,
+        "execution":  "UNTESTED"
+    },
+    {
+        "evaluation":  "live-codex-mcp",
+        "case":  "add-task",
+        "inputMode":  "structural",
+        "reference":  [
+                          "navigate /page-1",
+                          "fill control-1-3",
+                          "fill control-1-4",
+                          "click control-1-5"
+                      ],
+        "deterministic":  {
+                              "steps":  [
+                                            "navigate /page-1",
+                                            "fill control-1-3",
+                                            "fill control-1-4",
+                                            "click control-1-5"
+                                        ],
+                              "correctlyOrdered":  4,
+                              "missing":  [
+
+                                          ],
+                              "extraOrOutOfOrder":  0,
+                              "minimumEdits":  0
+                          },
+        "accepted":  {
+                         "tool":  "submit_candidate",
+                         "success":  true,
+                         "invalidActions":  0,
+                         "steps":  [
+                                       "navigate /page-1",
+                                       "fill control-1-3",
+                                       "fill control-1-4",
+                                       "click control-1-5",
+                                       "additional wait-visible",
+                                       "additional wait-visible"
+                                   ],
+                         "correctlyOrdered":  4,
+                         "missing":  [
+
+                                     ],
+                         "extraOrOutOfOrder":  2,
+                         "minimumEdits":  2
+                     },
+        "approvalRequested":  true,
+        "otherToolCalls":  0,
+        "calls":  [
+                      {
+                          "tool":  "list_projects",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "discover_applications",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_planning_context",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "read_application_map",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "submit_candidate",
+                          "success":  true,
+                          "invalidActions":  0,
+                          "steps":  [
+                                        "navigate /page-1",
+                                        "fill control-1-3",
+                                        "fill control-1-4",
+                                        "click control-1-5",
+                                        "additional wait-visible",
+                                        "additional wait-visible"
+                                    ],
+                          "correctlyOrdered":  4,
+                          "missing":  [
+
+                                      ],
+                          "extraOrOutOfOrder":  2,
+                          "minimumEdits":  2
+                      },
+                      {
+                          "tool":  "prepare_approval_request",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_execution_status",
+                          "success":  true
+                      }
+                  ],
+        "corrections":  0,
+        "usage":  {
+                      "input_tokens":  109826,
+                      "cached_input_tokens":  94080,
+                      "cache_write_input_tokens":  0,
+                      "output_tokens":  480,
+                      "reasoning_output_tokens":  19
+                  },
+        "exitCode":  0,
+        "execution":  "UNTESTED"
+    },
+    {
+        "evaluation":  "live-codex-mcp",
+        "case":  "add-task",
+        "inputMode":  "semantic",
+        "reference":  [
+                          "navigate /page-1",
+                          "fill control-1-3",
+                          "fill control-1-4",
+                          "click control-1-5"
+                      ],
+        "deterministic":  {
+                              "steps":  [
+                                            "navigate /page-1",
+                                            "fill control-1-3",
+                                            "fill control-1-4",
+                                            "click control-1-5"
+                                        ],
+                              "correctlyOrdered":  4,
+                              "missing":  [
+
+                                          ],
+                              "extraOrOutOfOrder":  0,
+                              "minimumEdits":  0
+                          },
+        "accepted":  {
+                         "tool":  "submit_candidate",
+                         "success":  true,
+                         "invalidActions":  0,
+                         "steps":  [
+                                       "navigate /page-1",
+                                       "fill control-1-3",
+                                       "fill control-1-4",
+                                       "click control-1-5"
+                                   ],
+                         "correctlyOrdered":  4,
+                         "missing":  [
+
+                                     ],
+                         "extraOrOutOfOrder":  0,
+                         "minimumEdits":  0
+                     },
+        "approvalRequested":  true,
+        "otherToolCalls":  0,
+        "calls":  [
+                      {
+                          "tool":  "list_projects",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "read_application_map",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_planning_context",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "discover_applications",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "submit_candidate",
+                          "success":  true,
+                          "invalidActions":  0,
+                          "steps":  [
+                                        "navigate /page-1",
+                                        "fill control-1-3",
+                                        "fill control-1-4",
+                                        "click control-1-5"
+                                    ],
+                          "correctlyOrdered":  4,
+                          "missing":  [
+
+                                      ],
+                          "extraOrOutOfOrder":  0,
+                          "minimumEdits":  0
+                      },
+                      {
+                          "tool":  "prepare_approval_request",
+                          "success":  true
+                      },
+                      {
+                          "tool":  "get_execution_status",
+                          "success":  true
+                      }
+                  ],
+        "corrections":  0,
+        "usage":  {
+                      "input_tokens":  132114,
+                      "cached_input_tokens":  107520,
+                      "cache_write_input_tokens":  0,
+                      "output_tokens":  558,
+                      "reasoning_output_tokens":  39
+                  },
+        "exitCode":  0,
+        "execution":  "UNTESTED"
+    }
+]

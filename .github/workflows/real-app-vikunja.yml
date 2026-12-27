@@ -27,6 +27,10 @@ on:
       - 'package.json'
       - 'package-lock.json'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -40,6 +44,9 @@ jobs:
         with:
           node-version: '24.12.0'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/local-dashboard/package-lock.json
       - name: Install pinned testing dependencies
         run: npm ci --no-audit --no-fund
       - name: Install Chromium and system libraries

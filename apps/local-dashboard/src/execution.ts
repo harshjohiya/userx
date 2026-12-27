@@ -1,9 +1,11 @@
-const steps = ['navigate', 'attach', 'fill', 'select', 'click', 'wait-visible'] as const;
+const steps = ['navigate', 'read-click', 'attach', 'fill', 'select', 'click', 'wait-visible'] as const;
 const stages = ['fixture-setup', 'browser-setup', 'post-submit-fixture', 'journey'] as const;
 
 export const executionReasons = {
   ACTION_TIMEOUT: 'The browser action timed out before it could complete.',
   JOURNEY_TIMEOUT: 'The overall execution deadline expired during this operation.',
+  ACTION_NOT_PERMITTED: 'The registered read-only control was unavailable or ambiguous.',
+  READ_BOUNDARY_BLOCKED: 'The read-only request boundary blocked the journey.',
   NAVIGATION_BLOCKED: 'The browser did not reach the authorized page.',
   INVALID_SYNTHETIC_ASSET: 'The registered synthetic file was unavailable or invalid.',
   SUBMIT_NOT_OBSERVED: 'No completed authorized submit request was observed.',

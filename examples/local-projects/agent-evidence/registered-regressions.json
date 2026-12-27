@@ -1,0 +1,191 @@
+{
+  "trace": {
+    "cases": [
+      {
+        "case": "baseline",
+        "journey": "COMPLETED",
+        "verdict": "PASS",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      {
+        "case": "fault",
+        "journey": "COMPLETED",
+        "verdict": "FAIL",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MISMATCH",
+            "reason": "SOURCE_FIELD_MISMATCH"
+          }
+        ]
+      },
+      {
+        "case": "recovery",
+        "journey": "COMPLETED",
+        "verdict": "PASS",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      {
+        "case": "diagnostic",
+        "journey": "COMPLETED",
+        "verdict": "INCONCLUSIVE",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "UNKNOWN",
+            "reason": "SOURCE_UNAVAILABLE"
+          }
+        ]
+      }
+    ],
+    "comparison": "FAIL to PASS source alignment verified in the same workspace",
+    "registeredDraft": {
+      "provider": "deterministic",
+      "steps": [
+        "navigate",
+        "/dashboard",
+        "attach",
+        "meeting-upload"
+      ],
+      "missing": [
+        "Submit",
+        "Visible wait"
+      ]
+    }
+  },
+  "vikunja": {
+    "cases": [
+      {
+        "case": "baseline",
+        "journey": "COMPLETED",
+        "verdict": "PASS",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      {
+        "case": "fault",
+        "journey": "COMPLETED",
+        "verdict": "FAIL",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MISMATCH",
+            "reason": "SOURCE_FIELD_MISMATCH"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MISMATCH",
+            "reason": "SOURCE_FIELD_MISMATCH"
+          }
+        ]
+      },
+      {
+        "case": "recovery",
+        "journey": "COMPLETED",
+        "verdict": "PASS",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          }
+        ]
+      },
+      {
+        "case": "diagnostic",
+        "journey": "COMPLETED",
+        "verdict": "INCONCLUSIVE",
+        "assessments": [
+          {
+            "ref": "source-1",
+            "role": "ui",
+            "check": "MATCH",
+            "reason": "SOURCE_MATCHED"
+          },
+          {
+            "ref": "source-2",
+            "role": "saved",
+            "check": "UNKNOWN",
+            "reason": "SOURCE_UNAVAILABLE"
+          }
+        ]
+      }
+    ],
+    "comparison": "FAIL to PASS source alignment verified in the same workspace",
+    "registeredDraft": {
+      "provider": "deterministic",
+      "steps": [
+        "navigate",
+        "/projects/:project-id/:view-id",
+        "fill",
+        "task-title",
+        "synthetic-task-title"
+      ],
+      "missing": [
+        "Submit",
+        "Visible wait"
+      ]
+    }
+  }
+}
