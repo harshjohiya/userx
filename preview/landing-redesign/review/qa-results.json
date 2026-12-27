@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-27T16:11:30.631Z",
+  "date": "2026-12-27T16:24:00.873Z",
   "checks": [
     "Inter, Instrument Serif and the original scenic background load locally",
     "Reduced motion starts with a complete objective and no autoplay or moving animations",
@@ -189,9 +189,6 @@
               "#app-footnote"
             ],
             [
-              ".panel-header > span:nth-child(1)"
-            ],
-            [
               "#panel-status"
             ],
             [
@@ -336,9 +333,6 @@
               ".flow-connection:nth-child(5) > p"
             ],
             [
-              ".userx-node > div > b"
-            ],
-            [
               ".userx-node > div > small"
             ],
             [
@@ -480,9 +474,6 @@
             ],
             [
               "#app-footnote"
-            ],
-            [
-              ".panel-header > span:nth-child(1)"
             ],
             [
               "#panel-status"
@@ -632,9 +623,6 @@
               ".flow-connection:nth-child(5) > p"
             ],
             [
-              ".userx-node > div > b"
-            ],
-            [
               ".userx-node > div > small"
             ],
             [
@@ -752,9 +740,6 @@
             ],
             [
               "#app-footnote"
-            ],
-            [
-              ".panel-header > span:nth-child(1)"
             ],
             [
               "#panel-status"

@@ -4,6 +4,8 @@ An isolated, unpublished replacement for the existing distribution landing page.
 
 The liquid-glass action-button follow-up is on `design/liquid-glass-buttons`, based on `main` at `cdd229b` after the sky theme merged in PR #50. Its shared `glass-control` class lives in `theme.css` and retains solid fallbacks, keyboard focus and reduced-motion behavior.
 
+The supplied-wordmark update is on `design/user-supplied-wordmark`, based on `main` at `ffd3f03` after PR #51. It replaces the first-pass square mark with the maintainer's transparent `userx.` artwork throughout the preview. [PNG, display-wrapper details and edit prompt](assets/README.md#supplied-userx-wordmark).
+
 ## Preview
 
 Run `node preview/landing-redesign/tools/serve.mjs` from the repository root, then open http://127.0.0.1:4321. The website also works directly from `index.html`; it needs no runtime dependencies, remote font requests, analytics, API, or hosted services. The server binds only to loopback.

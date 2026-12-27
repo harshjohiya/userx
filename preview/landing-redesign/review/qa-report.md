@@ -73,3 +73,9 @@ The complete QA suite was rerun for the theme, adding a local-font and backgroun
 Action controls now share the `glass-control` class: translucent backdrop blur, tinted blue/navy fills, a bright rim, layered inner reflections and a short hover lift. The effect is confined to buttons and action links. Disabled controls stay muted and inactive; reduced motion removes the hover movement. A solid-colour fallback remains available when backdrop blur is unsupported.
 
 The complete 14-group QA suite passed after the button revision, with zero axe violations in the tested views and no runtime errors or external requests. Focused Chromium checks additionally exercised the tinted primary fill, pointer hover, keyboard Tab focus and visible outline, reduced-motion behavior, disabled download and a forced solid fallback. Responsive and comparison captures were refreshed; close-ups record [hover](screenshots/liquid-glass-hover.png) and [keyboard focus](screenshots/liquid-glass-focus.png). The testing engine, simulation logic and release boundary remain unchanged.
+
+## Supplied wordmark follow-up
+
+The supplied lowercase wordmark replaces the first-pass U/check mark across the landing page and documentation. A transparent PNG is retained as the downloadable edited asset; a self-contained SVG viewport embeds it for consistently cropped display. PNG inspection confirmed an alpha range of 0–255, fully transparent corners and no opaque white pixels. The small browser favicon uses the logo's blue-dot motif.
+
+Desktop and mobile captures were visually reviewed on the scenic and pale-blue backgrounds. Wordmark widths adapt in the header, footer, test panel, diagrams and Windows section, without duplicate adjacent UserX text. The existing 14-group browser suite passed, including responsive image loading through 1920px, accessible navigation and the unchanged simulation and download boundary. Updated screenshots are included.
