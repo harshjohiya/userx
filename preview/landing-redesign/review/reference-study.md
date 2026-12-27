@@ -26,7 +26,7 @@ The maintainer requested a closer visual reference for the theme, fonts and back
 
 UserX now uses those font families from independently obtained, locally hosted OFL font files, navy-and-blue typography, rounded actions and white/pale-blue sections. Its original coastal-garden illustration supplies the scenic hero atmosphere; no background artwork is copied from the reference. [Asset provenance, exact generation prompt and font licenses](../assets/README.md).
 
-The original UserX U/check mark, verification simulation, evidence diagrams and coding-harness wording remain. FAIL retains a distinct red treatment, PASS remains labeled in text, and all execution and download approval boundaries stay unchanged.
+The verification simulation, evidence diagrams and coding-harness wording remain. FAIL retains a distinct red treatment, PASS remains labeled in text, and all execution and download approval boundaries stay unchanged. A subsequent maintainer-supplied branding update replaces the first-pass U/check mark with the black lowercase `userx` wordmark and blue dot, using a transparent background-extraction asset.
 
 ## Verified claim sources
 
