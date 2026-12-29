@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { executionReasons, parseExecutionDiagnostic, type ExecutionDiagnostic } from './execution';
 import { Author, command, type Connection, type ProjectSettings } from './author';
+import { ConnectApplication, DiscoveryStudio } from './discovery';
 import { comparisonIdentity, MAX_REPORT_BYTES, parseLabels, parseReport, reasons, type Labels, type Report, type SourceRef, type Verdict } from './report';
 
 type Run = { index: number; report: Report };
@@ -99,14 +100,15 @@ function Projects({ connection, select }: { connection: Connection; select: (id:
         const first = profiles[0];
         setEditing({ id: '', name: '', profileId: first.id, url: first.url }); setAdding(true);
       }}>Add project</button>
-      <button className="secondary-button" disabled={pending || !current} onClick={() => {
+      <button className="secondary-button" disabled={pending || !current || Boolean(current.boundaries)} onClick={() => {
         setEditing(current && { ...current }); setAdding(false);
       }}>Edit project</button>
+      <ConnectApplication connection={connection} select={select} />
     </div>
     {editing && <div className="review-box">
       {adding && <label>Project ID<input value={editing.id} onChange={(event) => setEditing({ ...editing, id: event.target.value })} /></label>}
       <label>Project name<input value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label>
-      <label>Trusted integration<select value={editing.profileId} disabled={!adding} onChange={(event) => {
+      <label>Trusted integration<select value={editing.profileId ?? ''} disabled={!adding} onChange={(event) => {
         const next = profiles.find(({ id }) => id === event.target.value);
         if (next) setEditing({ ...editing, profileId: next.id, url: next.url });
       }}>{profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
@@ -242,7 +244,7 @@ export function Dashboard() {
     activeWorkflow.current = selected.project.workflowId;
     setRuns([]); setSelected(undefined); setWorkflow(''); setVerdict(''); setMessage(''); setRunDiagnostics(new Map());
     lastLabels.current = '';
-    setLabels(emptyLabels);
+    setLabels({ ...emptyLabels, project: selected.project.name });
     setConnection({ ...available, ...selected });
     setView('author');
   }
@@ -324,10 +326,13 @@ export function Dashboard() {
       <button className="label-button" onClick={() => labelPicker.current?.click()}>Load project labels</button>
     </aside>
     <main id="main-content">
-      {connection && <div hidden={view !== 'author'}><Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
+      {connection && <div hidden={view !== 'author'}>{connection.project.discovery ?
+        <DiscoveryStudio key={connection.project.id} connection={connection} select={selectProject}
+          projectEditor={<Projects connection={connection} select={selectProject} />} /> :
+        <Author key={JSON.stringify([connection.project.id, connection.project.name, connection.project.url])}
         connection={connection} onReports={receiveRuns}
         projectEditor={connection.projects?.length ? <Projects connection={connection} select={selectProject} /> : undefined}
-        viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} /></div>}
+        viewResults={() => { setSelected(undefined); setWorkflow(''); setVerdict(''); setView('history'); }} />}</div>}
       <div hidden={view === 'author'}>
       <div className="page-title"><div><p className="eyebrow">{labels.project}</p><h1>Workflow outcomes</h1><p className="muted trust-note">
         {connection ? 'Local workspace history · Imported reports stay in this tab and are unverified' : 'Imported reports · Unverified · Kept in this tab'}
